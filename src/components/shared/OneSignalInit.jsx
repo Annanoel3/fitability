@@ -131,8 +131,9 @@ export default function OneSignalInit({ user }) {
     const sync = async () => {
       const stored = readStored(IDENTITY_KEY);
       if (!externalId) {
-        // Signed out: log the old identity out, if there was one.
-        if (stored) await logoutPushIdentity();
+        // Signed out: log the old identity out, if there was one. If a sign-in is still saved on
+        // this phone (the account just could not be loaded, for example with no internet), keep it.
+        if (stored && !readStored('base44_access_token')) await logoutPushIdentity();
         return;
       }
       if (stored && stored !== externalId) await logoutPushIdentity(); // a different person signed in
