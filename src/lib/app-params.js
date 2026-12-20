@@ -39,6 +39,24 @@ const getAppParamValue = (paramName, { defaultValue = undefined, removeFromUrl =
 	return null;
 }
 
+// Where Base44 is. Only the build's own setting is used, and only when it is one of
+// Base44's own https addresses. It is never read from the page's address or from saved
+// storage: a link must not be able to point the app, and the person's sign-in with it,
+// at someone else's server.
+const buildServerUrl = () => {
+	try {
+		if (!isNode) storage.removeItem('base44_server_url');
+		const raw = import.meta.env.VITE_BASE44_BACKEND_URL;
+		if (!raw) return null;
+		const url = new URL(String(raw));
+		const host = url.hostname.toLowerCase();
+		const own = host === 'base44.app' || host.endsWith('.base44.app') || host === 'base44.com' || host.endsWith('.base44.com');
+		return url.protocol === 'https:' && own ? url.origin : null;
+	} catch {
+		return null;
+	}
+}
+
 const getAppParams = () => {
 	if (getAppParamValue("clear_access_token") === 'true') {
 		storage.removeItem('base44_access_token');
@@ -46,9 +64,8 @@ const getAppParams = () => {
 	}
 	return {
 		appId: getAppParamValue("app_id", { defaultValue: import.meta.env.VITE_BASE44_APP_ID || FITABILITY_APP_ID }),
-		// Where Base44 is. Base44's builds pass https://base44.app; the editor preview can pass
-		// its own. src/api/base44Client.js falls back to https://base44.app when neither did.
-		serverUrl: getAppParamValue("server_url", { defaultValue: import.meta.env.VITE_BASE44_BACKEND_URL }),
+		// src/api/base44Client.js falls back to https://base44.app when the build set none.
+		serverUrl: buildServerUrl(),
 		token: getAppParamValue("access_token", { removeFromUrl: true }),
 		fromUrl: getAppParamValue("from_url", { defaultValue: window.location.href }),
 		functionsVersion: getAppParamValue("functions_version", { defaultValue: import.meta.env.VITE_BASE44_FUNCTIONS_VERSION }),
