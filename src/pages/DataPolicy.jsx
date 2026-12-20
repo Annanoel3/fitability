@@ -95,7 +95,7 @@ export default function DataPolicy() {
       <LegalSection title="6. What is kept on your device">
         <p>
           Your sign-in, your display settings, your recent coach chat, a workout you have started but not finished,
-          whether you chose to talk or tap during setup, and a count of how many times the app was opened.
+          the answers you have given so far during setup, whether you chose to talk or tap during setup, and a count of how many times the app was opened.
         </p>
       </LegalSection>
 

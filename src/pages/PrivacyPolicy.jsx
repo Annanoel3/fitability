@@ -138,8 +138,8 @@ export default function PrivacyPolicy() {
       <LegalSection title="5. What is kept on your device">
         <p>
           The app keeps a few things on your phone or browser: your sign-in, your display settings (text size, contrast,
-          motion, layout, dark mode), your recent coach chat, a workout you have started but not finished, whether you
-          chose to talk or tap during setup, and a count of how many times the app was opened (used to decide when to
+          motion, layout, dark mode), your recent coach chat, a workout you have started but not finished, the answers you
+          have given so far during setup, whether you chose to talk or tap during setup, and a count of how many times the app was opened (used to decide when to
           show an ad).
         </p>
       </LegalSection>
