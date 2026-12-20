@@ -1,3 +1,4 @@
+// TEMPORARY TEST COPY of transcribeAudio (launch check, Dec 20, 2026). Safe to delete.
 // transcribeAudio: turns a short voice recording into text.
 // Who may call: any signed-in user. Limit: 120 calls a day per user (admins skip it).
 // Request: { audio_base64, filename?, mimeType? } (audio up to 10 MB). Answer: { text }.
