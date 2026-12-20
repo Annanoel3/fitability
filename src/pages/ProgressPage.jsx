@@ -198,7 +198,10 @@ export default function ProgressPage() {
   }
   const weekCount = last7.reduce((s, d) => s + d.count, 0);
   const weekMinutes = last7.reduce((s, d) => s + d.minutes, 0);
-  const bestDay = last7.reduce((best, d) => (d.minutes > (best?.minutes || 0) ? d : best), null);
+  const topMinutes = Math.max(...last7.map(d => d.minutes));
+  const topDays = last7.filter(d => d.minutes === topMinutes && topMinutes > 0);
+  // Only name a "most active day" when one day clearly had the most minutes.
+  const bestDay = topDays.length === 1 ? topDays[0] : null;
   const activitySummary = weekCount === 0
     ? "You have not finished a workout in the last 7 days. Finish one and it will show here."
     : `In the last 7 days you finished ${plural(weekCount, "workout", "workouts")}, about ${plural(weekMinutes, "minute", "minutes")} in total.`
