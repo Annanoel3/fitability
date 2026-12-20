@@ -4,6 +4,7 @@ import { Loader2, Mic, Star, Trophy } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import WorkoutNotice from "@/components/workout/WorkoutNotice";
+import CoachCaption from "@/components/workout/CoachCaption";
 import { withTimeout } from "@/lib/workoutData";
 import { matchVoiceCommand } from "@/lib/voiceCommands";
 
@@ -18,6 +19,8 @@ const RATING_WORDS = ["", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"];
  * - With audio coaching: the coach asks the question out loud and the same
  *   words are shown on screen. With voice commands on, the spoken answer is
  *   written into the form, then "done" saves it and "skip" leaves without saving.
+ *   Anything else the coach says here (reading the rating back, "I did not hear a
+ *   rating", a problem with the voice) is shown in the caption box, as in the workout.
  * - Saving can fail (no internet): the rating stays, and a Try again button shows.
  * The page passes `actionsRef` so its voice-command handler can call save / skip / repeat.
  */
@@ -196,6 +199,12 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
           </Button>
         </div>
       )}
+
+      {voiceState === "idle" && audio.audioMode && audio.caption ? (
+        <div className="w-full">
+          <CoachCaption audio={audio} lastCommand={null} onStop={stopVoice} onRepeat={readBack} />
+        </div>
+      ) : null}
 
       <fieldset className="w-full">
         <legend className="mb-2 w-full text-center text-base font-semibold text-foreground">
