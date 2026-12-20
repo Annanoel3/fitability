@@ -195,17 +195,16 @@ export default function ExerciseLibrary() {
       )}
       <ConfirmDialog
         open={!!confirmRemove}
+        onOpenChange={(isOpen) => { if (!isOpen && !removing) setConfirmRemove(null); }}
         title={confirmRemove?.is_custom ? "Delete this exercise?" : "Hide this exercise?"}
         description={confirmRemove?.is_custom
           ? "\"" + (confirmRemove?.name || "") + "\" will be deleted for good."
           : "\"" + (confirmRemove?.name || "") + "\" will no longer show in your library or be used in your workouts."}
         confirmLabel={confirmRemove?.is_custom ? "Yes, delete it" : "Yes, hide it"}
         cancelLabel="No, keep it"
-        busy={removing}
-        error={actionError}
         onConfirm={removeExercise}
-        onCancel={() => { if (!removing) { setConfirmRemove(null); setActionError(""); } }}
       />
+      {actionError && <p className="mb-4 text-sm text-destructive dark:text-red-300" role="alert">{actionError}</p>}
 
       <div className="mb-6 flex items-center justify-between gap-3">
         <div className="min-w-0">

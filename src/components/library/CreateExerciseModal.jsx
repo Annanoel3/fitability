@@ -14,6 +14,7 @@ const DIFFICULTIES = ["Beginner", "Easy", "Moderate", "Advanced"];
 
 export default function CreateExerciseModal({ onClose, onSuccess }) {
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState("");
   const [tourFilling, setTourFilling] = useState(false);
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null);
@@ -98,10 +99,11 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
 
   const handleSubmit = async () => {
     if (!form.name || !form.category || !form.position) {
-      alert("Please fill in name, category, and position");
+      setFormError("Please fill in the exercise name, the category and the position.");
       return;
     }
     setLoading(true);
+    setFormError("");
     try {
       await base44.entities.Exercise.create({
         ...form,
@@ -113,14 +115,14 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
       });
       onSuccess();
     } catch (e) {
-      alert("Error creating exercise: " + e.message);
+      setFormError("The exercise could not be saved. Check your internet connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ce-title">
       {tourFilling && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
       <div className="bg-card rounded-2xl border border-border w-full max-w-md shadow-xl flex flex-col max-h-[90vh]">
         {tourFilling && (
@@ -128,18 +130,19 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
         )}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <div>
-            <h2 className="font-heading font-bold text-lg">Create Exercise</h2>
+            <h2 id="ce-title" className="font-heading font-bold text-lg">Create Exercise</h2>
             {tourFilling && <p className="text-xs text-primary font-medium mt-0.5">Filling this in for you...</p>}
           </div>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-muted text-muted-foreground">
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         <div ref={bodyRef} className="overflow-y-auto flex-1 px-5 space-y-3">
           <div ref={fieldRefs.name}>
-            <label className="text-sm font-semibold text-foreground">Exercise name *</label>
+            <label htmlFor="ce-name" className="text-sm font-semibold text-foreground">Exercise name *</label>
             <Input
+              id="ce-name"
               value={form.name}
               onChange={e => setForm({...form, name: e.target.value})}
               placeholder="e.g. Wall Sits"
@@ -148,8 +151,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           </div>
 
           <div ref={fieldRefs.description}>
-            <label className="text-sm font-semibold text-foreground">Description</label>
+            <label htmlFor="ce-desc" className="text-sm font-semibold text-foreground">Description</label>
             <Textarea
+              id="ce-desc"
               value={form.description}
               onChange={e => setForm({...form, description: e.target.value})}
               placeholder="What does this exercise do?"
@@ -158,8 +162,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           </div>
 
           <div ref={fieldRefs.instructions}>
-            <label className="text-sm font-semibold text-foreground">Instructions</label>
+            <label htmlFor="ce-inst" className="text-sm font-semibold text-foreground">Instructions</label>
             <Textarea
+              id="ce-inst"
               value={form.instructions}
               onChange={e => setForm({...form, instructions: e.target.value})}
               placeholder="Step-by-step how to perform this exercise"
@@ -169,9 +174,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
 
           <div className="grid grid-cols-2 gap-2">
             <div ref={fieldRefs.category}>
-              <label className="text-sm font-semibold text-foreground">Category *</label>
+              <label htmlFor="ce-cat" className="text-sm font-semibold text-foreground">Category *</label>
               <Select value={form.category} onValueChange={v => setForm({...form, category: v})}>
-                <SelectTrigger className="mt-1">
+                <SelectTrigger id="ce-cat" aria-label="Category" className="mt-1 h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -180,9 +185,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
               </Select>
             </div>
             <div ref={fieldRefs.position}>
-              <label className="text-sm font-semibold text-foreground">Position *</label>
+              <label htmlFor="ce-pos" className="text-sm font-semibold text-foreground">Position *</label>
               <Select value={form.position} onValueChange={v => setForm({...form, position: v})}>
-                <SelectTrigger className="mt-1">
+                <SelectTrigger id="ce-pos" aria-label="Position" className="mt-1 h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -193,9 +198,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           </div>
 
           <div ref={fieldRefs.difficulty}>
-            <label className="text-sm font-semibold text-foreground">Difficulty</label>
+            <label htmlFor="ce-diff" className="text-sm font-semibold text-foreground">Difficulty</label>
             <Select value={form.difficulty} onValueChange={v => setForm({...form, difficulty: v})}>
-              <SelectTrigger className="mt-1">
+              <SelectTrigger id="ce-diff" aria-label="Difficulty" className="mt-1 h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -206,9 +211,11 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
 
           <div className="grid grid-cols-3 gap-2">
             <div ref={fieldRefs.sets}>
-              <label className="text-xs font-semibold text-foreground">Sets</label>
+              <label htmlFor="ce-sets" className="text-xs font-semibold text-foreground">Sets</label>
               <Input
+                id="ce-sets"
                 type="number"
+                inputMode="numeric"
                 value={form.default_sets}
                 onChange={e => setForm({...form, default_sets: e.target.value ? parseInt(e.target.value) : ""})}
                 placeholder="3"
@@ -216,9 +223,11 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
               />
             </div>
             <div ref={fieldRefs.reps}>
-              <label className="text-xs font-semibold text-foreground">Reps</label>
+              <label htmlFor="ce-reps" className="text-xs font-semibold text-foreground">Reps</label>
               <Input
+                id="ce-reps"
                 type="number"
+                inputMode="numeric"
                 value={form.default_reps}
                 onChange={e => setForm({...form, default_reps: e.target.value ? parseInt(e.target.value) : ""})}
                 placeholder="10"
@@ -226,9 +235,11 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
               />
             </div>
             <div ref={fieldRefs.seconds}>
-              <label className="text-xs font-semibold text-foreground">Seconds</label>
+              <label htmlFor="ce-secs" className="text-xs font-semibold text-foreground">Seconds</label>
               <Input
+                id="ce-secs"
                 type="number"
+                inputMode="numeric"
                 value={form.default_duration_seconds}
                 onChange={e => setForm({...form, default_duration_seconds: e.target.value ? parseInt(e.target.value) : ""})}
                 placeholder="30"
@@ -238,8 +249,9 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           </div>
 
           <div ref={fieldRefs.muscles}>
-            <label className="text-sm font-semibold text-foreground">Muscles (comma-separated)</label>
+            <label htmlFor="ce-muscles" className="text-sm font-semibold text-foreground">Muscles (comma-separated)</label>
             <Input
+              id="ce-muscles"
               value={form.muscles_used}
               onChange={e => setForm({...form, muscles_used: e.target.value})}
               placeholder="e.g. quads, glutes, core"
@@ -248,6 +260,10 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           </div>
         </div>
 
+        <div className="px-5 pt-2 flex-shrink-0">
+          <p className="text-xs text-muted-foreground">Exercises you add are only for you. The app does not check them against the limits in your profile, so add only moves you know are safe for you.</p>
+          {formError && <p className="text-sm text-destructive dark:text-red-300 mt-2" role="alert">{formError}</p>}
+        </div>
         <div ref={fieldRefs.create} className="px-5 pb-5 pt-3 border-t border-border flex-shrink-0 flex gap-2">
           <Button variant="outline" onClick={onClose} className="flex-1">
             Cancel
