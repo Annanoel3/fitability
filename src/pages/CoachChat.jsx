@@ -239,7 +239,6 @@ export default function CoachChat() {
     init();
     return () => { cancelled = true; };
     // Runs once when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Drives the onboarding coach welcome — must not depend on fragile global timing.
@@ -250,7 +249,6 @@ export default function CoachChat() {
       hasWelcomed.current = true;
       sendWelcome(profile);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourStep, profile]);
 
   // Pre-fill message and disable input during coach message tour step
@@ -328,6 +326,20 @@ export default function CoachChat() {
       history = [...messages, { role: "user", content: userText }];
       setMessages(history);
     }
+
+    // Guided tour step: the tour types this exact message itself (the box is locked), so the
+    // fixed tour reply is shown here on the page. Every message a person writes goes to the coach.
+    if (isTourCoachMessage && !isRetry && userText === "Sounds good!") {
+      setMessages((prev) => [...prev, {
+        role: "assistant",
+        content: "Perfect! Tell me any time how your workouts feel, and I'll keep it in mind for your future workouts. If your health or what you can do changes, please update your profile in Settings too."
+      }]);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
+      }, 4000);
+      return;
+    }
+
     setSending(true);
 
     try {
@@ -353,12 +365,6 @@ export default function CoachChat() {
         }
       }
 
-      // Advance tour after coach replies — fire action so OnboardingTour handles the step change
-      if (isTourCoachMessage && userText.toLowerCase().includes("sounds good")) {
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
-        }, 4000);
-      }
     } catch (e) {
       const info = describeError(e);
       setNotice(info);
