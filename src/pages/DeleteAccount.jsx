@@ -1,5 +1,6 @@
 import React from "react";
 import DeleteFlow from "@/components/settings/DeleteFlow";
+import { closeSilent } from "@/lib/phoneAccount";
 
 const DELETED = [
   "Your account: your email address and your sign-in.",
@@ -13,16 +14,30 @@ const DELETED = [
 ];
 
 // Removes everything this app saved on this device, including the sign-in token.
-function clearThisDevice() {
+async function clearThisDevice() {
+  // Someone who used the app with no sign-up: the phone also forgets the key to that
+  // account (in the page and in the phone's own storage), so it never tries to open it again.
+  // This also marks the phone as "has had an account", so the sign-in page shows next.
+  try { await closeSilent(); } catch { /* the key is dropped at the next open */ }
   try {
     const keys = [];
     for (let i = 0; i < window.localStorage.length; i++) keys.push(window.localStorage.key(i));
     keys.forEach(key => {
       if (!key) return;
-      if (key.startsWith("fitability") || key.startsWith("base44_") || key === "token" || key.startsWith("workout_progress_")) {
+      // Everything the app saved here: settings and drafts ("fitability..."), the sign-in,
+      // unfinished workout progress, saved coach audio, the notification identity and what was
+      // asked about notifications, and the ad counters.
+      if (
+        key.startsWith("fitability") || key.startsWith("base44_") || key === "token" ||
+        key.startsWith("workout_progress_") || key.startsWith("fit_tts_v1:") ||
+        key === "fit_push_identity" || key.startsWith("fit_notify_asked:") || key.startsWith("admgr_")
+      ) {
         window.localStorage.removeItem(key);
       }
     });
+    // Keep one mark: this phone has had an account, so the sign-in page shows next instead
+    // of a new account being started by itself.
+    window.localStorage.setItem("fitability_account_seen", "1");
   } catch {
     // Storage is not available. There is nothing more to clear.
   }

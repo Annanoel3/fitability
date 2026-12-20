@@ -8,6 +8,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { getSignedInUser, isAdmin, jsonAnswer, readJsonBody } from '../../shared/guard.ts';
 
+// Accounts made with no sign-up live under this made-up address ending (phoneAccount function).
+const PHONE_DOMAIN = '@phones.mediocreatbestdev.com';
 const PAGE_SIZE = 100;
 const TIME_BUDGET_MS = 4 * 60 * 1000;
 
@@ -108,6 +110,34 @@ export default async function (req) {
       pushRemoved = await removePushSubscription(user);
     } catch (_error) {
       console.error('[deleteMyAccount] could not reach the push service');
+    }
+
+    // Someone who used the app with no sign-up (a phone's own account; see the phoneAccount
+    // function): close it so no new session is ever given out for it, and remove the real
+    // sign-in they created for it later, if any. That sign-in owns nothing of its own: it is
+    // only the way in.
+    try {
+      const myEmail = String(user.email || '').toLowerCase();
+      if (myEmail.endsWith(PHONE_DOMAIN)) {
+        const phoneRows = base44.asServiceRole.entities.PhoneAccount;
+        const found = await phoneRows.filter({ email: myEmail }, '-created_date', 5);
+        for (const row of (Array.isArray(found) ? found : [])) {
+          if (!row || !row.id || String(row.email || '').toLowerCase() !== myEmail) continue;
+          await phoneRows.update(row.id, { closed: true, closed_at: new Date().toISOString() });
+          const linked = String(row.linked_email || '').toLowerCase();
+          if (linked && !linked.endsWith(PHONE_DOMAIN)) {
+            const signIns = await base44.asServiceRole.entities.User.filter({ email: linked });
+            for (const signIn of (Array.isArray(signIns) ? signIns : [])) {
+              // Only an account that is marked as this phone account's sign-in, and never an admin.
+              if (signIn && signIn.id && signIn.signin_key_for === row.account_key && signIn.role !== 'admin') {
+                await base44.asServiceRole.entities.User.delete(signIn.id);
+              }
+            }
+          }
+        }
+      }
+    } catch (_error) {
+      console.error('[deleteMyAccount] the phone account could not be closed');
     }
 
     // A person who removes their own account is removed for good right away.

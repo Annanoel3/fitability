@@ -38,7 +38,9 @@ function clearSavedAppData(userId) {
         : key.startsWith("fitability_chat_") || key.startsWith("fitability_onboarding_draft_");
       // The two older chat keys were shared by everyone on the device and are no longer used.
       const isOldSharedChat = key === "fitability_chat_messages" || key === "fitability_chat_timestamp";
-      if (isMine || isOldSharedChat || key === "fitability_generating") {
+      // Unfinished workout progress and saved coach audio belong to the deleted workouts.
+      const isWorkoutLeftover = key.startsWith("workout_progress_") || (userId ? key.startsWith(`fit_tts_v1:${userId}:`) : key.startsWith("fit_tts_v1:"));
+      if (isMine || isOldSharedChat || isWorkoutLeftover || key === "fitability_generating") {
         window.localStorage.removeItem(key);
       }
     });
