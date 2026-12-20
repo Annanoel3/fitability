@@ -5,6 +5,8 @@ import { ChevronLeft } from "lucide-react";
 export const LEGAL_COMPANY = "Mediocre at Best Dev";
 export const LEGAL_EMAIL = "mediocreatbestdev@outlook.com";
 export const LEGAL_EFFECTIVE_DATE = "December 20, 2026";
+// Links inside legal text: underlined and in the main text colour so they are easy to read.
+export const LEGAL_LINK_CLASS = "underline font-medium text-foreground";
 
 /** Shared frame for the legal pages: back link, title, effective date, readable text. */
 export default function LegalPage({ title, children }) {
@@ -40,6 +42,6 @@ export function LegalList({ children }) {
 
 export function LegalEmail() {
   return (
-    <a href={`mailto:${LEGAL_EMAIL}`} className="text-primary underline break-all">{LEGAL_EMAIL}</a>
+    <a href={`mailto:${LEGAL_EMAIL}`} className={`${LEGAL_LINK_CLASS} break-all`}>{LEGAL_EMAIL}</a>
   );
 }
