@@ -93,8 +93,16 @@ function scoreExercise(ex, ctx, goals, level, recent) {
     if (h.tag && h.tag.some((t) => suit.includes(t))) s += 2;
   });
   const rank = DIFFICULTY_RANK[ex.difficulty] || 1;
-  const target = Math.min(level.maxRank, Math.max(1, Math.round(ctx.floor)));
-  s += 3 - Math.min(3, Math.abs(rank - target) * 1.5);
+  // The level asked for today sets the target; a capable person's floor can lift it.
+  const asked = { gentle: 1, easy: 2, moderate: 2, challenging: 3 }[level.key] || 2;
+  let target = Math.min(level.maxRank, Math.max(asked, Math.round(ctx.floor)));
+  if (level.key === "gentle") target = 1;
+  if (ctx.noPush) target = Math.min(target, 2);
+  s += 4 - Math.min(4, Math.abs(rank - target) * 2);
+  // Recovery moves (ankle pumps and the like) are fillers unless the person needs gentle work.
+  const needsGentle = level.key === "gentle" || ctx.capability.has("low_mobility") || ctx.restriction.has("very_low_mobility");
+  if (ex.category === "Recovery" && !needsGentle) s -= 3;
+  if (ex.category === "Flexibility" && !needsGentle && !goals.some((g) => /mobility|flexibility|pain/i.test(g))) s -= 1;
   if (!recent.has(norm(ex.name))) s += 2;
   if (!(ex.equipment_tags || []).some((e) => e !== "chair" && e !== "wall")) s += 1;
   if ((ex.audience || []).length > 0) s += 1; // a version written for this person's group
