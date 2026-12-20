@@ -18,7 +18,7 @@ export default function TermsConditions() {
         <p>
           FitAbility uses artificial intelligence (AI) to suggest workouts for people with disabilities, long-term pain,
           injuries and limited mobility, based on what you tell it. The app is provided as it is. It may change, and it
-          may not always be available.
+          may not always be available. Some AI features have a daily limit.
         </p>
         <p className="font-semibold">
           FitAbility is not a medical service. It does not replace advice, diagnosis or treatment from a doctor or
