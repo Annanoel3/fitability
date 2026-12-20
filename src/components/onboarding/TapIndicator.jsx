@@ -35,6 +35,7 @@ export default function TapIndicator({ targetRef, active }) {
 
   return (
     <div
+      aria-hidden="true"
       className="fixed z-[120] pointer-events-none"
       style={{ left: pos.x, top: pos.y, transform: "translate(-50%, -50%)" }}
     >
