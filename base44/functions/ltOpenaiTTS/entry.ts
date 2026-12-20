@@ -1,3 +1,4 @@
+// TEMPORARY TEST COPY of openaiTTS (launch check, Dec 20, 2026). Safe to delete.
 // openaiTTS: turns text into spoken audio and returns the address of the audio file.
 // Who may call: any signed-in user. Limit: 400 calls a day per user (admins skip it).
 // Request: { text, voice? }. Answer: { url } (plus truncated: true when the text was cut).
