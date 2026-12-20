@@ -1,4 +1,4 @@
-// TEMPORARY TEST COPY of openaiChat (launch check, Dec 20, 2026). Safe to delete.
+// TEMPORARY TEST COPY of openaiChat (launch check, Dec 20, 2026). Safe to delete. v2
 // openaiChat: answers one prompt as a JSON object.
 // Who may call: any signed-in user. Limit: 40 calls a day per user (admins skip it).
 // Request: { prompt, response_json_schema? }. Answer: the parsed JSON object itself.
