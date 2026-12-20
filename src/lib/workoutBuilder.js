@@ -174,7 +174,9 @@ export function selectPools(library, ctx, prefs, checkin, recentNames, goals) {
   if (main.length < 3) main = allowed.filter((ex) => MAIN_CATEGORIES.includes(ex.category));
   main = byScore(main);
 
-  const gentle = (ex) => (DIFFICULTY_RANK[ex.difficulty] || 1) <= 2;
+  // The warm-up and cool-down are shown without the "Added by you" mark, so they only use
+  // checked library exercises. A person's own exercises can still be picked for the main part.
+  const gentle = (ex) => (DIFFICULTY_RANK[ex.difficulty] || 1) <= 2 && ex.is_custom !== true;
   const warm = byScore(allowed.filter((ex) => WARMUP_CATEGORIES.includes(ex.category) && gentle(ex)
     && (ex.category !== "Flexibility" || (ex.suitable_for_tags || []).includes("joint_mobility"))));
   const cool = byScore(allowed.filter((ex) => COOLDOWN_CATEGORIES.includes(ex.category) && gentle(ex)));
