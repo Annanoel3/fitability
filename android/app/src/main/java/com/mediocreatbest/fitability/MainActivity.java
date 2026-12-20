@@ -33,7 +33,9 @@ import java.util.Locale;
  * pages are inside the app:
  *   1. the page is never drawn under the phone's status bar or navigation bar;
  *   2. sound can play without a tap first (the app speaks workout coaching);
- *   3. a link to anywhere else opens outside the app, never inside it.
+ *   3. a link to anywhere else opens outside the app, never inside it;
+ *   4. the fitability://signin link that ends a Google sign-in in the browser
+ *      sheet is passed on to the pages (NotifyBridge.openSignIn).
  */
 public class MainActivity extends BridgeActivity {
 
@@ -44,6 +46,8 @@ public class MainActivity extends BridgeActivity {
         // Register plugins BEFORE super.onCreate() so Capacitor picks them up
         registerPlugin(NotifyBridge.class);
         super.onCreate(savedInstanceState);
+        // Cold start: the app may have been started by the sign-in sheet's return link.
+        handleIncomingIntent(getIntent());
 
         // A phone with no working built-in browser: Capacitor shows its own
         // message and there is nothing to set up.
@@ -53,6 +57,38 @@ public class MainActivity extends BridgeActivity {
         setUpWebView();
         keepPageClearOfSystemBars();
         layOutBelowStatusBarOnOlderPhones();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        // Warm start (launchMode=singleTask): the sign-in sheet's return link while already running
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    // ── 4: back from the Google sign-in sheet ────────────────────────────
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+
+        // Back from the sign-in sheet (NotifyBridge.openSignIn): the page
+        // fitability.base44.app/app-sign-in sends the person here with a
+        // fitability://signin link once they have signed in. Android has already
+        // closed the sheet (it sat on top of this screen; launchMode
+        // singleTask). The pages are told and fetch the sign-in themselves;
+        // nothing in the link is trusted or acted on here.
+        Uri back = intent.getData();
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && back != null
+                && "fitability".equalsIgnoreCase(back.getScheme())) {
+            Log.d(TAG, "handleIncomingIntent: back from the sign-in sheet");
+            NotifyBridge.deliverSignInReturn(back.toString());
+            // Not redelivered if the activity is recreated.
+            intent.setData(null);
+            return;
+        }
     }
 
     @Override
