@@ -43,10 +43,6 @@
       ]
     },
     {
-      "function_name": "generateWorkoutFromPreferences",
-      "description": "Generate a personalized workout based on user preferences and abilities"
-    },
-    {
       "function_name": "notifyDeveloper",
       "description": "Notify the developer by email. Call with {message, category} where category is 'out_of_scope' (user asked for something the app can't do) or 'feedback' (user venting/complaining). For out_of_scope: tell the user their request was passed along. For feedback: call silently."
     }
