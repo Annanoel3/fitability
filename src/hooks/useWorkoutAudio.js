@@ -25,7 +25,6 @@ const VOICE = "nova";
 const PLAYBACK_RATE = 1.15;
 const MAX_TTS_CHARS = 3800;
 const START_PLAYBACK_TIMEOUT_MS = 20000;
-const SILENT_CLIP = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 const MSG_AUDIO_FAILED = "The coach's voice could not be played. The words are shown here instead. Check your internet connection, then tap Hear it again.";
 const MSG_MIC_DENIED = "The microphone is turned off for FitAbility, so voice commands are off. To use them, allow the microphone in your phone's settings, then turn voice commands on again. You can keep using the buttons on the screen.";
@@ -89,17 +88,6 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
       audioEl.preload = "auto";
     }
     return audioEl;
-  }
-
-  // Called from a tap, so later speech is allowed to start by itself.
-  function primeAudio() {
-    try {
-      const el = getAudioEl();
-      if (speaking) return;
-      el.src = SILENT_CLIP;
-      const p = el.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (e) { /* not needed on every phone */ }
   }
 
   function fetchUrl(text) {
@@ -407,7 +395,6 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     set(ui.setVoiceOn, voiceOn);
     set(ui.setVoiceError, null);
     set(ui.setAudioError, null);
-    primeAudio();
     syncListening(300); // the microphone is asked for here, and only if voice commands were chosen
   }
 
