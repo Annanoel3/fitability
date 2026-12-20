@@ -145,8 +145,7 @@ export default function AppSignIn() {
     if (!token || tail(token) === mine.had) { setState("ask"); return undefined; }
     leave(mine, token, () => !off);
     return () => { off = true; };
-    // Runs once when the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once, when the page opens.
   }, []);
 
   const go = () => {
