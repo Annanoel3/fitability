@@ -162,6 +162,18 @@
       "type": "string",
       "description": "How much user's conditions or pain limit daily activities (e.g. Not at all, A little, Moderately, Severely)"
     },
+    "needs_clearance": {
+      "type": "boolean",
+      "description": "True when the person said a doctor advised them not to exercise, or that they get chest pain, fainting or severe breathlessness with activity"
+    },
+    "clearance_ack_date": {
+      "type": "string",
+      "description": "Local day (YYYY-MM-DD) the person confirmed their doctor says they can exercise"
+    },
+    "account_reminder_last_shown": {
+      "type": "string",
+      "description": "Local day the 'create an account to keep your progress' reminder was last shown"
+    },
     "onboarding_completed": {
       "type": "boolean",
       "default": false

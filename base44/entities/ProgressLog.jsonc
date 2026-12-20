@@ -50,6 +50,10 @@
       "minimum": 0,
       "maximum": 10
     },
+    "energy_level": { "type": "number", "description": "Energy 0-10" },
+    "overall_pain": { "type": "number", "description": "Pain 0-10" },
+    "mood_score": { "type": "number", "description": "Mood 0-10" },
+    "activity_pct": { "type": "number", "description": "How much of the planned activity was done, 0-100" },
     "notes": {
       "type": "string"
     }
