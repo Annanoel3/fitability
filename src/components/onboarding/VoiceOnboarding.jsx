@@ -206,11 +206,12 @@ export default function VoiceOnboarding({
         console.error("The voice for a question could not be loaded:", e);
       }
     }
-    if (speakIdRef.current !== myId) return;
+    if (speakIdRef.current !== myId) return true;
     let played = false;
     if (url) played = await playUrl(url);
     if (!played && speakIdRef.current === myId) played = await deviceSpeak(line);
-    if (!played && speakIdRef.current === myId && mountedRef.current) setSoundProblem(true);
+    if (speakIdRef.current === myId && mountedRef.current) setSoundProblem(!played);
+    return played;
   };
 
   // Says a line out loud and shows the same words on screen.
@@ -218,7 +219,11 @@ export default function VoiceOnboarding({
     if (!alive(token)) return;
     setSpoken(text);
     setPhase("speaking");
-    await speak(text);
+    const played = await speak(text);
+    if (!played && alive(token)) {
+      // No sound came out. Leave the words on screen long enough to read them.
+      await new Promise((resolve) => setTimeout(resolve, Math.min(7000, 1500 + text.length * 45)));
+    }
   };
 
   /* ───────────── listening ───────────── */
