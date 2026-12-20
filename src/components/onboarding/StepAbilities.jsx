@@ -28,11 +28,15 @@ const sameKeys = (a, b) => {
 };
 
 // One question with its answers as a group of radio buttons.
-function ChoiceGroup({ label, options, value, onPick, columns }) {
+function ChoiceGroup({ label, labelAfter, strong, options, value, onPick, columns, children }) {
   const labelId = useId();
   return (
     <div className="space-y-2">
-      <p id={labelId} className="text-sm font-medium text-foreground">{label}</p>
+      <div className="flex items-center gap-1">
+        <p id={labelId} className={`text-sm text-foreground ${strong ? "font-semibold" : "font-medium"}`}>{label}</p>
+        {labelAfter}
+      </div>
+      {children}
       <div role="radiogroup" aria-labelledby={labelId} className={columns ? "grid grid-cols-2 gap-2" : "space-y-2"}>
         {options.map((option) => {
           const selected = value === option;
@@ -89,9 +93,10 @@ export default function StepAbilities({ data, onChange }) {
       </div>
 
       {/* Q1: Self-reported fitness level */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-1">
-          <p className="text-sm font-semibold text-foreground">How would you describe your fitness right now?</p>
+      <ChoiceGroup
+        label="How would you describe your fitness right now?"
+        strong
+        labelAfter={
           <button
             type="button"
             onClick={() => setShowFitnessInfo((v) => !v)}
@@ -104,7 +109,11 @@ export default function StepAbilities({ data, onChange }) {
               <Info className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
           </button>
-        </div>
+        }
+        options={FITNESS_OPTIONS}
+        value={data.self_reported_fitness}
+        onPick={(option) => onChange({ self_reported_fitness: option })}
+      >
         <div id={infoId}>
           {showFitnessInfo && (
             <div className="bg-muted/60 border border-border rounded-xl p-3 space-y-1.5">
@@ -116,24 +125,17 @@ export default function StepAbilities({ data, onChange }) {
             </div>
           )}
         </div>
-        <ChoiceGroup
-          label="Pick one:"
-          options={FITNESS_OPTIONS}
-          value={data.self_reported_fitness}
-          onPick={(option) => onChange({ self_reported_fitness: option })}
-        />
-      </div>
+      </ChoiceGroup>
 
       {/* Q2: Condition severity — only if the person has conditions or pain */}
       {showSeverity && (
-        <div className="space-y-3">
-          <ChoiceGroup
-            label="How much do your conditions or pain affect your daily activities?"
-            options={SEVERITY_OPTIONS}
-            value={data.condition_severity}
-            onPick={(option) => onChange({ condition_severity: option })}
-          />
-        </div>
+        <ChoiceGroup
+          label="How much do your conditions or pain affect your daily activities?"
+          strong
+          options={SEVERITY_OPTIONS}
+          value={data.condition_severity}
+          onPick={(option) => onChange({ condition_severity: option })}
+        />
       )}
 
       {/* Graded questions — the set depends on whether the person exercises standing or sitting */}
