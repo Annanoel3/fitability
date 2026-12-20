@@ -29,8 +29,8 @@ import {
  *
  * Two visits to the same address:
  *  1. from the app, with ?p=google&id=...&k=...&r=1 : what the app sent is kept for this
- *     tab. When the sheet did not say the app opened it, one button is shown and a tap is
- *     asked for on purpose: a link somebody was sent must not sign anybody in by itself.
+ *     tab. When the sheet did not say the app opened it, nothing is started: a link
+ *     somebody was sent must never be able to hand a person's sign-in to anyone.
  *  2. back from Google, with nothing in the address: the sign-in is locked with the app's
  *     key and left with the function. Then: back to the app.
  *
@@ -73,7 +73,7 @@ function fromApp() {
 }
 
 export default function AppSignIn() {
-  // ask | working | done | failed | late | nothing
+  // ask | working | done | failed | late | unproven | nothing
   const [state, setState] = useState("working");
   // The app can be sent back to.
   const [canReturn, setCanReturn] = useState(false);
@@ -133,10 +133,14 @@ export default function AppSignIn() {
         base44.auth.loginWithProvider("google", "/app-sign-in");
         return undefined;
       }
-      // Anything else (a browser that does not say who opened it, a link somebody was
-      // sent): the button, so a tap is always asked for. Never on anything but Android.
-      if (!onAndroid()) { drop(); setState("nothing"); return undefined; }
-      setState("ask");
+      // Anything else (a link somebody was sent, or a browser that does not say who opened
+      // it): no sign-in is started at all. FitAbility holds health details, so a sign-in
+      // is only ever handed to an app when the sheet itself said the FitAbility app opened
+      // this page. (ADHDone shows a button with a warning here; this is stricter on
+      // purpose. The cost: on a browser that does not pass that word, Google sign-in in
+      // the app is not offered and the person uses their email address.)
+      drop();
+      setState(onAndroid() ? "unproven" : "nothing");
       return undefined;
     }
     const mine = kept();
@@ -219,6 +223,17 @@ export default function AppSignIn() {
         <p className="text-sm text-muted-foreground text-center mt-4">
           Only continue if you just tapped Continue with Google in the FitAbility app on this phone.
         </p>
+      </AuthLayout>
+    );
+  }
+
+  if (state === "unproven") {
+    return (
+      <AuthLayout icon={Smartphone} title="Use your email address instead" subtitle="Google sign-in is not available in this browser">
+        <p className="text-base text-muted-foreground text-center" role="status">
+          This browser could not confirm that the FitAbility app opened this page. Go back to FitAbility and sign in with your email address.
+        </p>
+        {canReturn && backButton}
       </AuthLayout>
     );
   }
