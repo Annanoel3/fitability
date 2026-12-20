@@ -57,7 +57,12 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
     const tap3 = flashTap("easy", 3600);
     const t6 = setTimeout(() => { setDemoCaption("Now tapping Start to build it…"); setDemoPressing(true); }, 4900);
     const tap4 = flashTap("generate", 4800);
-    const t7 = setTimeout(() => { onConfirm({ workoutTypes: ["strength", "cardio"], intensity: "easy" }); onClose(); }, 5800);
+    const t7 = setTimeout(() => {
+      // If the tour was skipped while this demo was running, just close without making a workout.
+      const stillInTour = window.fitabilityTourStep === "workout_picking" || window.fitabilityTourStep === "workout";
+      if (stillInTour) onConfirm({ workoutTypes: ["strength", "cardio"], intensity: "easy" });
+      onClose();
+    }, 5800);
     timersRef.current = [t1, t2, t3, t4, t5, t6, t7, tap1, tap2, tap3, tap4];
     return () => timersRef.current.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +80,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const canConfirm = types.length > 0 && intensity;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       {isTourPicking && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
       <div className="bg-card rounded-2xl border border-border w-full max-w-md shadow-2xl flex flex-col max-h-[90vh] my-auto md:my-0 mb-20 md:mb-0">
         {isTourPicking && (
@@ -83,21 +88,21 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
         )}
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
-          <h2 className="font-heading font-bold text-lg">Choose Your Workout</h2>
+          <h2 id="picker-title" className="font-heading font-bold text-lg">Choose Your Workout</h2>
           {!isTourPicking && (
-            <button onClick={onClose} className="p-1 rounded-full hover:bg-muted text-muted-foreground">
-              <X className="w-5 h-5" />
+            <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           )}
         </div>
         {demoCaption && (
-          <p className="px-5 pb-2 text-sm text-primary font-medium animate-pulse">{demoCaption}</p>
+          <p className="px-5 pb-2 text-sm text-primary font-medium" role="status" aria-live="polite">{demoCaption}</p>
         )}
 
         <div className="overflow-y-auto flex-1 px-5 pt-1 space-y-5">
           {/* Workout Type */}
           <div>
-            <p className="text-sm font-semibold text-foreground mb-2">What type of workout? (choose one or more)</p>
+            <p className="text-sm font-semibold text-foreground mb-2">What type of workout? Choose one or more.</p>
             <div className="grid grid-cols-2 gap-2">
               {WORKOUT_TYPES.map(t => {
                 const Icon = t.icon;
@@ -106,6 +111,8 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                   <button
                     key={t.id}
                     ref={btnRefs[t.id]}
+                    type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleType(t.id)}
                     className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${
                       selected
@@ -113,10 +120,10 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                         : "border-border bg-background text-muted-foreground hover:border-primary/40"
                     } ${t.id === "mixed" ? "col-span-2" : ""}`}
                   >
-                    <Icon className={`w-5 h-5 flex-shrink-0 ${selected ? "text-primary" : ""}`} />
+                    <Icon className={`w-5 h-5 flex-shrink-0 ${selected ? "text-primary" : ""}`} aria-hidden="true" />
                     <div>
                       <div className={`text-sm font-semibold ${selected ? "text-foreground" : ""}`}>{t.label}</div>
-                      <div className="text-xs opacity-70">{t.desc}</div>
+                      <div className="text-xs text-muted-foreground">{t.desc}</div>
                     </div>
                   </button>
                 );
@@ -134,6 +141,8 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                   <button
                     key={i.id}
                     ref={btnRefs[i.id]}
+                    type="button"
+                    aria-pressed={selected}
                     onClick={() => setIntensity(i.id)}
                     className={`p-3 rounded-xl border-2 text-left transition-all ${
                       selected
@@ -155,10 +164,12 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
 
         {/* Sticky footer button */}
          <div className="px-5 pb-5 pt-3 flex-shrink-0 border-t border-border">
+           <p id="picker-hint" className="text-xs text-muted-foreground mb-2">{canConfirm ? "Ready when you are." : "Choose at least one type and one intensity."}</p>
            <Button
              ref={btnRefs.generate}
              onClick={handleConfirm}
              disabled={!canConfirm}
+             aria-describedby="picker-hint"
              className={demoPressing ? "w-full h-12 text-base bg-green-600 text-white hover:bg-green-600" : "w-full h-12 text-base"}
            >
              {demoPressing ? (
@@ -167,7 +178,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                  Got it!
                </>
              ) : (
-               "Generate My Workout ✨"
+               "Build my workout"
              )}
            </Button>
          </div>
