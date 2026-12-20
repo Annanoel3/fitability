@@ -70,7 +70,6 @@ export function forSpeech(text) {
 }
 
 const words = (s) => (s ? s.split(" ").length : 0);
-const hasPhrase = (haystack, phrase) => (" " + haystack + " ").includes(" " + phrase + " ");
 const uniq = (list) => Array.from(new Set(list));
 const list = (items) => items.join(", ");
 
@@ -186,7 +185,7 @@ function matchPhrases(text, table) {
       s = s.replace(re, " ");
     }
   });
-  return found;
+  return Object.keys(table).filter((key) => found.includes(key)); // always in the table's own order
 }
 
 /* ───────────────────────── word lists (used when the AI call fails, or first when they are reliable) ───────────────────────── */
