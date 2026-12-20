@@ -84,7 +84,7 @@ export default async function (req) {
     // 2. Otherwise make one, within today's limit.
     if (!(await takeDailyAllowance(base44, user, 'openaiImage'))) return limitAnswer();
 
-    // No `response_format` here: OpenAI now rejects it. The answer holds the picture either as
+    // No `response_format` here: OpenAI rejects it. The answer holds the picture either as
     // base64 text or as a short-lived address, so both are read.
     const result = await openaiJson('/images/generations', {
       model: 'dall-e-3',
