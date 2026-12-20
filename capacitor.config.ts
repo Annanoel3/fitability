@@ -17,7 +17,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // whole screen to another site, and a link to anywhere else opens in the
 // phone's browser (MainActivity, NotifyBridge.openUrl).
 const config: CapacitorConfig = {
-  appId: 'com.mediocreatbest.fitability',
+  appId: 'com.fitability.app',
   appName: 'FitAbility',
   webDir: 'dist',
   server: {

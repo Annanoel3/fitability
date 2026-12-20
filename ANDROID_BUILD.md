@@ -65,14 +65,15 @@ the new pages into the app.
 `npx cap sync` prints "@capacitor/core version doesn't match @capacitor/android
 version". ADHDone prints the same line. It is safe to ignore.
 
-## Still a placeholder: replace before a store build
+## App icon and opening screen
 
-- **App icon.** The launcher icon is Capacitor's default. Put FitAbility's icon
-  in with Android Studio's Image Asset tool, or replace the files it would make:
-  `android/app/src/main/res/mipmap-*/ic_launcher*.png`.
-- **Splash screen.** The opening screen is Capacitor's default picture
-  (`android/app/src/main/res/drawable*/splash.png`). Replace those files to use
-  FitAbility's own.
+- **App icon.** FitAbility's own icon (the green "Fit Ability" square), taken
+  from the July 2026 app that is already on Play:
+  `android/app/src/main/res/mipmap-*/ic_launcher*.png`, white background
+  (`values/ic_launcher_background.xml`).
+- **Opening screen.** The same icon in the middle of a white screen
+  (`android/app/src/main/res/drawable*/splash.png`), so the stock Capacitor
+  logo never shows.
 
 ## What is in `android/`
 
@@ -140,5 +141,24 @@ own AdMob app id. The ad unit id is in `src/lib/admob.js`. In AdMob the app is
 not linked to a store yet: link it to the Play listing once the app is live, to
 lift AdMob's "limited ad serving".
 
-App id: `com.mediocreatbest.fitability`. Version 1.0.0 (versionCode 1).
+## App id and Play listing
+
+App id: **`com.fitability.app`** (`applicationId` in `android/app/build.gradle`,
+`appId` in `capacitor.config.ts`, `APP_PACKAGE` in `src/lib/browserSignIn.js`,
+`package_name` in `strings.xml`). Keep these four the same.
+
+FitAbility has been on Google Play under `com.fitability.app` since July 2026
+(closed testing). Play only takes updates with that app id, signed with the same
+upload key as the July builds (certificate SHA-1
+`D5:3D:9A:08:48:10:61:40:A5:E4:3C:73:70:C9:3D:06:DC:16:D7:02`, CN=FitAbility).
+That key and its `key.properties` are on the PC in the July project
+(`Documents\GitHub\fitability\android\`). Never make a new key: Play would
+refuse the bundle.
+
+The Java code's own package (`namespace`, the `com/mediocreatbest/fitability`
+folder, the proguard rules) stays `com.mediocreatbest.fitability`. Android allows
+the two to differ, and nothing outside the build sees it.
+
+Version 1.1.0 (versionCode 10). Play has seen versionCodes up to 3 from the July
+builds.
 Android 7.0 and up (minSdk 24), target SDK 36.

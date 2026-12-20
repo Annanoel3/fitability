@@ -4,12 +4,12 @@ android {
     namespace = "com.mediocreatbest.fitability"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.mediocreatbest.fitability"
+        applicationId "com.fitability.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Raise versionCode by one for every bundle uploaded to Play.
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 10
+        versionName "1.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

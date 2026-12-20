@@ -37,7 +37,7 @@ export const BROWSER_SIDE_KEY = 'fitability_app_signin';
 // How long the app waits for one sign-in (the function keeps the same clock).
 export const WAIT_MS = 10 * 60 * 1000;
 // The Android app, and the link that only it takes (AndroidManifest.xml).
-export const APP_PACKAGE = 'com.mediocreatbest.fitability';
+export const APP_PACKAGE = 'com.fitability.app';
 export const RETURN_SCHEME = 'fitability';
 
 export const HANDOFF_ID = /^[a-f0-9]{32}$/;

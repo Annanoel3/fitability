@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">FitAbility</string>
     <string name="title_activity_main">FitAbility</string>
-    <string name="package_name">com.mediocreatbest.fitability</string>
-    <string name="custom_url_scheme">com.mediocreatbest.fitability</string>
+    <string name="package_name">com.fitability.app</string>
+    <string name="custom_url_scheme">com.fitability.app</string>
 
     <!-- FitAbility's own AdMob app id (the Android app named FitAbility in the
          AdMob console, read there on December 20, 2026). AndroidManifest.xml
