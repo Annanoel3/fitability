@@ -1,0 +1,57 @@
+{
+  "name": "Feedback",
+  "type": "object",
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  },
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Id of the person who sent the feedback"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "coach",
+        "feedback page"
+      ],
+      "description": "Where the feedback was written"
+    },
+    "message": {
+      "type": "string",
+      "description": "The feedback text, cleaned and capped at 5,000 characters"
+    },
+    "app_version": {
+      "type": "string",
+      "description": "App version the person was using, or unknown"
+    },
+    "created_day": {
+      "type": "string",
+      "description": "UTC day the feedback was sent, as YYYY-MM-DD"
+    }
+  },
+  "required": [
+    "user_id",
+    "source",
+    "message"
+  ]
+}

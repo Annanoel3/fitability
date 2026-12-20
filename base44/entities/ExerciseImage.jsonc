@@ -1,6 +1,20 @@
 {
   "name": "ExerciseImage",
   "type": "object",
+  "rls": {
+    "read": true,
+    "create": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  },
   "properties": {
     "exercise_name_key": {
       "type": "string",
