@@ -2,7 +2,7 @@ import React from "react";
 import DeleteFlow from "@/components/settings/DeleteFlow";
 
 const DELETED = [
-  "Your profile: your name, age, height, weight, goals, health details, equipment and sight settings.",
+  "Your profile: your name, age, height, weight, goals, health details and equipment.",
   "Your workouts and workout history.",
   "Your pain, mood and energy check-ins.",
   "Your progress logs and symptom logs.",
@@ -12,6 +12,7 @@ const DELETED = [
 
 const KEPT = [
   "Your account: your email address and your sign-in. You stay signed in.",
+  "The display settings on this device: text size, high contrast, reduce motion, simplified layout and dark mode.",
 ];
 
 // Removes the app data saved on this device. The sign-in and the display settings stay.
