@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { micStarted, micStopped } from "@/lib/mediaActivity";
 
 const CLIP_MS = 2800;
 const TARGET_SR = 16000;
@@ -88,11 +89,17 @@ async function transcribeWav(wavB64) {
   return ((data && data.text) || "").trim();
 }
 
+// Which recognizer currently has the recorder running. A recognizer only ever
+// stops a recording it started itself, so stopping one and starting another
+// straight away can no longer cut off the new one's recording.
+let _recorderOwner = null;
+
 export function createSpeechRecognizer(clipMs) {
   const vr = getVR();
   let aborted = false;
   let finished = false;
   let started = false;
+  let micMarked = false;
 
   const shim = { onstart: null, onresult: null, onerror: null, onend: null,
     async start() {
@@ -103,20 +110,33 @@ export function createSpeechRecognizer(clipMs) {
         if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
         if (!granted) { emitError("not-allowed"); emitEnd(); return; }
       } catch (e) { emitError("not-allowed"); emitEnd(); return; }
+      if (aborted) { emitEnd(); return; }
       try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
 
       let prev16 = new Float32Array(0);
       let lastText = ""; let lastAt = 0;
+      let startFailures = 0;
+      let transcribeFailures = 0;
 
       while (!aborted) {
-        try { await vr.startRecording(); }
-        catch (e) { try { await vr.stopRecording(); } catch (e2) {} await wait(200); continue; }
-        if (!started) { started = true; if (shim.onstart) shim.onstart(); }
+        try { await vr.startRecording(); _recorderOwner = shim; startFailures = 0; }
+        catch (e) {
+          startFailures++;
+          // The recorder would not start many times in a row: report it instead of retrying forever.
+          if (startFailures >= 15) { emitError("audio-capture"); break; }
+          // Clear a recorder that was left running, unless another live recognizer owns it.
+          if (_recorderOwner === null || _recorderOwner === shim) { try { await vr.stopRecording(); } catch (e2) {} }
+          await wait(200); continue;
+        }
+        markMic(true);
+        if (aborted) { safeStop(); break; }
+        if (!started) { started = true; if (shim.onstart) { try { shim.onstart(); } catch (e) {} } }
 
         await wait(clipMs || CLIP_MS);
         if (aborted) { safeStop(); break; }
 
         let val = null;
+        if (_recorderOwner === shim) _recorderOwner = null;
         try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
         catch (e) { await wait(150); continue; }
         if (aborted) break;
@@ -132,14 +152,20 @@ export function createSpeechRecognizer(clipMs) {
         if (hasSpeech(cur16, TARGET_SR)) {
           const merged = concatF32(prev16, cur16);
           let text = "";
-          try { text = await transcribeWav(encodeWavBase64(merged, TARGET_SR)); } catch (e) { text = ""; }
+          try { text = await transcribeWav(encodeWavBase64(merged, TARGET_SR)); transcribeFailures = 0; }
+          catch (e) {
+            text = "";
+            transcribeFailures++;
+            // Speech could not be turned into text twice in a row (usually no internet): say so, keep listening.
+            if (transcribeFailures === 2) emitError("network");
+          }
           if (aborted) break;
           if (text) {
             const now = Date.now();
             const norm = text.toLowerCase().replace(/[^a-z ]/g, "").trim();
             if (!(norm === lastText && now - lastAt < 2500)) {
               lastText = norm; lastAt = now;
-              if (shim.onresult) shim.onresult({ results: [[{ transcript: text }]] });
+              if (shim.onresult) { try { shim.onresult({ results: [[{ transcript: text }]] }); } catch (e) {} }
             }
           }
           prev16 = new Float32Array(0);
@@ -152,9 +178,18 @@ export function createSpeechRecognizer(clipMs) {
     abort() { aborted = true; safeStop(); emitEnd(); },
   };
 
+  function markMic(on) {
+    if (on && !micMarked) { micMarked = true; micStarted(); }
+    else if (!on && micMarked) { micMarked = false; micStopped(); }
+  }
   function emitError(code) { if (shim.onerror) { try { shim.onerror({ error: code }); } catch (e) {} } }
-  function emitEnd() { if (finished) return; finished = true; if (shim.onend) { try { shim.onend(); } catch (e) {} } }
-  function safeStop() { try { if (vr) vr.stopRecording().catch(function () {}); } catch (e) {} }
+  function emitEnd() { markMic(false); if (finished) return; finished = true; if (shim.onend) { try { shim.onend(); } catch (e) {} } }
+  // Stop the recorder only if this recognizer is the one that started it.
+  function safeStop() {
+    if (_recorderOwner !== shim) return;
+    _recorderOwner = null;
+    try { if (vr) vr.stopRecording().catch(function () {}); } catch (e) {}
+  }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   return shim;
@@ -169,9 +204,12 @@ export async function recordAndTranscribe(windowMs) {
     if (!granted) return "";
     try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
     await vr.startRecording();
-    await new Promise((r) => setTimeout(r, windowMs || 7000));
+    micStarted();
     let val = null;
-    try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; } catch (e) { return ""; }
+    try {
+      await new Promise((r) => setTimeout(r, windowMs || 7000));
+      try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; } catch (e) { return ""; }
+    } finally { micStopped(); }
     const b64 = val && val.recordDataBase64;
     if (!b64) return "";
     let pcm = null;
@@ -259,20 +297,21 @@ export async function captureOnce(maxMs, minMs) {
     if (!granted) return "";
     try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
     try { await vr.startRecording(); } catch (e) { return ""; }
-    const start = Date.now();
-    const cap = maxMs || 9000;
-    const floor = minMs || 1200;
-    while (Date.now() - start < cap) {
-      await new Promise((r) => setTimeout(r, 100));
-      if (session.aborted && Date.now() - start >= floor) break;
-    }
-    // If another session took over (it already stopped the recorder), bail out
-    if (_activeSession !== session) return "";
+    micStarted();
     let val = null;
-    try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
-    catch (e) { return ""; }
-    // Clear the active session if it's still us
-    if (_activeSession === session) _activeSession = null;
+    try {
+      const start = Date.now();
+      const cap = maxMs || 9000;
+      const floor = minMs || 1200;
+      while (Date.now() - start < cap) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (session.aborted && Date.now() - start >= floor) break;
+      }
+      // If another session took over (it already stopped the recorder), bail out
+      if (_activeSession !== session) return "";
+      try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
+      catch (e) { return ""; }
+    } finally { micStopped(); }
     const b64 = val && val.recordDataBase64;
     if (!b64) return "";
     let pcm = null;
@@ -281,4 +320,8 @@ export async function captureOnce(maxMs, minMs) {
     if (!hasSpeech(pcm, TARGET_SR)) return "";
     try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch (e) { return ""; }
   } catch (e) { return ""; }
+  finally {
+    // Always let go of the session when this capture ends, however it ends.
+    if (_activeSession === session) _activeSession = null;
+  }
 }
