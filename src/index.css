@@ -223,6 +223,18 @@ html[data-text-size="xlarge"] {
   color: hsl(0 91% 76%);
 }
 
+/*
+ * Guided tour: the colour of the outline around the button the tour points at
+ * (and of the name of the highlighted navigation button).
+ * The tour's light violet shows well on dark backgrounds but is too faint on white,
+ * so light mode uses the darker violet of the tour's own buttons. Each value has a
+ * contrast of at least 4.5:1 against the page it is drawn on.
+ */
+:root { --tour-glow: #6d28d9; }
+.dark { --tour-glow: #c4b5fd; }
+.high-contrast { --tour-glow: #4c1d95; }
+.dark.high-contrast { --tour-glow: #ddd6fe; }
+
 /* High contrast: placeholder text keeps full strength. */
 .high-contrast ::placeholder {
   color: hsl(var(--muted-foreground));

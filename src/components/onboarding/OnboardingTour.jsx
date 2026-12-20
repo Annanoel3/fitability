@@ -602,8 +602,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-first-exercise="true"] {
               animation: exercise-pulse 1.5s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid #c4b5fd !important;
-              outline: 2px solid #c4b5fd !important;
+              border: 2px solid var(--tour-glow, #c4b5fd) !important;
+              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -618,8 +618,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-create-exercise="true"] {
               animation: create-pulse 1.3s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid #c4b5fd !important;
-              outline: 2px solid #c4b5fd !important;
+              border: 2px solid var(--tour-glow, #c4b5fd) !important;
+              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -634,8 +634,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-log-button="true"] {
               animation: button-pulse 1.5s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid #c4b5fd !important;
-              outline: 2px solid #c4b5fd !important;
+              border: 2px solid var(--tour-glow, #c4b5fd) !important;
+              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -714,8 +714,8 @@ export default function OnboardingTour({ profile, onComplete }) {
           }
           [data-tour-start-workout="true"] {
             animation: workout-btn-pulse 1.2s ease-in-out infinite !important;
-            border: 2px solid #c4b5fd !important;
-            outline: 2px solid #c4b5fd !important;
+            border: 2px solid var(--tour-glow, #c4b5fd) !important;
+            outline: 2px solid var(--tour-glow, #c4b5fd) !important;
             outline-offset: 2px !important;
             pointer-events: auto !important;
             position: relative;
