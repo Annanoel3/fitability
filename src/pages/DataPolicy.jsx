@@ -1,91 +1,135 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import LegalPage, { LegalSection, LegalList, LegalEmail, LEGAL_COMPANY, LEGAL_LINK_CLASS } from "@/components/shared/LegalPage";
+
+// One row per company that receives information: who, what they receive, and why.
+const SERVICES = [
+  {
+    name: "Base44",
+    role: "Hosting, accounts and database",
+    receives: "Your account (email address and sign-in) and everything saved to it: your profile and health details, workouts, check-ins, logs and what the coach remembers.",
+  },
+  {
+    name: "OpenAI",
+    role: "Artificial intelligence (AI)",
+    receives: "The profile and health details used to build a workout, what you type or say about your health during setup, your coach messages, voice recordings you make (to turn them into text), text that is read aloud (to make the audio), and exercise names and descriptions (to make pictures).",
+  },
+  {
+    name: "Supabase",
+    role: "File storage",
+    receives: "The audio files made for reading aloud and the exercise pictures. These files are not labeled with your name or your account.",
+  },
+  {
+    name: "OneSignal",
+    role: "Notifications",
+    receives: "Your device's push token, your account email address (used as your ID) and the text of each notification, which can include the name you want to be called and your goals.",
+  },
+  {
+    name: "Google AdMob",
+    role: "Ads in the Android app",
+    receives: "Your device's advertising ID and other device information. The app does not send your profile or health details to AdMob.",
+  },
+  {
+    name: "Google",
+    role: "Sign-in, only if you choose “Continue with Google”",
+    receives: "Google tells us your name and email address so you can sign in.",
+  },
+];
 
 export default function DataPolicy() {
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
-      <Link to="/settings" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft className="w-4 h-4" /> Back to Settings
-      </Link>
-      <h1 className="text-3xl font-heading font-bold mb-2">Data & Intellectual Property Policy</h1>
-      <p className="text-sm text-muted-foreground mb-8"><strong>Effective Date:</strong> June 23, 2025 &nbsp;|&nbsp; <strong>Last Updated:</strong> June 23, 2025</p>
+    <LegalPage title="Data & Intellectual Property Policy">
 
-      <div className="space-y-6 text-sm text-muted-foreground leading-relaxed">
+      <LegalSection title="1. About this page">
+        <p>
+          This page explains where your information is kept, which companies receive it, and who owns what in
+          FitAbility. FitAbility is made by {LEGAL_COMPANY}. The{" "}
+          <Link to="/privacy" className={LEGAL_LINK_CLASS}>Privacy Policy</Link> has the full list of what we collect and
+          why.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Data Storage & Infrastructure</h2>
-          <p>All user data is stored in encrypted databases hosted by Base44, our backend platform. Data at rest is encrypted using AES-256. Data in transit is protected by TLS 1.2 or higher. Database access is restricted to authenticated service accounts with least-privilege permissions.</p>
-        </section>
+      <LegalSection title="2. Where your information goes">
+        <ul className="space-y-3">
+          {SERVICES.map(service => (
+            <li key={service.name} className="rounded-xl border border-border bg-card p-4">
+              <p className="font-semibold text-foreground">{service.name}</p>
+              <p className="text-muted-foreground">{service.role}</p>
+              <p className="mt-1">{service.receives}</p>
+            </li>
+          ))}
+        </ul>
+        <p>
+          Your feedback, and notes the coach sends about requests it cannot handle or about what you think of the app,
+          go to the developer by email with your name and account email address.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Data Retention & Deletion</h2>
-          <ul className="list-disc pl-6 space-y-1">
-            <li>Your data is retained for as long as your account remains active.</li>
-            <li>Upon account deletion, all personal data (profile, health information, workout history, logs) is permanently deleted within 30 days.</li>
-            <li>Anonymised, aggregate statistical data (not linked to you) may be retained for analytical purposes.</li>
-            <li>Backups containing your data are purged within 90 days of account deletion.</li>
-          </ul>
-          <p className="mt-2">You can initiate deletion at any time: <Link to="/delete-data" className="text-primary underline">Delete My Data</Link> | <Link to="/delete-account" className="text-primary underline">Delete My Account</Link>.</p>
-        </section>
+      <LegalSection title="3. Health details and AI">
+        <p>
+          The health details you type into the app are sent to OpenAI to build your workouts and to write the coach’s
+          answers. They are sent together with the name you want to be called. They are not made anonymous.
+        </p>
+        <p>
+          If you do not want a detail to be sent, leave it out of your profile or remove it in Settings. Your workouts
+          will then be built without it.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Special Category Health Data</h2>
-          <p>We recognise that disability, medical condition, and pain data is sensitive ("special category" data under GDPR). This data is:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>Collected only with your explicit consent.</li>
-            <li>Used solely to generate safe exercise recommendations for you.</li>
-            <li>Never shared with third parties for any purpose other than AI-powered recommendation generation.</li>
-            <li>Deletable at any time by you.</li>
-          </ul>
-        </section>
+      <LegalSection title="4. Voice">
+        <p>
+          The voice features are optional. When you speak to the app, the recording is sent to OpenAI to be turned into
+          text. The app does not save the recording. When the app reads aloud, the audio is made by OpenAI and the audio
+          file is stored with Supabase.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">AI Processing & OpenAI</h2>
-          <p>To generate your personalised workout plan, your health profile is sent to OpenAI's API. Specifically:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>Data sent includes: your fitness mode, disabilities/conditions (as free text), pain areas, activity level, goals, and physical limitations.</li>
-            <li>OpenAI's API does <strong>not</strong> use data submitted via the API for training their models (per OpenAI's data processing terms).</li>
-            <li>Data is sent over encrypted connections and is not stored by OpenAI beyond the scope of processing your request.</li>
-            <li>We have data processing agreements in place with OpenAI.</li>
-          </ul>
-        </section>
+      <LegalSection title="5. Ads and tracking">
+        <p>
+          The Android app shows ads through Google AdMob. AdMob uses your device’s advertising ID. You can reset or
+          delete that ID in your Android device’s settings.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Intellectual Property</h2>
-          <p>All intellectual property within FitAbility — including but not limited to the application code, user interface designs, graphics, branding, workout generation algorithms, AI prompt engineering, and AI-generated content — is owned exclusively by FitAbility and its creators.</p>
-          <p className="mt-2">You may not:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>Copy, reproduce, distribute, or publicly display any part of the App without written permission.</li>
-            <li>Reverse-engineer, decompile, or disassemble the App.</li>
-            <li>Use any AI-generated workout content commercially outside the App.</li>
-            <li>Create derivative works based on FitAbility's proprietary methods or branding.</li>
-            <li>Scrape, crawl, or systematically extract data from the App.</li>
-          </ul>
-          <p className="mt-2">Your personal data remains yours. You grant FitAbility a limited, non-exclusive, revocable licence to process your data solely for the purpose of providing the service described in these policies.</p>
-        </section>
+      <LegalSection title="6. What is kept on your device">
+        <p>
+          Your sign-in, your display settings, your recent coach chat, a workout you have started but not finished,
+          whether you chose to talk or tap during setup, and a count of how many times the app was opened.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Data Sharing</h2>
-          <p>We do not sell, rent, or share your personal data with third parties for advertising, marketing, or commercial purposes. The only data sharing that occurs is:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>With OpenAI for workout generation (see above).</li>
-            <li>With Base44 for hosting and authentication infrastructure.</li>
-            <li>When required by applicable law or legal process.</li>
-          </ul>
-        </section>
+      <LegalSection title="7. Keeping and deleting">
+        <LegalList>
+          <li>We keep the information saved to your account until you delete it or delete your account.</li>
+          <li>
+            You can delete it inside the app, in Settings:{" "}
+            <Link to="/delete-data" className={LEGAL_LINK_CLASS}>Delete my data</Link> or{" "}
+            <Link to="/delete-account" className={LEGAL_LINK_CLASS}>Delete my account</Link>.
+          </li>
+          <li>
+            Information already sent to the companies above is kept by them under their own rules. Deleting in the app
+            does not delete it from their systems.
+          </li>
+          <li>
+            The audio files and exercise pictures stored with Supabase are not linked to your account, so deleting your
+            account does not remove them.
+          </li>
+        </LegalList>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Cookies & Tracking</h2>
-          <p>FitAbility uses only essential cookies/storage required for authentication and user preferences (such as dark mode). We do not use advertising trackers, third-party analytics pixels, or cross-site tracking technologies.</p>
-        </section>
+      <LegalSection title="8. Who owns what">
+        <LegalList>
+          <li>The information you put into the app is yours. You allow us to use it to run the app for you.</li>
+          <li>The app, its name, its design and its code belong to {LEGAL_COMPANY}.</li>
+          <li>You may use the workouts the app makes for you for your own personal fitness.</li>
+          <li>Please ask us in writing before you copy, sell or republish any part of the app, or collect its content in bulk.</li>
+        </LegalList>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">Contact</h2>
-          <p>For data-related enquiries, requests, or complaints, contact: <a href="mailto:mediocreatbestdev@outlook.com" className="text-primary underline">mediocreatbestdev@outlook.com</a></p>
-        </section>
+      <LegalSection title="9. Contact">
+        <p>{LEGAL_COMPANY}: <LegalEmail /></p>
+      </LegalSection>
 
-      </div>
-    </div>
+    </LegalPage>
   );
 }
