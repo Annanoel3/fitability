@@ -16,6 +16,7 @@ import { commandsHelpLines, cooldownSpeechLines, countSentence, exerciseSpeechLi
 import { playBeeps, vibrate } from "@/lib/workoutSignals";
 import { scrollBehavior } from "@/lib/motion";
 import { prefersVoice } from "@/lib/voiceChoice";
+import { announce as announceToScreenReader } from "@/components/shared/announce";
 import WorkoutAudioModal from "@/components/workout/WorkoutAudioModal";
 import WorkoutStartScreen from "@/components/workout/WorkoutStartScreen";
 import WorkoutFeedbackScreen from "@/components/workout/WorkoutFeedbackScreen";
@@ -87,7 +88,6 @@ export default function WorkoutPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showAudioSetup, setShowAudioSetup] = useState(false);
   const [lastCommand, setLastCommand] = useState(null); // { heard, message, canUndo }
-  const [liveMessage, setLiveMessage] = useState("");
   const [timeUp, setTimeUp] = useState(null); // { key, text, hint }
   const [infoNotice, setInfoNotice] = useState(null);
   const [savedRating, setSavedRating] = useState(null);
@@ -135,8 +135,9 @@ export default function WorkoutPage() {
   // ---- Small helpers ---------------------------------------------------------
 
   // Text for screen readers (used when audio coaching is off, so the two never talk over each other).
+  // It goes through the app's one shared announcer, the same one every other page uses.
   const announce = (message) => {
-    setLiveMessage((prev) => (prev === message ? message + "\u00A0" : message));
+    announceToScreenReader(message);
   };
 
   // Say something through the coach's voice (with its caption), or announce it when audio coaching is off.
@@ -712,10 +713,6 @@ export default function WorkoutPage() {
 
   // ---- Screens -----------------------------------------------------------------
 
-  const liveRegion = (
-    <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{liveMessage}</div>
-  );
-
   if (loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3" role="status">
@@ -752,7 +749,6 @@ export default function WorkoutPage() {
     const counts = finalCounts || { done: doneCount, skipped: total - doneCount, total };
     return (
       <>
-        {liveRegion}
         {audio.audioMode && audio.caption ? (
           <div className="mx-auto max-w-sm px-4 pt-4">
             <CoachCaption audio={audio} lastCommand={null} onStop={audio.stopAudio} onRepeat={() => audio.speak(["Your workout is complete. Well done."])} />
@@ -772,7 +768,6 @@ export default function WorkoutPage() {
   if (phase === "feedback") {
     return (
       <>
-        {liveRegion}
         <WorkoutFeedbackScreen
           workoutId={workout?.id}
           audio={audio}
@@ -786,7 +781,6 @@ export default function WorkoutPage() {
   if (!started) {
     return (
       <>
-        {liveRegion}
         {audioDialog}
         {infoNotice ? (
           <div className="mx-auto max-w-sm px-4 pt-4">
@@ -840,7 +834,6 @@ export default function WorkoutPage() {
 
   return (
     <div>
-      {liveRegion}
       {audioDialog}
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
