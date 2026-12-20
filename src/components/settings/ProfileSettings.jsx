@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ACTIVITY_LEVELS } from "@/lib/constants";
+import { cleanAbilitiesForSet, computeFitnessMode, isNonAmbulatory } from "@/components/onboarding/onboardingData";
+import DetectedConditions from "@/components/settings/DetectedConditions";
 
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
@@ -32,8 +35,32 @@ export default function ProfileSettings({ profile, onSave }) {
   const [inches, setInches] = useState(inchesOf(profile.height_inches));
   const [weight, setWeight] = useState(profile.weight_lbs ? String(profile.weight_lbs) : "");
   const [errors, setErrors] = useState({});
+  const [activityNote, setActivityNote] = useState("");
 
   const setError = (field, text) => setErrors(prev => ({ ...prev, [field]: text }));
+
+  // Changing how active you are changes more than one thing, the same way the setup questions do it:
+  // the workout style follows the new choice, and answers to the "what you can do" questions that
+  // belong to the other set (standing or sitting) are dropped, so they cannot shape workouts wrongly.
+  const saveActivity = async (value) => {
+    if (value === profile.activity_level) return;
+    setActivityNote("");
+    const next = { ...profile, activity_level: value };
+    const mode = computeFitnessMode(next);
+    const wasSeated = isNonAmbulatory(profile);
+    const nowSeated = isNonAmbulatory({ ...next, fitness_mode: mode });
+    const changes = { activity_level: value, fitness_mode: mode };
+    if (wasSeated !== nowSeated) changes.current_abilities = cleanAbilitiesForSet(profile.current_abilities, nowSeated);
+    const ok = await onSave(changes);
+    if (!ok) return;
+    setActivityNote(
+      wasSeated !== nowSeated
+        ? (nowSeated
+            ? "Saved. Your workouts will now be done sitting. The questions about what you can do are different for this choice, so please answer them again."
+            : "Saved. Your workouts can now include standing exercises. The questions about what you can do are different for this choice, so please answer them again.")
+        : ""
+    );
+  };
 
   const saveName = async () => {
     const trimmed = name.trim();
@@ -244,22 +271,28 @@ export default function ProfileSettings({ profile, onSave }) {
 
         <div className="sm:col-span-2">
           <Label htmlFor="profile-activity" className="text-sm">How active you are now</Label>
-          <Select value={profile.activity_level || ""} onValueChange={v => onSave({ activity_level: v })}>
+          <Select value={profile.activity_level || ""} onValueChange={saveActivity}>
             <SelectTrigger id="profile-activity" className="mt-1 h-11">
               <SelectValue placeholder="Choose one" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Bedridden">Bedridden</SelectItem>
-              <SelectItem value="Mostly seated">Mostly seated</SelectItem>
-              <SelectItem value="Wheelchair user">Wheelchair user</SelectItem>
-              <SelectItem value="Limited walking">Limited walking</SelectItem>
-              <SelectItem value="Light activity">Light activity</SelectItem>
-              <SelectItem value="Moderate activity">Moderate activity</SelectItem>
-              <SelectItem value="Active">Active</SelectItem>
+              {ACTIVITY_LEVELS.map((level) => (
+                <SelectItem key={level.value} value={level.value}>{level.label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
+          <div aria-live="polite">
+            {activityNote && (
+              <p className="text-sm text-foreground mt-2">
+                {activityNote}{" "}
+                <Link to="/onboarding?edit=health" className="font-medium underline underline-offset-2">Answer the questions now</Link>
+              </p>
+            )}
+          </div>
         </div>
       </div>
+
+      <DetectedConditions conditions={profile.disabilities} onSave={onSave} />
 
       <Button asChild variant="outline" className="min-h-[2.75rem]">
         <Link to="/onboarding?edit=all">Redo all the setup questions</Link>
