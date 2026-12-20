@@ -554,8 +554,10 @@ export default function Onboarding() {
 
   const StepComponent = STEP_META[stepKey].component;
   const progress = ((step + 1) / stepKeys.length) * 100;
-  const stepTitle = `Step ${step + 1} of ${stepKeys.length}: ${STEP_META[stepKey].label}`;
   const singleStep = stepKeys.length === 1;
+  const stepTitle = singleStep
+    ? STEP_META[stepKey].label
+    : `Step ${step + 1} of ${stepKeys.length}: ${STEP_META[stepKey].label}`;
   const mainLabel = isLastStep
     ? busy === "save"
       ? (editMode ? "Saving…" : "Setting up your plan…")
