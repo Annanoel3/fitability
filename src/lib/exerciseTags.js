@@ -119,6 +119,11 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
   const tags = Array.isArray(ex.restriction_tags) ? ex.restriction_tags : [];
   if (tags.some((t) => ctx.restriction.has(t))) return false;
   if (!difficultyAllowed(ex.difficulty, ctx.restriction)) return false;
+  // Someone who exercises in bed only gets exercises checked as doable in bed.
+  if (ctx.restriction.has("bedridden")) {
+    const suit = Array.isArray(ex.suitable_for_tags) ? ex.suitable_for_tags : [];
+    if (!suit.includes("bed_friendly")) return false;
+  }
 
   if (options.forWorkout) {
     const audience = Array.isArray(ex.audience) ? ex.audience : [];
