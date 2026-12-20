@@ -5,11 +5,9 @@
      it is the key to an account that has no sign-in, and the backup is what carries it to a
      new phone or back after a reinstall. It is what brings a person's progress back.
      Never add it to an exclude list here. -->
-<!-- Nothing is left out today. If the app ever keeps a sign-in token in a preferences file of
-     its own (as ADHDone does in adhdone_session.xml), leave THAT file out here, and only it. -->
+<!-- Nothing is left out today, so the list below is empty and Android backs up what it does
+     by default. If the app ever keeps a sign-in token in a preferences file of its own (as
+     ADHDone does in adhdone_session.xml), leave THAT file out here, and only it:
+     <exclude domain="sharedpref" path="the_file_name.xml" /> -->
 <full-backup-content>
-    <include domain="sharedpref" path="." />
-    <include domain="root" path="." />
-    <include domain="file" path="." />
-    <include domain="database" path="." />
 </full-backup-content>
