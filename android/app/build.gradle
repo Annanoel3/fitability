@@ -77,6 +77,10 @@ dependencies {
     // Push notifications (MainApplication, NotifyBridge). Pinned to the same
     // version ADHDone ships, so a build never picks up a different SDK on its own.
     implementation 'com.onesignal:OneSignal:5.11.0'
+    // The Google sign-in sheet (NotifyBridge.openSignIn): Custom Tabs, the way
+    // Google says an app should open its sign-in. Pinned to the same version
+    // ADHDone ships.
+    implementation 'androidx.browser:browser:1.8.0'
 }
 
 apply from: 'capacitor.build.gradle'
