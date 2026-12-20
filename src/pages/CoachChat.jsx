@@ -87,7 +87,7 @@ function loadPersistedMessages(userId) {
     stored.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string") :
     [];
     return { messages, wasReset: false };
-  } catch (e) {
+  } catch {
     return { messages: [], wasReset: false };
   }
 }
@@ -98,7 +98,7 @@ function persistMessages(userId, msgs) {
       localStorage.setItem(chatTimeKey(userId), String(Date.now()));
     }
     localStorage.setItem(chatKey(userId), JSON.stringify(msgs));
-  } catch (e) {
+  } catch {
     // The device is out of storage space. The chat still works; it just is not kept after closing.
   }
 }
@@ -204,7 +204,7 @@ export default function CoachChat() {
       let me = null;
       try {
         me = await base44.auth.me();
-      } catch (e) {
+      } catch {
         me = null;
       }
       if (cancelled) return;
@@ -222,7 +222,7 @@ export default function CoachChat() {
       try {
         const profiles = await base44.entities.UserProfile.filter({ created_by_id: me.id });
         prof = profiles[0] || null;
-      } catch (e) {
+      } catch {
         setNotice({ text: "We could not load your profile. You can still chat. If the coach does not seem to know you, close this page and open it again." });
       }
       if (cancelled) return;
@@ -360,7 +360,7 @@ export default function CoachChat() {
         try {
           await base44.entities.UserProfile.update(profile.id, { coach_memory: data.updatedMemory });
           setProfile((prev) => prev ? { ...prev, coach_memory: data.updatedMemory } : prev);
-        } catch (e) {
+        } catch {
           setNotice({ text: "Your coach answered, but the coach's notes could not be saved this time. They will be saved with your next message." });
         }
       }
@@ -384,7 +384,7 @@ export default function CoachChat() {
   const signIn = () => {
     try {
       base44.auth.redirectToLogin(window.location.href);
-    } catch (e) {
+    } catch {
       setNotice({ text: "We could not open the sign-in page. Please close the app, open it again, and sign in." });
     }
   };
