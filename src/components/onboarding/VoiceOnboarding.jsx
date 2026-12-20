@@ -4,7 +4,9 @@ import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine"
 import { Mic, Keyboard } from "lucide-react";
 import { withTimeout } from "@/components/onboarding/onboardingData";
 import { forSpeech } from "@/components/onboarding/voiceScript";
-import { runVoiceStep } from "@/components/onboarding/voiceEngine";
+import { runVoiceStep, VOICE_LINES } from "@/components/onboarding/voiceEngine";
+import { vibrate } from "@/lib/workoutSignals";
+import { trapTabKey } from "@/lib/dialogFocus";
 
 // Voice onboarding: every question is spoken AND shown as text, the answer that was
 // understood is read back, and it can be corrected by voice ("no", "go back", "repeat").
@@ -66,6 +68,7 @@ export default function VoiceOnboarding({
   stepKey,
   isFirstStep,
   isLastStep,
+  isEditing, // true when answers are being changed from Settings (not the first-time setup)
   getData,
   onChange,
   onAdvance,
@@ -89,7 +92,7 @@ export default function VoiceOnboarding({
   const [runNonce, setRunNonce] = useState(0);
 
   const propsRef = useRef({});
-  propsRef.current = { stepKey, isFirstStep, isLastStep, getData, onChange, onAdvance, onBack, onRetrySave };
+  propsRef.current = { stepKey, isFirstStep, isLastStep, isEditing, getData, onChange, onAdvance, onBack, onRetrySave };
   const voiceModeRef = useRef(voiceMode);
   const mountedRef = useRef(true);
   const tokenRef = useRef(0);
@@ -103,6 +106,7 @@ export default function VoiceOnboarding({
   const holdFiredRef = useRef(false);
   const promptedRef = useRef(false);
   const promptYesRef = useRef(null);
+  const promptRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -216,7 +220,9 @@ export default function VoiceOnboarding({
   const hear = async (maxMs, token) => {
     if (!alive(token)) return "";
     setPhase("listening");
+    // Listening has started: a beep, a short buzz, and the word "Listening" on the screen.
     listenChime();
+    vibrate(60);
     let transcript = "";
     try {
       transcript = await captureOnce(maxMs, 900);
@@ -301,7 +307,8 @@ export default function VoiceOnboarding({
         setHint(view.hint || "");
         setHeard(view.heard || "");
       },
-      chime: gotItChime,
+      // A step is finished: two rising beeps and two short buzzes. The next step also shows on screen.
+      chime: () => { gotItChime(); vibrate([40, 60, 40]); },
     };
     const cameBack = directionRef.current === "back";
     directionRef.current = "forward";
@@ -313,6 +320,7 @@ export default function VoiceOnboarding({
       isLastStep: propsRef.current.isLastStep,
       cameBack,
       sayIntro,
+      lastLine: propsRef.current.isEditing ? undefined : VOICE_LINES.lastQuestionFirstTime,
     });
     if (outcome === "cancelled" || !alive(token)) return;
     if (outcome === "type") {
@@ -436,10 +444,16 @@ export default function VoiceOnboarding({
       {showPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div
+            ref={promptRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="hf-title"
             aria-describedby="hf-text"
+            // The Tab key stays on the two buttons. Escape answers "No, I will tap".
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.stopPropagation(); switchToTyping(); return; }
+              trapTabKey(e, promptRef.current);
+            }}
             className="bg-card rounded-2xl p-6 max-w-sm w-full text-center shadow-xl border border-border"
           >
             <Mic className="w-10 h-10 mx-auto text-primary mb-3" aria-hidden="true" />
@@ -506,7 +520,9 @@ export default function VoiceOnboarding({
             <p role="status" aria-live="polite" className="text-sm font-semibold text-primary min-h-5">
               {PHASE_LABELS[phase] || ""}
             </p>
-            {spoken && <p className="text-base text-foreground leading-relaxed">{spoken}</p>}
+            {/* The words are not announced to screen readers while the app's own voice says them.
+                If the voice cannot play, they are announced instead, so nothing is missed. */}
+            {spoken && <p aria-live={soundProblem ? "polite" : "off"} className="text-base text-foreground leading-relaxed">{spoken}</p>}
             {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
             {shown && shown.length > 0 && (
               <ul aria-label="Answers you can say" className="flex flex-wrap gap-2">
@@ -517,7 +533,7 @@ export default function VoiceOnboarding({
             )}
             {heard && <p className="text-sm text-foreground">You said: “{heard}”</p>}
             {soundProblem && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm font-medium text-destructive">
                 The voice could not play. Each question is shown here as text. Check that your sound is on, or tap “Switch to typing”.
               </p>
             )}
