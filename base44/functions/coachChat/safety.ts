@@ -34,7 +34,8 @@ const EMERGENCY_PATTERNS = [
   /\btight\s+chest\b/,
   /\bheart\s+attack\b/,
   // Fainting
-  /\b(fainted|fainting|faint|blacked\s+out|blacking\s+out|passed\s+out|passing\s+out|pass\s+out|black\s+out|lost\s+consciousness|losing\s+consciousness)\b/,
+  /\b(fainted|fainting|blacked\s+out|blacking\s+out|passed\s+out|passing\s+out|pass\s+out|black\s+out|lost\s+consciousness|losing\s+consciousness)\b/,
+  /\b(feel|feels|feeling|felt|going\s+to|gonna|about\s+to|might|almost|nearly)\s+faint\b/,
   // Severe shortness of breath
   /\b(can'?t|cannot|can\s+not|couldn'?t|unable\s+to|struggling\s+to|hard\s+to|trouble|difficulty)\s+(breathe|breathing|catch\s+my\s+breath|get\s+(a\s+|any\s+|enough\s+)?(air|breath))\b/,
   /\bgasping\b/,
