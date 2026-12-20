@@ -9,6 +9,17 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
+import { pagesInsideApp } from "@/lib/phonePlatform";
+
+// A plain sentence for a sign-up problem, with what to do next.
+function plainError(err, fallback) {
+  const status = err?.status || err?.response?.status;
+  if (!status) return "We could not reach the internet. Check your connection, then try again.";
+  const text = String(err?.response?.data?.message || err?.response?.data?.detail || err?.message || "");
+  if (/exist|already|registered/i.test(text)) return "There is already an account with that email address. Tap Log in below to use it, or use a different email address.";
+  if (/password/i.test(text) && text.length < 160) return text;
+  return fallback;
+}
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -18,12 +29,14 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  // Inside the phone app "Continue with Google" cannot finish (see Login.jsx).
+  const showGoogle = !pagesInsideApp();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError("The two passwords are not the same. Type the same password in both boxes.");
       return;
     }
     setLoading(true);
@@ -31,7 +44,7 @@ export default function Register() {
       await base44.auth.register({ email, password });
       setShowOtp(true);
     } catch (err) {
-      setError(err.message || "Registration failed");
+      setError(plainError(err, "The account could not be created. Check the email address and password, then try again."));
     } finally {
       setLoading(false);
     }
@@ -47,7 +60,7 @@ export default function Register() {
       }
       window.location.href = "/";
     } catch (err) {
-      setError(err.message || "Invalid verification code");
+      setError(plainError(err, "That code did not work. Check the newest email from us and type its code, or tap Resend for a new one."));
     } finally {
       setLoading(false);
     }
@@ -62,7 +75,7 @@ export default function Register() {
         description: "Check your email for the new code.",
       });
     } catch (err) {
-      setError(err.message || "Failed to resend code");
+      setError(plainError(err, "A new code could not be sent. Wait a minute, then tap Resend again."));
     }
   };
 
@@ -78,11 +91,11 @@ export default function Register() {
         subtitle={`We sent a code to ${email}`}
       >
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm font-medium">
             {error}
           </div>
         )}
-        <div className="flex justify-center mb-6">
+        <div className="flex justify-center mb-6" role="group" aria-label="6-digit code from the email">
           <InputOTP
             maxLength={6}
             value={otpCode}
@@ -107,8 +120,8 @@ export default function Register() {
         >
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Verifying...
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+              Checking the code…
             </>
           ) : (
             "Verify"
@@ -116,7 +129,7 @@ export default function Register() {
         </Button>
         <p className="text-center text-sm text-muted-foreground mt-4">
           Didn't receive the code?{" "}
-          <button onClick={handleResend} className="text-primary font-medium hover:underline">
+          <button type="button" onClick={handleResend} className="text-primary font-medium underline underline-offset-2 min-h-[2.75rem] px-1">
             Resend
           </button>
         </p>
@@ -138,26 +151,31 @@ export default function Register() {
         </>
       }
     >
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium mb-6"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
+      {showGoogle && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-12 text-sm font-medium mb-6"
+            onClick={handleGoogle}
+          >
+            <GoogleIcon className="w-5 h-5 mr-2" aria-hidden="true" />
+            Continue with Google
+          </Button>
 
-      <div className="relative mb-6">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-3 text-muted-foreground">or</span>
-        </div>
-      </div>
+          <div className="relative mb-6" aria-hidden="true">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-3 text-muted-foreground">or</span>
+            </div>
+          </div>
+        </>
+      )}
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm font-medium">
           {error}
         </div>
       )}
@@ -188,7 +206,7 @@ export default function Register() {
               id="password"
               type="password"
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder="Choose a password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pl-10 h-12"
@@ -204,7 +222,7 @@ export default function Register() {
               id="confirm"
               type="password"
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder="Type it again"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="pl-10 h-12"
@@ -215,8 +233,8 @@ export default function Register() {
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Creating account...
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+              Creating your account…
             </>
           ) : (
             "Create account"
