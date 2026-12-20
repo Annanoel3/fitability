@@ -7,6 +7,14 @@
         "admin",
         "user"
       ]
+    },
+    "signin_key_for": {
+      "type": "string",
+      "description": "Set by the phoneAccount function only. When set, this account is not a person's own data: it is the sign-in someone created later for a phone's own account (the value is that PhoneAccount's account_key). Signing in with it lands in the phone account's progress. Leave these accounts out of every count of people."
+    },
+    "signin_added_at": {
+      "type": "string",
+      "description": "Set by the phoneAccount function only, on a phone's own account (p-...@phones.mediocreatbestdev.com): when the person created a real sign-in for it. Empty means the progress can only be opened from the phone that made it, and the app reminds the person now and then to create an account."
     }
   },
   "required": [
