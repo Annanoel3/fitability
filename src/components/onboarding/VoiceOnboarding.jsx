@@ -504,7 +504,7 @@ export default function VoiceOnboarding({
       resolvePause("cancelled");
       setPhase("idle");
     };
-  }, [voiceMode, stepKey, supported, runNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [voiceMode, stepKey, supported, runNonce]);
 
   // A failed save is spoken too, and one tap anywhere tries again.
   useEffect(() => {
@@ -518,11 +518,11 @@ export default function VoiceOnboarding({
       if (result === "retry" && !cancelled) propsRef.current.onRetrySave();
     })();
     return () => { cancelled = true; };
-  }, [saveError, voiceMode, supported]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [saveError, voiceMode, supported]);
 
   useEffect(() => {
     if (onVoiceModeChange) onVoiceModeChange(voiceMode && supported);
-  }, [voiceMode, supported]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [voiceMode, supported]);
 
   /* ───────────── turning voice on and off ───────────── */
 

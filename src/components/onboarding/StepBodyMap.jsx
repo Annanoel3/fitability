@@ -26,7 +26,7 @@ function ConfirmBox({ title, text, primary, secondary, onEscape }) {
     const onKey = (e) => { if (e.key === "Escape") onEscape(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

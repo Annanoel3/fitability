@@ -79,7 +79,7 @@ export default function StepAbilities({ data, onChange }) {
   useEffect(() => {
     const cleaned = cleanAbilitiesForSet(abilities, nonAmbulatory);
     if (!sameKeys(cleaned, abilities)) onChange({ current_abilities: cleaned });
-  }, [nonAmbulatory, abilities]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nonAmbulatory, abilities]);
 
   const setAbility = (key, value) => {
     onChange({ current_abilities: { ...cleanAbilitiesForSet(abilities, nonAmbulatory), [key]: value } });

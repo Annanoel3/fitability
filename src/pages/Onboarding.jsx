@@ -190,7 +190,7 @@ export default function Onboarding() {
 
   useEffect(() => {
     load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ───────────── form state ───────────── */
 
