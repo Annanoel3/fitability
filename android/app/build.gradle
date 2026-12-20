@@ -7,8 +7,9 @@ android {
         applicationId "com.mediocreatbest.fitability"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // Raise versionCode by one for every bundle uploaded to Play.
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +17,43 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        // MainApplication reads BuildConfig.DEBUG.
+        buildConfig true
+    }
+    signingConfigs {
+        // The release key is read from android/key.properties, the same way
+        // ADHDone's build does it. That file and the keystore stay on the build
+        // PC and are never committed (see .gitignore and ANDROID_BUILD.md).
+        release {
+            def keystorePropertiesFile = rootProject.file("../android/key.properties")
+            def keystoreProperties = new Properties()
+            if (keystorePropertiesFile.exists()) {
+                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+            }
+            keyAlias keystoreProperties['keyAlias'] ?: System.getenv('KEY_ALIAS')
+            keyPassword keystoreProperties['keyPassword'] ?: System.getenv('KEY_PASSWORD')
+            storeFile keystorePropertiesFile.exists() ? file(keystoreProperties['storeFile']) : file(System.getenv('KEYSTORE_FILE') ?: 'release.keystore')
+            storePassword keystoreProperties['storePassword'] ?: System.getenv('STORE_PASSWORD')
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+            // R8 code shrinking + obfuscation. Keep rules live in proguard-rules.pro;
+            // resource shrinking is guarded by res/raw/keep.xml (the splash drawable is
+            // resolved by name at runtime and is invisible to the shrinker).
+            minifyEnabled true
+            shrinkResources true
+            // -optimize variant: the plain proguard-android.txt contains -dontoptimize,
+            // which switches R8's optimization pass off entirely.
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Bundle native debug symbols for any .so files the libraries ship,
+            // so Play can read native crashes (and does not warn that the
+            // symbols are missing).
+            ndk {
+                debugSymbolLevel 'FULL'
+            }
         }
     }
 }
@@ -40,6 +74,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // Push notifications (MainApplication, NotifyBridge). Pinned to the same
+    // version ADHDone ships, so a build never picks up a different SDK on its own.
+    implementation 'com.onesignal:OneSignal:5.11.0'
 }
 
 apply from: 'capacitor.build.gradle'
