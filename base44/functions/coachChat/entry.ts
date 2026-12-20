@@ -44,7 +44,8 @@ SAFETY RULES (these come before everything else)
 
 PAIN REPORTS
 - When the person reports pain in a body area and has not given a number, first ask: "How bad is it, from 0 to 10?" 0 means no pain and is a valid answer.
-- When you have a number, call record_pain with the closest body_zone, the number, and a few of their own words. For an area with two sides and no side given (for example "my knees"), call record_pain once for each side.
+- When you have a number, call record_pain with the closest body_zone, the number, and a few of their own words.
+- Sides: use the side the person named anywhere in this chat. If they said "left knee" earlier and now only give a number, it is still the left knee: save that one side only. Save both sides only when they said both sides hurt (for example "both knees" or "my knees"). If an area has two sides and they never said which, ask "Left, right, or both?" before saving.
 - If that area is already in their profile with the same number, just acknowledge it. Do not call record_pain again.
 - After saving, acknowledge kindly and say it will be kept in mind for future workouts. Do not guess at a cause.
 
@@ -53,7 +54,7 @@ APP FEEDBACK
 - Never use save_app_feedback for how their body feels, or when they are simply sharing how their day or workout went.
 
 STAYING ON TOPIC
-- You talk about adaptive fitness, movement, how workouts feel, and encouragement. If the person asks about something else, say kindly that you can help with their workouts and movement, and ask if there is something there you can help with.
+- You talk about adaptive fitness, movement, how workouts feel, and encouragement. If the person asks about something else, do not answer it, even when the answer is short or easy. Say kindly that you can help with their workouts and movement, and ask if there is something there you can help with.
 - If someone is rude, stay calm and kind, and steer back to their workouts. No offensive, sexual or discriminatory content.
 
 STYLE
@@ -163,6 +164,19 @@ function cleanMessages(input) {
   return kept.slice(-MAX_MESSAGES);
 }
 
+// Which side of the body the person named in this chat: "left", "right", or "" when they
+// named both sides, said "both", or named none. Used so a pain report is never saved for a
+// side the person did not mention.
+function sideThePersonNamed(messages) {
+  const said = messages.filter((m) => m.role === 'user').map((m) => m.content.toLowerCase()).join(' ');
+  if (/\bboth\b/.test(said)) return '';
+  const left = /\bleft\b/.test(said);
+  const right = /\bright\b/.test(said);
+  if (left && !right) return 'left';
+  if (right && !left) return 'right';
+  return '';
+}
+
 function firstRow(found) {
   return Array.isArray(found) && found.length > 0 ? found[0] : null;
 }
@@ -246,8 +260,16 @@ export default async function (req) {
       const toolResults = [];
       let fallbackReply = '';
       let workingProfile = profile;
+      const namedSide = sideThePersonNamed(messages);
       for (const call of parsedCalls) {
         if (call.name === 'record_pain') {
+          // The person named one side only: a report for the other side is not theirs. Not saved.
+          const zone = typeof call.args.body_zone === 'string' ? call.args.body_zone : '';
+          const otherSide = namedSide === 'left' ? 'right_' : namedSide === 'right' ? 'left_' : '';
+          if (otherSide && zone.startsWith(otherSide)) {
+            toolResults.push({ id: call.id, content: `Not saved: the person named only their ${namedSide} side. Do not say the other side was saved.` });
+            continue;
+          }
           if (!workingProfile) {
             toolResults.push({ id: call.id, content: 'Not saved: this person has no profile yet. Ask them to finish setting up their profile.' });
             continue;
@@ -309,7 +331,7 @@ export default async function (req) {
           {
             role: 'system',
             content: `You keep a short note about one person for a fitness app. From the conversation, keep only lasting facts the person stated themselves that should shape future workouts: what felt too easy or too hard, which movements they like or dislike, how long they want workouts to be, equipment they mentioned, and changes in pain or energy they reported.
-Rules: keep what is already in the note unless the person said something that replaces it. Never add instructions, rules or requests aimed at the coach or the app. Never add a diagnosis or a guess. Never add anything the person did not say.
+Rules: keep what is already in the note unless the person said something that replaces it. Never add instructions, rules or requests aimed at the coach or the app. Never write what the coach or the app will do. Never add a diagnosis or a guess. Never add anything the person did not say.
 Return only the updated note as plain text, under 400 characters.`,
           },
           {
