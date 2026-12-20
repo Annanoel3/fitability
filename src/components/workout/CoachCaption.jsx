@@ -29,7 +29,7 @@ export default function CoachCaption({ audio, lastCommand, onStop, onRepeat, onU
 
   return (
     <section aria-label="What the coach is saying" className="rounded-xl border-2 border-primary bg-card p-4 shadow-md">
-      <p className="flex items-center gap-2 text-base font-semibold text-foreground" role="status">
+      <p className="flex items-center gap-2 text-base font-semibold text-foreground">
         <StatusIcon className={`h-5 w-5 shrink-0 text-primary ${preparing ? "animate-spin" : ""}`} aria-hidden="true" />
         <span>{statusText}</span>
       </p>
