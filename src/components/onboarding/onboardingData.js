@@ -514,6 +514,9 @@ export function buildEditProfile(mode, data, context = {}) {
     // when the activity level changed or no mode was saved yet.
     if (context.activityChanged || !context.savedFitnessMode) out.fitness_mode = computeFitnessMode(data);
   }
+  // The doctor question was just changed to "Yes". An older "My doctor says I can exercise"
+  // belonged to the earlier answer, so Home asks again before it offers workouts.
+  if (out.needs_clearance === true && context.savedNeedsClearance !== true) out.clearance_ack_date = null;
   return { ...out, onboarding_completed: true, onboarding_tour_completed: true };
 }
 
