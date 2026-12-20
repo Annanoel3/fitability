@@ -7,13 +7,14 @@ import { forSpeech } from "@/components/onboarding/voiceScript";
 import { runVoiceStep, VOICE_LINES } from "@/components/onboarding/voiceEngine";
 import { vibrate } from "@/lib/workoutSignals";
 import { trapTabKey } from "@/lib/dialogFocus";
+import { readVoiceChoice as readStoredMode, storeVoiceChoice as storeMode } from "@/lib/voiceChoice";
 
 // Voice onboarding: every question is spoken AND shown as text, the answer that was
 // understood is read back, and it can be corrected by voice ("no", "go back", "repeat").
 // The questions and the way answers become data live in voiceScript.js; the
 // conversation rules (ask again, read back, skip or type) live in voiceEngine.js.
 
-const VOICE_KEY = "fitability_voice_mode";
+// The voice-or-typing choice is kept by src/lib/voiceChoice.js, so the workout screen reads the same one.
 const _ttsCache = {};
 
 const PHASE_LABELS = {
@@ -23,22 +24,6 @@ const PHASE_LABELS = {
   paused: "Paused.",
   idle: "",
 };
-
-function readStoredMode() {
-  try {
-    return localStorage.getItem(VOICE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function storeMode(mode) {
-  try {
-    localStorage.setItem(VOICE_KEY, mode);
-  } catch {
-    // Storage is not available. The choice still holds for this visit.
-  }
-}
 
 function beep(freq, when, dur) {
   try {
