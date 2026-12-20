@@ -60,11 +60,11 @@ Run these in the project folder (PowerShell or Command Prompt):
 3. `npm run build`
 4. `npx cap sync android`
 5. Open the `android` folder in Android Studio and wait for the Gradle sync to finish.
-6. In `android/app/build.gradle`, raise `versionCode` by one (Play refuses a
-   number it has seen before). Change `versionName` when you want a new version
-   name.
-7. **Build > Generate Signed App Bundle / APK**, choose **Android App Bundle**,
-   then the **release** build. The bundle is written to `android/app/release/`.
+6. For every upload after the first one, raise `versionCode` by one in
+   `android/app/build.gradle` (Play refuses a number it has seen before). Change
+   `versionName` there when you want a new version name.
+7. Make the signed bundle the same way as for ADHDone: **Build > Generate Signed
+   App Bundle**, as a release build.
 
 Steps 3 and 4 must both run every time, in that order. Step 3 alone does not put
 the new pages into the app.
@@ -79,8 +79,9 @@ version". ADHDone prints the same line. It is safe to ignore.
   crashes the app when it opens). Replace it with FitAbility's own AdMob app id,
   the one with a `~` in it, from the app's page in the AdMob console. Until then
   real ads do not load.
-- **App icon.** The launcher icon is Capacitor's default. Set FitAbility's icon
-  in Android Studio: right-click `app` > **New > Image Asset**.
+- **App icon.** The launcher icon is Capacitor's default. Put FitAbility's icon
+  in with Android Studio's Image Asset tool, or replace the files it would make:
+  `android/app/src/main/res/mipmap-*/ic_launcher*.png`.
 - **Splash screen.** The opening screen is Capacitor's default picture
   (`android/app/src/main/res/drawable*/splash.png`). Replace those files to use
   FitAbility's own.
