@@ -60,6 +60,11 @@ export function modificationLines(mod) {
 }
 
 function normalizeSection(section) {
+  // Workouts saved long ago kept the warm-up and cool-down as one line of text.
+  if (typeof section === "string") {
+    const words = section.trim();
+    return words ? { name: "", instructions: words, duration_minutes: null } : null;
+  }
   if (!section || typeof section !== "object" || Array.isArray(section)) return null;
   const name = text(section.name);
   const instructions = text(section.instructions) || text(section.description);
@@ -85,6 +90,8 @@ function normalizeExercise(ex, index) {
     equipment: wordList(ex.equipment),
     exercise_id: typeof ex.exercise_id === "string" ? ex.exercise_id : "",
     diagram_url: webAddress(ex.diagram_url),
+    // True for an exercise the person made themselves. It was not checked against their profile.
+    added_by_you: ex.added_by_you === true,
   };
 }
 
