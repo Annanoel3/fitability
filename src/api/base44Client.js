@@ -8,8 +8,8 @@ const { appId, serverUrl, token, functionsVersion, appBaseUrl } = appParams;
 // owner's ADHDone app does. The phone app carries its own copy of the pages, served from
 // inside the phone, so a relative address ("whatever site the page was opened on") would
 // point at the phone itself and every request would fail. serverUrl comes from app-params:
-// the build's VITE_BASE44_BACKEND_URL, or the server_url the editor preview passes in.
-// Never set it to ''.
+// the build's VITE_BASE44_BACKEND_URL when it is one of Base44's own addresses, never from
+// a link. Never set it to ''.
 export const base44 = createClient({
   appId,
   token,
