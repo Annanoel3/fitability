@@ -36,8 +36,27 @@ function norm(name) {
 }
 
 // Two library versions of one movement ("Heel Slide", "AR: Heel Slides (Knee Pain)") share a key.
+const FAMILIES = [
+  ["march", /\b(march\w*|walking in place|step touch|knee lifts?|knee drive)\b/],
+  ["heel raise", /\b(heel raises?|calf raises?|toe raises?)\b/],
+  ["sit to stand", /\b(sit[- ]to[- ]stand|chair squats?|chair stands?)\b/],
+  ["bridge", /\bbridges?\b/],
+  ["walk", /\b(walk|walks|walking)\b/],
+  ["breathing", /\b(breath\w*)\b/],
+  ["heel slide", /\bheel slides?\b/],
+  ["leg extension", /\b(leg|knee) extensions?\b/],
+  ["arm raise", /\barm raises?\b/],
+  ["shoulder roll", /\bshoulder (rolls?|shrugs?|circles?)\b/],
+  ["trunk rotation", /\b(trunk rotations?|seated twists?|torso twists?)\b/],
+  ["push-up", /\bpush[- ]?ups?\b/],
+  ["squat", /\bsquats?\b/],
+  ["plank", /\bplanks?\b/],
+];
 function moveKey(name) {
-  return norm(name).replace(/\(.*?\)/g, "").replace(/\b(\w{3,})s\b/g, "$1").replace(/\s+/g, " ").trim();
+  const n = norm(name).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
+  if (/\bwalking in place\b/.test(n)) return "march";
+  for (const [key, re] of FAMILIES) { if (re.test(n)) return key; }
+  return n.replace(/\b(\w{3,})s\b/g, "$1");
 }
 const isLong = (ex) => Number(ex.default_duration_seconds) >= 300 && !Number(ex.default_reps);
 
@@ -263,10 +282,10 @@ function orderForFlow(list) {
 
 function assemble({ picks, pools, ctx, prefs, title, description, usedAi }) {
   const { level, warm, cool } = pools;
-  const used = new Set(picks.map((p) => p.ex.id));
-  const warmEx = warm.find((e) => !used.has(e.id));
-  if (warmEx) used.add(warmEx.id);
-  const coolEx = cool.find((e) => !used.has(e.id));
+  const used = new Set(picks.map((p) => moveKey(p.ex.name)));
+  const warmEx = warm.find((e) => !used.has(moveKey(e.name)));
+  if (warmEx) used.add(moveKey(warmEx.name));
+  const coolEx = cool.find((e) => !used.has(moveKey(e.name)));
   const items = picks.map((p) => toItem(p.ex, p.ask, ctx, level));
   const notes = ["Every exercise comes from the checked library and fits the limits in your profile."];
   if (level.easedForToday) notes.push("Today's session is lighter because of your check-in.");
