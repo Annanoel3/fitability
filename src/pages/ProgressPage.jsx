@@ -252,7 +252,7 @@ export default function ProgressPage() {
   ];
 
   return (
-    <div className="pb-20 md:pb-6 space-y-6">
+    <div className="space-y-6">
 
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

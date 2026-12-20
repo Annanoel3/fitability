@@ -11,7 +11,7 @@ export const LEGAL_LINK_CLASS = "underline font-medium text-foreground";
 /** Shared frame for the legal pages: back link, title, effective date, readable text. */
 export default function LegalPage({ title, children }) {
   return (
-    <article className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
+    <article className="max-w-3xl mx-auto py-8 px-4">
       <Link
         to="/settings"
         className="inline-flex items-center gap-1 min-h-[2.75rem] text-sm text-muted-foreground hover:text-foreground mb-4"

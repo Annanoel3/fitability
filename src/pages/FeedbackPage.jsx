@@ -77,7 +77,7 @@ export default function FeedbackPage() {
 
   if (sent) {
     return (
-      <div className="max-w-2xl mx-auto py-8 px-4 pb-20 md:pb-8">
+      <div className="max-w-2xl mx-auto py-8 px-4">
         <BackLink />
         <div className="flex flex-col items-center justify-center py-16 text-center gap-4" role="status">
           <CheckCircle className="w-16 h-16 text-primary" aria-hidden="true" />
@@ -103,7 +103,7 @@ export default function FeedbackPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-4 pb-20 md:pb-8">
+    <div className="max-w-2xl mx-auto py-8 px-4">
       <BackLink />
       <h1 className="text-3xl font-heading font-bold text-foreground mb-2">Send feedback</h1>
       <p className="text-foreground mb-2">Tell us about a problem or an idea. Your message goes to the developer.</p>

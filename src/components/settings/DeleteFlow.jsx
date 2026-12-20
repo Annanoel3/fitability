@@ -96,7 +96,7 @@ export default function DeleteFlow({
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
+    <div className="max-w-3xl mx-auto py-8 px-4">
       <Link
         to="/settings"
         className="inline-flex items-center gap-1 min-h-[2.75rem] text-sm text-muted-foreground hover:text-foreground mb-4"
