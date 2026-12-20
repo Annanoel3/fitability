@@ -87,6 +87,7 @@ export default function WorkoutPage() {
   const [lastCommand, setLastCommand] = useState(null); // { heard, message, canUndo }
   const [liveMessage, setLiveMessage] = useState("");
   const [timeUp, setTimeUp] = useState(null); // { key, text }
+  const [infoNotice, setInfoNotice] = useState(null);
   const [savedRating, setSavedRating] = useState(null);
   const [finalCounts, setFinalCounts] = useState(null);
 
@@ -523,6 +524,7 @@ export default function WorkoutPage() {
 
   const handleAudioConfirm = ({ voiceCommands }) => {
     setShowAudioSetup(false);
+    setInfoNotice(null);
     const voice = !!voiceCommands && audio.voiceSupported;
     audio.enableAudioMode({ voice }); // the microphone is asked for here, only if voice commands were chosen
     if (!started) {
@@ -535,10 +537,15 @@ export default function WorkoutPage() {
     }
   };
 
-  const turnAudioOff = () => {
+  const turnAudioOff = (heard) => {
     audio.disableAudioMode();
     setLastCommand(null);
-    announce("Audio coaching is off.");
+    if (typeof heard === "string" && heard) {
+      // Turned off by voice: the caption box is gone, so confirm it in words that stay on screen.
+      setInfoNotice(`You said “${heard}”. Audio coaching is off. To turn it on again, use the Turn on audio coaching button.`);
+    } else {
+      announce("Audio coaching is off.");
+    }
   };
 
   const toggleVoice = () => {
@@ -568,7 +575,7 @@ export default function WorkoutPage() {
       if (id === "start" || id === "next" || id === "resume") {
         beginWorkout(savedProgress && !isRestart ? "continue" : "fresh", heard);
       } else if (id === "quit") {
-        turnAudioOff();
+        turnAudioOff(heard);
       } else if (id === "stop") {
         audio.stopAudio();
       }
@@ -671,7 +678,7 @@ export default function WorkoutPage() {
         audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })]);
         return;
       case "quit":
-        turnAudioOff();
+        turnAudioOff(heard);
         return;
       case "cancel":
         undoLast(heard);
@@ -763,13 +770,18 @@ export default function WorkoutPage() {
       <>
         {liveRegion}
         {audioDialog}
+        {infoNotice ? (
+          <div className="mx-auto max-w-sm px-4 pt-4">
+            <WorkoutNotice tone="info" message={infoNotice} secondaryLabel="Close this message" onSecondary={() => setInfoNotice(null)} />
+          </div>
+        ) : null}
         {audio.audioMode ? (
           <div className="mx-auto max-w-sm px-4 pt-4">
             <CoachControls
               audio={audio}
               onToggleVoice={toggleVoice}
               onHelp={() => audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })])}
-              onTurnOff={turnAudioOff}
+              onTurnOff={() => turnAudioOff(null)}
               onRetryAudio={() => audio.speak(["Audio coaching is on."])}
             />
             {audio.caption ? (
@@ -791,7 +803,7 @@ export default function WorkoutPage() {
           onContinue={() => beginWorkout("continue")}
           onStartOver={() => beginWorkout("fresh")}
           onAudioOn={() => setShowAudioSetup(true)}
-          onAudioOff={turnAudioOff}
+          onAudioOff={() => turnAudioOff(null)}
           onBack={() => navigate("/")}
         />
       </>
@@ -842,7 +854,7 @@ export default function WorkoutPage() {
         </div>
         <button
           type="button"
-          onClick={() => (audio.audioMode ? turnAudioOff() : setShowAudioSetup(true))}
+          onClick={() => (audio.audioMode ? turnAudioOff(null) : setShowAudioSetup(true))}
           aria-label={audio.audioMode ? "Turn off audio coaching" : "Turn on audio coaching"}
           aria-pressed={audio.audioMode}
           className={`${iconButton} ${audio.audioMode ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
@@ -869,6 +881,10 @@ export default function WorkoutPage() {
         />
       ) : null}
 
+      {infoNotice ? (
+        <WorkoutNotice className="mb-3" tone="info" message={infoNotice} secondaryLabel="Close this message" onSecondary={() => setInfoNotice(null)} />
+      ) : null}
+
       <Link
         to="/coach"
         className="mb-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary/10 px-3 py-2 text-center text-base font-medium text-primary hover:bg-primary/15"
@@ -881,7 +897,7 @@ export default function WorkoutPage() {
           audio={audio}
           onToggleVoice={toggleVoice}
           onHelp={() => audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })])}
-          onTurnOff={turnAudioOff}
+          onTurnOff={() => turnAudioOff(null)}
           onRetryAudio={() => repeatCurrent(null)}
         />
       ) : null}
