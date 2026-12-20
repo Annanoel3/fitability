@@ -82,7 +82,8 @@ version". ADHDone prints the same line. It is safe to ignore.
   browser.
 - `MainApplication.java`: starts OneSignal (push notifications).
 - `NotifyBridge.java`: what the pages call for notifications, for keeping the
-  phone's own account key, and for opening links and the Play Store page.
+  phone's own account key, for opening links and the Play Store page, and for
+  the Google sign-in sheet (below).
 - `app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`:
   Android's backup carries `fitability_phone_account.xml` to a new phone and
   back after a reinstall. That file is what brings a person's progress back.
@@ -99,6 +100,38 @@ limited to FitAbility, full access). Until it is saved, the app shows the
 ordinary sign-in screen and everything else works. The details are in
 the comments at the top of `base44/functions/phoneAccount/entry.ts` and
 `src/lib/phoneAccount.js`.
+
+## Google sign-in in the app
+
+Google does not allow sign-ins inside an app's built-in browser, and the pages
+inside the app have no web address Google could send the person back to. So in
+the app, "Continue with Google" works like this (the same way ADHDone does it):
+
+1. The app opens the **website's** page `https://fitability.base44.app/app-sign-in`
+   in a browser sheet on top of the app (`NotifyBridge.openSignIn`, a Custom Tab).
+2. The person picks their Google account there.
+3. That page locks the sign-in with a key only this phone's app holds, leaves it
+   with the `signInHandoff` backend function, and sends the person back with a
+   `fitability://signin` link. The link carries nothing about the sign-in.
+4. The app closes the sheet, collects the locked sign-in, opens it and is signed in.
+
+What this needs:
+
+- **The page `/app-sign-in` must be published on the website.** After a change
+  to `src/pages/AppSignIn.jsx` or `src/lib/browserSignIn.js`, press Publish in
+  Base44, or the Google button in the app opens a page that cannot finish.
+- An app build that has `NotifyBridge.openSignIn`. On a build without it the
+  Google button is hidden and email sign-up still works.
+- `android/app/build.gradle` names `androidx.browser:browser:1.8.0` (the same
+  version ADHDone uses), and `AndroidManifest.xml` has the `fitability://signin`
+  intent filter on `MainActivity` (which must stay `launchMode="singleTask"`)
+  and the two `<queries>` entries for the browser sheet.
+
+Try one Google sign-in on a real phone before a build goes to everyone: the
+sheet opening over the app and closing again cannot be checked anywhere else.
+The code is in `src/lib/browserSignIn.js`,
+`src/components/auth/BrowserSignInGate.jsx`, `src/pages/AppSignIn.jsx` and
+`base44/functions/signInHandoff/entry.ts`.
 
 ## Ads
 
