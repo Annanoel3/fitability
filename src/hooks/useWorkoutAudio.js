@@ -1,424 +1,524 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { isSpeechSupported, createSpeechRecognizer } from "@/lib/speechEngine";
+import { matchVoiceCommand, matchInterruptCommand } from "@/lib/voiceCommands";
+import { getCachedTts, setCachedTts, removeCachedTts } from "@/lib/ttsCache";
 
 /**
- * Manages TTS audio playback and voice command recognition for workouts.
+ * Spoken coaching and voice commands for the workout player.
  *
- * Key design decisions for mobile/iOS compatibility:
- * - Uses NON-continuous recognition with manual restart-on-end (continuous=true crashes WKWebView)
- * - Stops listening while speaking, restarts immediately after speech ends
- * - Handles all voice commands including "repeat", "what can I say", etc.
+ * How it fits together:
+ * - speak(lines) plays the coach's voice AND publishes the same lines as a
+ *   caption, so everything said is also shown as text at the same time.
+ * - speak() always finishes with "played", "interrupted" or "failed". It can
+ *   never leave a caller waiting, so stopping the audio can never leave a
+ *   button stuck.
+ * - Voice commands are matched as whole phrases (see src/lib/voiceCommands.js)
+ *   and handed to onCommand(id, heardText). The page decides what each does.
+ * - The microphone is only started when voice commands are turned on.
+ * - Saved audio is kept per signed-in person, per voice and per exact text
+ *   (see src/lib/ttsCache.js).
+ * - Everything stops when the page is left: audio, microphone and timers.
  */
-export function useWorkoutAudio({ exercises, userRestrictions = [], onNext, onSkip, onBack, noisyMode, onRepeat, onCommandDetected }) {
-  const [audioMode, setAudioMode] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [listeningForFeedback, setListeningForFeedback] = useState(false);
-  const [voiceError, setVoiceError] = useState(null);
-  const [lastHeard, setLastHeard] = useState('');
-  const [dbg, setDbg] = useState('');
-  const [voiceSupported] = useState(() => {
+
+const VOICE = "nova";
+const PLAYBACK_RATE = 1.15;
+const MAX_TTS_CHARS = 3800;
+const START_PLAYBACK_TIMEOUT_MS = 20000;
+const SILENT_CLIP = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+const MSG_AUDIO_FAILED = "The coach's voice could not be played. The words are shown here instead. Check your internet connection, then tap Hear it again.";
+const MSG_MIC_DENIED = "The microphone is turned off for FitAbility, so voice commands are off. To use them, allow the microphone in your phone's settings, then turn voice commands on again. You can keep using the buttons on the screen.";
+const MSG_MIC_FAILED = "The microphone could not be started, so voice commands are off. Close other apps that use the microphone, then turn voice commands on again. You can keep using the buttons on the screen.";
+const MSG_VOICE_OFFLINE = "Voice commands need an internet connection. Check your connection. Until then, use the buttons on the screen.";
+
+/**
+ * Listening while the coach is talking (so "stop" can interrupt it) is only
+ * switched on for Android, where recording and playing at the same time is
+ * known to work. On other phones the microphone rests while the coach talks.
+ */
+export function canListenWhileSpeaking() {
+  try {
+    return typeof window !== "undefined" && window.Capacitor?.getPlatform?.() === "android";
+  } catch (e) { return false; }
+}
+
+// string | string[] | string[][]  ->  string[][] (each inner list is one audio clip)
+function toBlocks(input) {
+  let blocks = [];
+  if (typeof input === "string") blocks = [[input]];
+  else if (Array.isArray(input)) blocks = input.some(Array.isArray) ? input.map((b) => (Array.isArray(b) ? b : [b])) : [input];
+  const out = [];
+  blocks.forEach((block) => {
+    const lines = block.map((l) => String(l == null ? "" : l).trim()).filter(Boolean);
+    let current = [];
+    let size = 0;
+    lines.forEach((line) => {
+      if (current.length && size + line.length + 1 > MAX_TTS_CHARS) { out.push(current); current = []; size = 0; }
+      current.push(line.slice(0, MAX_TTS_CHARS));
+      size += line.length + 1;
+    });
+    if (current.length) out.push(current);
+  });
+  return out;
+}
+
+function createEngine(ui, voiceSupported, getUserId, emitCommand) {
+  let mounted = true;
+  let audioMode = false;
+  let voiceOn = false;
+  let speaking = false;
+  let speakId = 0;
+  let cancelPlayback = null;
+  let audioEl = null;
+  let spokenText = "";
+  let recognition = null;
+  let listenMode = "off";
+  let restartTimer = null;
+  let micBlocked = false;
+  let voiceErrorKind = null;
+  let feedbackStop = null;
+  let lastCommand = { id: null, at: 0 };
+  const inflight = new Map();
+
+  const set = (setter, value) => { if (mounted) setter(value); };
+
+  function getAudioEl() {
+    if (!audioEl) {
+      audioEl = new Audio();
+      audioEl.preload = "auto";
+    }
+    return audioEl;
+  }
+
+  // Called from a tap, so later speech is allowed to start by itself.
+  function primeAudio() {
     try {
-      return isSpeechSupported();
-    } catch (e) { return false; }
+      const el = getAudioEl();
+      if (speaking) return;
+      el.src = SILENT_CLIP;
+      const p = el.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (e) { /* not needed on every phone */ }
+  }
+
+  function fetchUrl(text) {
+    const uid = getUserId();
+    const cached = getCachedTts(uid, VOICE, text);
+    if (cached) return Promise.resolve({ url: cached, fromCache: true });
+    const flightKey = String(uid || "") + "|" + text;
+    if (inflight.has(flightKey)) return inflight.get(flightKey);
+    const request = base44.functions.invoke("openaiTTS", { text, voice: VOICE })
+      .then((res) => {
+        const url = res && res.data && res.data.url;
+        if (!url) throw new Error("no audio");
+        setCachedTts(uid, VOICE, text, url);
+        return { url, fromCache: false };
+      })
+      .finally(() => { inflight.delete(flightKey); });
+    inflight.set(flightKey, request);
+    return request;
+  }
+
+  function prefetch(input) {
+    if (!mounted || !audioMode) return;
+    toBlocks(input).forEach((block) => { fetchUrl(block.join(" ")).catch(() => {}); });
+  }
+
+  function playBlock(url, myId, onProgress) {
+    return new Promise((resolve) => {
+      const el = getAudioEl();
+      let settled = false;
+      let startTimer = null;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (startTimer) clearTimeout(startTimer);
+        el.onended = null; el.onerror = null; el.ontimeupdate = null; el.onplaying = null;
+        if (cancelPlayback === cancel) cancelPlayback = null;
+        if (result !== "played") { try { el.pause(); } catch (e) { /* ignore */ } }
+        resolve(result);
+      };
+      const cancel = () => finish("interrupted");
+      cancelPlayback = cancel;
+      el.onplaying = () => {
+        if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+        if (speakId === myId) set(ui.setPreparing, false);
+      };
+      el.ontimeupdate = () => {
+        if (speakId === myId && el.duration > 0 && Number.isFinite(el.duration)) onProgress(el.currentTime / el.duration);
+      };
+      el.onended = () => finish("played");
+      el.onerror = () => finish("failed");
+      startTimer = setTimeout(() => finish("failed"), START_PLAYBACK_TIMEOUT_MS);
+      try {
+        el.src = url;
+        el.defaultPlaybackRate = PLAYBACK_RATE;
+        el.playbackRate = PLAYBACK_RATE;
+        const p = el.play();
+        if (p && typeof p.catch === "function") p.catch(() => finish("failed"));
+      } catch (e) { finish("failed"); }
+    });
+  }
+
+  // Stops whatever is playing or loading. Any speak() in progress ends as "interrupted".
+  function interrupt() {
+    speakId += 1;
+    if (cancelPlayback) cancelPlayback();
+    if (audioEl) { try { audioEl.pause(); } catch (e) { /* ignore */ } }
+  }
+
+  function stopAudio() {
+    interrupt();
+    set(ui.setPreparing, false);
+    if (speaking) {
+      speaking = false;
+      set(ui.setSpeaking, false);
+      syncListening(300);
+    }
+  }
+
+  async function speak(input) {
+    const blocks = toBlocks(input);
+    if (blocks.length === 0) return "played";
+    if (!mounted) return "interrupted";
+    interrupt();
+    const myId = ++speakId;
+    const isCurrent = () => mounted && speakId === myId;
+    const texts = blocks.map((b) => b.join(" "));
+    const allLines = [];
+    blocks.forEach((b) => b.forEach((l) => allLines.push(l)));
+    spokenText = texts.join(" ");
+    set(ui.setCaption, { id: myId, lines: allLines, index: 0, showAll: false });
+    set(ui.setAudioError, null);
+    set(ui.setPreparing, true);
+    if (!speaking) {
+      speaking = true;
+      set(ui.setSpeaking, true);
+      syncListening(0);
+    }
+
+    // Ask for every clip at once so there is no gap between them.
+    const pending = texts.map((t) => fetchUrl(t));
+    pending.forEach((p) => { p.catch(() => {}); });
+
+    let result = "played";
+    let lineOffset = 0;
+    for (let i = 0; i < blocks.length; i++) {
+      let got = null;
+      try { got = await pending[i]; } catch (e) { got = null; }
+      if (!isCurrent()) return "interrupted";
+      if (!got) { result = "failed"; break; }
+
+      const lengths = blocks[i].map((l) => l.length + 1);
+      const totalLength = lengths.reduce((a, b) => a + b, 0);
+      const offset = lineOffset;
+      const onProgress = (fraction) => {
+        let seen = 0;
+        let lineInBlock = lengths.length - 1;
+        for (let j = 0; j < lengths.length; j++) {
+          seen += lengths[j];
+          if (fraction * totalLength < seen) { lineInBlock = j; break; }
+        }
+        const index = offset + lineInBlock;
+        if (mounted) ui.setCaption((prev) => (prev && prev.id === myId && prev.index !== index ? { ...prev, index } : prev));
+      };
+      onProgress(0);
+
+      let played = await playBlock(got.url, myId, onProgress);
+      if (played === "failed" && got.fromCache && isCurrent()) {
+        // A saved clip no longer plays: forget it (this person's own entry only) and make it again once.
+        removeCachedTts(getUserId(), VOICE, texts[i]);
+        try {
+          const fresh = await fetchUrl(texts[i]);
+          if (!isCurrent()) return "interrupted";
+          played = await playBlock(fresh.url, myId, onProgress);
+        } catch (e) { played = isCurrent() ? "failed" : "interrupted"; }
+      }
+      if (!isCurrent() || played === "interrupted") return "interrupted";
+      if (played === "failed") { result = "failed"; break; }
+      lineOffset += blocks[i].length;
+    }
+
+    if (!isCurrent()) return "interrupted";
+    speaking = false;
+    set(ui.setSpeaking, false);
+    set(ui.setPreparing, false);
+    if (result === "failed") {
+      if (mounted) ui.setCaption((prev) => (prev && prev.id === myId ? { ...prev, showAll: true } : prev));
+      set(ui.setAudioError, MSG_AUDIO_FAILED);
+    }
+    syncListening(500);
+    return result;
+  }
+
+  // ---- Voice commands -------------------------------------------------------
+
+  function desiredMode() {
+    if (!mounted || !audioMode || !voiceOn || !voiceSupported || micBlocked || feedbackStop) return "off";
+    if (speaking) return canListenWhileSpeaking() ? "interrupt" : "off";
+    return "commands";
+  }
+
+  function stopRecognition() {
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    const r = recognition;
+    recognition = null;
+    listenMode = "off";
+    if (r) {
+      r.onstart = null; r.onresult = null; r.onerror = null; r.onend = null;
+      try { r.abort(); } catch (e) { /* ignore */ }
+    }
+    set(ui.setListening, false);
+  }
+
+  // Make the microphone match what is needed right now. Switching between
+  // "the coach is talking" and "the coach is quiet" always starts a fresh
+  // recording, so a clip that still holds the coach's own voice is thrown away
+  // and can never be mistaken for a command.
+  function syncListening(delayMs) {
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+    const want = desiredMode();
+    if (want === listenMode && (want === "off" || recognition)) return;
+    stopRecognition();
+    if (want === "off") return;
+    restartTimer = setTimeout(() => { restartTimer = null; startRecognition(); }, delayMs || 0);
+  }
+
+  function handleTranscript(transcript, mode) {
+    const whileSpeaking = mode === "interrupt" || speaking;
+    const match = whileSpeaking ? matchInterruptCommand(transcript, spokenText) : matchVoiceCommand(transcript);
+    if (!whileSpeaking || match) set(ui.setLastHeard, transcript);
+    if (voiceErrorKind === "offline") { voiceErrorKind = null; set(ui.setVoiceError, null); }
+    if (!match) return;
+    const now = Date.now();
+    if (lastCommand.id === match.id && now - lastCommand.at < 1500) return;
+    lastCommand = { id: match.id, at: now };
+    try { emitCommand(match.id, transcript); } catch (e) { /* the page handles its own errors */ }
+  }
+
+  function startRecognition() {
+    const mode = desiredMode();
+    if (mode === "off") return;
+    const rec = createSpeechRecognizer();
+    if (!rec) return;
+    recognition = rec;
+    listenMode = mode;
+    let fatal = false;
+
+    rec.onstart = () => { if (recognition === rec) set(ui.setListening, true); };
+    rec.onresult = (event) => {
+      if (recognition !== rec) return;
+      let heard = "";
+      try { heard = String(event.results[0][0].transcript || "").trim(); } catch (e) { heard = ""; }
+      if (heard) handleTranscript(heard, mode);
+    };
+    rec.onerror = (e) => {
+      if (recognition !== rec) return;
+      const code = e && e.error;
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        fatal = true; micBlocked = true; voiceOn = false; voiceErrorKind = "blocked";
+        set(ui.setVoiceOn, false);
+        set(ui.setVoiceError, MSG_MIC_DENIED);
+      } else if (code === "audio-capture") {
+        fatal = true; voiceOn = false; voiceErrorKind = "failed";
+        set(ui.setVoiceOn, false);
+        set(ui.setVoiceError, MSG_MIC_FAILED);
+      } else if (code === "network") {
+        voiceErrorKind = "offline";
+        set(ui.setVoiceError, MSG_VOICE_OFFLINE);
+      }
+    };
+    rec.onend = () => {
+      if (recognition !== rec) return;
+      recognition = null;
+      listenMode = "off";
+      set(ui.setListening, false);
+      if (fatal) return;
+      restartTimer = setTimeout(() => { restartTimer = null; startRecognition(); }, 800);
+    };
+    try {
+      const p = rec.start();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (e) {
+      recognition = null;
+      listenMode = "off";
+    }
+  }
+
+  // Listen for a spoken answer (the end-of-workout rating). Ends after a
+  // pause, after maxMs, or when stopFeedbackListening() is called. Resolves
+  // with the words heard, or null.
+  function listenForFeedback(maxMs) {
+    return new Promise((resolve) => {
+      if (!mounted || !voiceSupported || !voiceOn || micBlocked) { resolve(null); return; }
+      stopRecognition();
+      const rec = createSpeechRecognizer();
+      if (!rec) { resolve(null); return; }
+      const parts = [];
+      let done = false;
+      let pauseTimer = null;
+      let maxTimer = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (pauseTimer) clearTimeout(pauseTimer);
+        if (maxTimer) clearTimeout(maxTimer);
+        if (feedbackStop === finish) feedbackStop = null;
+        rec.onstart = null; rec.onresult = null; rec.onerror = null; rec.onend = null;
+        try { rec.abort(); } catch (e) { /* ignore */ }
+        set(ui.setFeedbackListening, false);
+        const heard = parts.join(" ").trim();
+        resolve(heard || null);
+      };
+      feedbackStop = finish;
+      maxTimer = setTimeout(finish, maxMs || 30000);
+      pauseTimer = setTimeout(finish, 12000); // nothing said at all
+      rec.onstart = () => set(ui.setFeedbackListening, true);
+      rec.onresult = (event) => {
+        try { parts.push(String(event.results[0][0].transcript || "").trim()); } catch (e) { /* ignore */ }
+        if (pauseTimer) clearTimeout(pauseTimer);
+        pauseTimer = setTimeout(finish, 6000);
+      };
+      rec.onerror = (e) => {
+        const code = e && e.error;
+        if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") finish();
+      };
+      rec.onend = finish;
+      try {
+        const p = rec.start();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (e) { finish(); }
+    });
+  }
+
+  function stopFeedbackListening() {
+    if (feedbackStop) feedbackStop();
+  }
+
+  // ---- Turning things on and off -------------------------------------------
+
+  function enableAudioMode(options) {
+    audioMode = true;
+    voiceOn = !!(options && options.voice) && voiceSupported;
+    micBlocked = false;
+    voiceErrorKind = null;
+    set(ui.setAudioMode, true);
+    set(ui.setVoiceOn, voiceOn);
+    set(ui.setVoiceError, null);
+    set(ui.setAudioError, null);
+    primeAudio();
+    syncListening(300); // the microphone is asked for here, and only if voice commands were chosen
+  }
+
+  function setVoice(on) {
+    voiceOn = !!on && voiceSupported && audioMode;
+    if (voiceOn) micBlocked = false;
+    voiceErrorKind = null;
+    set(ui.setVoiceOn, voiceOn);
+    set(ui.setVoiceError, null);
+    syncListening(0);
+  }
+
+  function disableAudioMode() {
+    interrupt();
+    speaking = false;
+    audioMode = false;
+    voiceOn = false;
+    stopFeedbackListening();
+    stopRecognition();
+    set(ui.setAudioMode, false);
+    set(ui.setVoiceOn, false);
+    set(ui.setSpeaking, false);
+    set(ui.setPreparing, false);
+    set(ui.setCaption, null);
+    set(ui.setAudioError, null);
+    set(ui.setVoiceError, null);
+    set(ui.setLastHeard, "");
+  }
+
+  function revive() {
+    mounted = true;
+  }
+
+  // Leaving the page: stop the voice, the microphone and every timer.
+  function destroy() {
+    mounted = false;
+    interrupt();
+    speaking = false;
+    audioMode = false;
+    voiceOn = false;
+    stopFeedbackListening();
+    stopRecognition();
+    if (audioEl) {
+      try { audioEl.removeAttribute("src"); audioEl.load(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  return {
+    speak, stopAudio, prefetch,
+    enableAudioMode, disableAudioMode, setVoice,
+    listenForFeedback, stopFeedbackListening,
+    revive, destroy,
+  };
+}
+
+export function useWorkoutAudio({ userId, onCommand } = {}) {
+  const [audioMode, setAudioMode] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [feedbackListening, setFeedbackListening] = useState(false);
+  const [caption, setCaption] = useState(null); // { id, lines, index, showAll }
+  const [audioError, setAudioError] = useState(null);
+  const [voiceError, setVoiceError] = useState(null);
+  const [lastHeard, setLastHeard] = useState("");
+  const [voiceSupported] = useState(() => {
+    try { return isSpeechSupported(); } catch (e) { return false; }
   });
 
-  const audioRef = useRef(null);
-  const recognitionRef = useRef(null);
-  const activeIdxRef = useRef(null);
-  const audioModeRef = useRef(false);
-  const noisyRef = useRef(noisyMode);
-  const speakingRef = useRef(false);
-  const listeningStoppedRef = useRef(false); // true = intentionally stopped, don't restart
-  const speakIdRef = useRef(0); // incremented each speak() call — only the latest one plays
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+  const onCommandRef = useRef(onCommand);
+  onCommandRef.current = onCommand;
 
-  useEffect(() => { noisyRef.current = noisyMode; }, [noisyMode]);
-  useEffect(() => { audioModeRef.current = audioMode; }, [audioMode]);
+  const engineRef = useRef(null);
+  if (!engineRef.current) {
+    engineRef.current = createEngine(
+      { setAudioMode, setVoiceOn, setSpeaking, setPreparing, setListening, setFeedbackListening, setCaption, setAudioError, setVoiceError, setLastHeard },
+      voiceSupported,
+      () => userIdRef.current,
+      (id, heard) => { if (onCommandRef.current) onCommandRef.current(id, heard); }
+    );
+  }
+  const engine = engineRef.current;
 
-  const stopAudio = useCallback(() => {
-    speakIdRef.current++; // invalidate any in-flight speak() so it won't play after stop
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
-      audioRef.current = null;
-    }
-    speakingRef.current = false;
-    setSpeaking(false);
-  }, []);
-
-  // Completely stop recognition — no restart
-  const stopListening = useCallback(() => {
-    listeningStoppedRef.current = true;
-    if (recognitionRef.current) {
-      const r = recognitionRef.current;
-      recognitionRef.current = null;
-      r.onresult = null;
-      r.onerror = null;
-      r.onend = null;
-      try { r.abort(); } catch (e) {}
-    }
-    setListening(false);
-  }, []);
-
-  // Start a single (non-continuous) recognition session. On end, auto-restarts
-  // unless listeningStoppedRef is true or we're currently speaking.
-  const startOneShot = useCallback((onResult) => {
-    if (!voiceSupported || noisyRef.current || listeningStoppedRef.current) {
-      setDbg("startOneShot-blocked");
-      return;
-    }
-    setDbg("startOneShot-run");
-
-    const recognition = createSpeechRecognizer();
-    if (!recognition) return;
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript.toLowerCase().trim();
-      console.log("[Voice] Heard:", transcript);
-      setLastHeard(transcript);
-      onResult(transcript);
-    };
-
-    let fatalError = false;
-    recognition.onerror = (e) => {
-     console.log("[Voice] Error:", e.error);
-     setDbg("error:"+(e && e.error));
-     // not-allowed / service-not-allowed = permission denied, don't restart
-     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        fatalError = true;
-        listeningStoppedRef.current = true;
-        setVoiceError("Mic permission denied (" + e.error + ")");
-      } else if (e.error === "audio-capture") {
-        fatalError = true;
-        setVoiceError("No mic found (" + e.error + ")");
-      } else if (e.error === "network") {
-        fatalError = true;
-        setVoiceError("Network error — voice unavailable");
-      } else if (e.error !== "no-speech" && e.error !== "aborted") {
-        // Surface any unexpected errors
-        setVoiceError("Voice error: " + e.error);
-      }
-      // no-speech / aborted — normal, onend will restart
-    };
-
-    recognition.onend = () => {
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-      }
-      setListening(false);
-      setDbg("onend");
-      if (fatalError) return;
-      // Auto-restart unless intentionally stopped or currently speaking
-      if (!listeningStoppedRef.current && !speakingRef.current && audioModeRef.current) {
-        setTimeout(() => {
-          if (!listeningStoppedRef.current && !speakingRef.current && audioModeRef.current) {
-            startOneShot(onResult);
-          }
-        }, 600);
-      }
-    };
-
-    recognition.onstart = () => {
-      setListening(true);
-      setDbg("LISTENING");
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch (e) {
-      // start() can throw if already started or not allowed — clean up
-      recognitionRef.current = null;
-      setListening(false);
-    }
-  }, [voiceSupported]);
-
-  // The command handler — passed to startOneShot
-  const commandHandlerRef = useRef(null);
-
-  // Core speak — generates TTS, caches it, plays back
-  // Stops listening before speaking, restarts listening after
-  const speak = useCallback((text, cacheKey) => {
-    return new Promise(async (resolve) => {
-      // Pause listening while speaking
-      if (recognitionRef.current) {
-        const r = recognitionRef.current;
-        recognitionRef.current = null;
-        r.onend = null;
-        r.onresult = null;
-        try { r.abort(); } catch (e) {}
-        setListening(false);
-      }
-
-      stopAudio(); // invalidates any prior in-flight speak()
-      const myId = ++speakIdRef.current; // capture AFTER stopAudio so this call is the newest
-      speakingRef.current = true;
-      setSpeaking(true);
-
-      try {
-        let audioUrl = null;
-        if (cacheKey) {
-          const cached = await base44.entities.ExerciseImage.filter({ exercise_name_key: `audio_${cacheKey}` });
-          if (cached.length > 0) audioUrl = cached[0].image_url;
-        }
-        if (!audioUrl) {
-          const result = await base44.functions.invoke('openaiTTS', { text, voice: 'nova' });
-          audioUrl = result.data.url;
-          if (cacheKey) {
-            try {
-              await base44.entities.ExerciseImage.create({ exercise_name_key: `audio_${cacheKey}`, image_url: audioUrl });
-            } catch (e) {
-              console.warn("[TTS] Cache write failed (non-fatal):", e.message);
-            }
-          }
-        }
-
-        // A newer speak() call superseded this one — abandon without playing
-        if (speakIdRef.current !== myId) {
-          resolve();
-          return;
-        }
-
-        const audio = new Audio(audioUrl);
-        audio.playbackRate = 1.15;
-        audioRef.current = audio;
-
-        const finish = () => {
-           if (speakIdRef.current !== myId) { resolve(); return; }
-           speakingRef.current = false;
-           setSpeaking(false);
-           // Resume listening after speaking (if still in audio mode and voice not noisy)
-           if (!listeningStoppedRef.current && audioModeRef.current && !noisyRef.current && commandHandlerRef.current) {
-             setDbg("resume-scheduled");
-             setTimeout(() => {
-               if (!listeningStoppedRef.current && audioModeRef.current && !noisyRef.current) {
-                 startOneShot(commandHandlerRef.current);
-               }
-             }, 600);
-           } else {
-             setDbg("resume-blocked stop:"+listeningStoppedRef.current+" audio:"+audioModeRef.current+" noisy:"+noisyRef.current+" handler:"+(!!commandHandlerRef.current));
-           }
-           resolve();
-         };
-
-        audio.onended = finish;
-        audio.onerror = finish;
-        await audio.play();
-      } catch (e) {
-        if (speakIdRef.current === myId) {
-          speakingRef.current = false;
-          setSpeaking(false);
-        }
-        resolve();
-      }
-    });
-  }, [stopAudio, startOneShot]);
-
-  const speakWelcome = useCallback((workoutTitle) => {
-    const text = `Welcome to ${workoutTitle}! I'll read each exercise out loud. In between the spoken instructions you can say things like next or done to move on, skip, back, or repeat — or just tap the buttons on screen. Let's get started!`;
-    return speak(text, `welcome_${workoutTitle}`);
-  }, [speak]);
-
-  const speakExercise = useCallback(async (idx) => {
-    if (!exercises || !exercises[idx]) return;
-    const ex = exercises[idx];
-    activeIdxRef.current = idx;
-    const isLast = idx === exercises.length - 1;
-    const lastNote = isLast ? " This is your last exercise — great work, almost there!" : "";
-
-    // Check if this exercise has restrictions matching the user's profile
-    const matchingRestrictions = (ex.restriction_tags || []).filter(tag => userRestrictions.includes(tag));
-    const restrictionNote = matchingRestrictions.length > 0
-      ? ` I know you have ${matchingRestrictions.map(tag => tag.replace(/_/g, ' ')).join(' and ')}, so if this is giving you too much trouble, feel free to skip or modify.`
-      : "";
-
-    // Read entire exercise in one pass — with clear sets/reps statement
-    const setsRepsText = ex.sets && ex.reps ? `Do ${ex.sets} sets of ${ex.reps} reps.` : ex.duration_seconds ? `Do this for ${ex.duration_seconds} seconds.` : '';
-    const fullText = `Exercise ${idx + 1}: ${ex.name}. ${setsRepsText} ${ex.instructions || ex.description || ''}${restrictionNote}${lastNote}`.trim();
-    await speak(fullText, `${idx}_${ex.name}`);
-  }, [exercises, userRestrictions, speak]);
-
-  const speakCommands = useCallback(() => {
-    const text = `Here are the commands you can say: "next" or "done" to complete an exercise and move on. "skip" to skip an exercise without counting it. "back" to go to the previous exercise. "repeat" to hear the current exercise again. "commands" to hear this list again.`;
-    return speak(text, null);
-  }, [speak]);
-
-  const speakText = useCallback((text, cacheKey = null) => speak(text, cacheKey), [speak]);
-
-  // Build and register the command handler whenever exercises/callbacks change
   useEffect(() => {
-    commandHandlerRef.current = (transcript) => {
-      // "ignore" / "cancel" / "mistake" / "never mind" — user is correcting a mishear
-      if (
-        transcript.includes("ignore") || transcript.includes("cancel") ||
-        transcript.includes("mistake") || transcript.includes("never mind") ||
-        transcript.includes("nevermind") || transcript.includes("didn't say") ||
-        transcript.includes("i didn't") || transcript.includes("not that") ||
-        transcript.includes("wrong") || transcript.includes("no no") ||
-        transcript.includes("stop") || transcript.includes("undo")
-      ) {
-        // Nothing to undo at this point — just acknowledge and keep listening
-        if (onCommandDetected) onCommandDetected(null); // clear any pending confirmation
-        return;
-      }
-
-      let label = null;
-      let action = null;
-
-      if (transcript.includes("skip")) {
-        label = "skip";
-        action = () => { stopAudio(); onSkip(activeIdxRef.current); };
-      } else if (transcript.includes("next") || transcript.includes("done") || transcript.includes("finish")) {
-        label = "next";
-        action = () => { stopAudio(); onNext(activeIdxRef.current); };
-      } else if (transcript.includes("back") || transcript.includes("previous")) {
-        label = "back";
-        action = () => { stopAudio(); onBack(activeIdxRef.current); };
-      } else if (transcript.includes("repeat") || transcript.includes("repeat that") || transcript.includes("say that") || transcript.includes("say that again") || transcript.includes("again") || transcript.includes("instructions")) {
-        label = "repeat";
-        action = () => { stopAudio(); if (onRepeat) onRepeat(activeIdxRef.current); };
-      } else if (transcript.includes("how many") || transcript.includes("how many reps") || transcript.includes("how many sets")) {
-        label = "how many";
-        action = () => {
-          const idx = activeIdxRef.current;
-          if (exercises && exercises[idx]) {
-            const ex = exercises[idx];
-            const countText = ex.sets && ex.reps ? `This exercise is ${ex.sets} sets of ${ex.reps} reps.` : ex.duration_seconds ? `This exercise is for ${ex.duration_seconds} seconds.` : 'Duration not specified.';
-            speakText(countText);
-          }
-        };
-      } else if (transcript.includes("command") || transcript.includes("what can i say") || transcript.includes("help")) {
-        label = "commands";
-        action = () => { stopAudio(); speakCommands(); };
-      } else if (transcript.includes("quit") || transcript.includes("exit")) {
-        label = "quit";
-        action = () => { stopAudio(); disableAudioMode(); };
-      }
-
-      if (action && label) {
-        // Surface the detected command to the UI so user can cancel within a short window
-        console.log("[Command] Detected:", label, "from:", transcript);
-        if (onCommandDetected) onCommandDetected({ label, action, transcript });
-      } else {
-        console.log("[Command] No match for:", transcript);
-      }
-      // Unknown transcript — keep listening silently
-    };
-  }, [exercises, onNext, onSkip, onBack, onRepeat, onCommandDetected, stopAudio, speakCommands]);
-
-  // Start continuous (restart-on-end) listening
-  const startListening = useCallback(() => {
-    if (!voiceSupported || noisyRef.current) return;
-    listeningStoppedRef.current = false;
-    if (commandHandlerRef.current) {
-      startOneShot(commandHandlerRef.current);
-    }
-  }, [voiceSupported, startOneShot]);
-
-  const askForFeedback = useCallback(async () => {
-    const promptText = "Great job today — let's do this again real soon! Since we're always looking to improve, may I ask how your workout went? If you had to rate it one to five stars, what would you give it, and why? Feel free to share — or just say skip if you'd rather not.";
-    await speak(promptText, null);
-
-    if (!voiceSupported || noisyRef.current) return null;
-
-    return new Promise((resolve) => {
-      const recognition = createSpeechRecognizer();
-      if (!recognition) { resolve(null); return; }
-
-      let resolved = false;
-      const finish = (transcript) => {
-        if (resolved) return;
-        resolved = true;
-        recognition.onresult = null;
-        recognition.onerror = null;
-        recognition.onend = null;
-        try { recognition.abort(); } catch (e) {}
-        setListeningForFeedback(false);
-        resolve(transcript || null);
-      };
-
-      const timeout = setTimeout(() => finish(null), 20000);
-      recognition.onresult = (e) => {
-        clearTimeout(timeout);
-        const t = e.results[0][0].transcript;
-        // Treat "skip", "no", "pass", "never mind" as opting out
-        const lower = t.toLowerCase().trim();
-        if (lower === "skip" || lower === "no" || lower === "pass" || lower === "never mind" || lower === "nevermind" || lower === "no thanks") {
-          finish(null);
-        } else {
-          finish(t);
-        }
-      };
-      recognition.onerror = () => { clearTimeout(timeout); finish(null); };
-      recognition.onend = () => { clearTimeout(timeout); finish(null); };
-
-      setListeningForFeedback(true);
-      try { recognition.start(); } catch (e) { finish(null); }
-    });
-  }, [speak, voiceSupported]);
-
-  const enableAudioMode = useCallback(() => {
-    listeningStoppedRef.current = false;
-    setAudioMode(true);
-    audioModeRef.current = true;
-  }, []);
-
-  const disableAudioMode = useCallback(() => {
-    stopAudio();
-    stopListening();
-    setAudioMode(false);
-    audioModeRef.current = false;
-  }, [stopAudio, stopListening]);
-
-  // Start listening when audio mode is enabled (and voice is on)
-  useEffect(() => {
-    if (audioMode && !noisyMode && voiceSupported) {
-      listeningStoppedRef.current = false;
-      // Small delay so welcome speech can start first
-      const t = setTimeout(() => {
-        if (audioModeRef.current && !noisyRef.current && !speakingRef.current && commandHandlerRef.current) {
-          startOneShot(commandHandlerRef.current);
-        }
-      }, 500);
-      return () => clearTimeout(t);
-    } else if (!audioMode) {
-      stopListening();
-    }
-  }, [audioMode, noisyMode, voiceSupported, startOneShot, stopListening]);
-
-  // Sync speakingRef with speaking state for safety
-  useEffect(() => {
-    speakingRef.current = speaking;
-  }, [speaking]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      stopAudio();
-      stopListening();
-    };
-  }, [stopAudio, stopListening]);
+    engine.revive();
+    return () => { engine.destroy(); };
+  }, [engine]);
 
   return {
     audioMode,
-    enableAudioMode,
-    disableAudioMode,
-    speakExercise,
-    speakWelcome,
-    speakCommands,
-    speakText,
-    askForFeedback,
-    stopAudio,
-    stopListening,
-    startListening,
-    speaking,
-    listening,
-    listeningForFeedback,
+    voiceOn,
     voiceSupported,
+    canInterruptByVoice: voiceSupported && canListenWhileSpeaking(),
+    speaking,
+    preparing,
+    listening,
+    feedbackListening,
+    caption,
+    audioError,
     voiceError,
     lastHeard,
-    dbg,
+    speak: engine.speak,
+    stopAudio: engine.stopAudio,
+    prefetch: engine.prefetch,
+    enableAudioMode: engine.enableAudioMode,
+    disableAudioMode: engine.disableAudioMode,
+    setVoiceOn: engine.setVoice,
+    listenForFeedback: engine.listenForFeedback,
+    stopFeedbackListening: engine.stopFeedbackListening,
   };
 }
