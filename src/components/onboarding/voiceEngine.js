@@ -34,6 +34,11 @@ export const VOICE_LINES = {
   firstQuestion: "This is the first question.",
   typing: "Okay. Voice questions are off. You can answer on the screen now.",
   lastQuestion: "That was the last question. Saving your answers now. You can change them later in Settings.",
+  // Said at the end of a first-time setup, so the person knows what comes next and what will and will not be read out loud.
+  lastQuestionFirstTime:
+    "That was the last question. Saving your answers now. You can change them later in Settings. " +
+    "Next, the Home screen opens. The app does not read the Home screen out loud. If you use a screen reader such as TalkBack or VoiceOver, it reads the Home screen for you. " +
+    "Inside a workout, choose Turn on audio coaching, and the coach reads every exercise out loud.",
 };
 
 export const readBackLine = (summary) => `I heard: ${summary}. Say “no” to change it, or stay quiet to keep it.`;
@@ -155,7 +160,8 @@ export async function askPart(io, part) {
 // Runs every question of one onboarding step.
 // Resolves "advance" (go to the next step, or save after the last one), "back"
 // (go to the step before), "type" (the person asked to type) or "cancelled".
-export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameBack, sayIntro }) {
+// `lastLine` (optional) replaces the line said after the last question of the last step.
+export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameBack, sayIntro, lastLine }) {
   if (sayIntro) {
     await io.say(VOICE_LINES.intro);
     if (!io.alive()) return "cancelled";
@@ -199,7 +205,7 @@ export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameB
 
   io.show({ shown: null, hint: "", heard: "" });
   if (isLastStep) {
-    await io.say(VOICE_LINES.lastQuestion);
+    await io.say(lastLine || VOICE_LINES.lastQuestion);
     if (!io.alive()) return "cancelled";
   } else {
     io.chime();
