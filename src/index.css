@@ -205,6 +205,24 @@ html[data-text-size="xlarge"] {
   outline-width: 4px !important;
 }
 
+/*
+ * Accessibility: red text and red icons (error messages, warnings).
+ * The theme's red (--destructive) is made for button backgrounds with light text on them.
+ * Used as a TEXT colour it is too faint in two places:
+ *   - dark mode: deep red on the dark background is only about 2.4:1;
+ *   - light mode on a pale red box (bg-destructive/10): about 4.1:1.
+ * So text and icons with the class "text-destructive" get a red that reads at 5:1 or
+ * better on every surface it is used on. High contrast has its own reds and is left alone.
+ */
+:root:not(.dark):not(.high-contrast) .text-destructive,
+:root:not(.dark):not(.high-contrast) .hover\:text-destructive:hover {
+  color: hsl(0 72% 42%);
+}
+.dark:not(.high-contrast) .text-destructive,
+.dark:not(.high-contrast) .hover\:text-destructive:hover {
+  color: hsl(0 91% 76%);
+}
+
 /* High contrast: placeholder text keeps full strength. */
 .high-contrast ::placeholder {
   color: hsl(var(--muted-foreground));
