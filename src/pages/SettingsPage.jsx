@@ -1,430 +1,296 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog";
-import { useToast } from "@/components/ui/use-toast";
-import {
-  User, FileText, LogOut, Loader2,
-  ChevronRight, Eye, Save, MessageSquare, Sun, Moon, AlertTriangle
-} from "lucide-react";
+import { FileText, LogOut, Loader2, ChevronRight, MessageSquare } from "lucide-react";
 import { useTheme } from "@/lib/ThemeContext";
 import { useAccessibility } from "@/lib/AccessibilityContext";
 import { useAuth } from "@/lib/AuthContext";
 import EquipmentEditor from "@/components/settings/EquipmentEditor";
+import ProfileSettings from "@/components/settings/ProfileSettings";
+import SightSettings from "@/components/settings/SightSettings";
+
+const LEGAL_LINKS = [
+  { path: "/privacy", label: "Privacy Policy" },
+  { path: "/terms", label: "Terms & Conditions" },
+  { path: "/medical-disclaimer", label: "Medical Disclaimer" },
+  { path: "/data-policy", label: "Data & IP Policy" },
+  { path: "/delete-data", label: "Delete my data" },
+  { path: "/delete-account", label: "Delete my account" },
+];
+
+const SAVE_ERROR = "That change was not saved. Check your connection, then make the change again.";
+
+function BulletList({ items }) {
+  if (!items || items.length === 0) return <p className="text-sm text-muted-foreground mt-1">None recorded</p>;
+  return (
+    <ul className="list-disc pl-5 text-sm text-muted-foreground mt-1 space-y-0.5">
+      {items.map((item, i) => <li key={`${i}-${item}`}>{item}</li>)}
+    </ul>
+  );
+}
 
 export default function SettingsPage() {
-  const navigate = useNavigate();
-  const { dark, toggle } = useTheme();
-  const { updatePrefs } = useAccessibility();
-  const { user } = useAuth();
-  const { toast } = useToast();
+  const { dark, setDark } = useTheme();
+  const { prefs, reduceMotion, updatePrefs } = useAccessibility();
+  const { logout } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [showResetDialog, setShowResetDialog] = useState(false);
-  const [resetting, setResetting] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [saveStatus, setSaveStatus] = useState({ kind: "idle", text: "" });
+  const [tourStarting, setTourStarting] = useState(false);
+  const [tourError, setTourError] = useState("");
+  const savedRef = useRef(null);   // the profile values we know are saved
+  const pendingRef = useRef(0);    // how many saves are still running
 
-  useEffect(() => {
-    loadProfile();
+  // Always MERGE changes into the profile state. Never replace the whole object with a partial one.
+  const mergeProfile = useCallback((changes) => {
+    setProfile(prev => (prev ? { ...prev, ...changes } : prev));
   }, []);
 
-  const loadProfile = async () => {
-    const profiles = await base44.entities.UserProfile.filter({});
-    if (profiles.length > 0) setProfile(profiles[0]);
-    setLoading(false);
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const profiles = await base44.entities.UserProfile.filter({});
+      const found = profiles.length > 0 ? profiles[0] : null;
+      savedRef.current = found;
+      setProfile(found);
+    } catch (e) {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  // Saves only the fields given. Answers true when the save worked.
+  const updateProfile = useCallback(async (changes) => {
+    const id = savedRef.current?.id;
+    if (!id) return false;
+    pendingRef.current += 1;
+    setSaveStatus({ kind: "saving", text: "Saving…" });
+    mergeProfile(changes);
+    let ok = true;
+    try {
+      await base44.entities.UserProfile.update(id, changes);
+      savedRef.current = { ...savedRef.current, ...changes };
+    } catch (e) {
+      ok = false;
+      // Put back the last saved values for the fields that did not save.
+      const restore = {};
+      Object.keys(changes).forEach(key => { restore[key] = savedRef.current?.[key]; });
+      mergeProfile(restore);
+    }
+    pendingRef.current -= 1;
+    if (!ok) setSaveStatus({ kind: "error", text: SAVE_ERROR });
+    else if (pendingRef.current === 0) setSaveStatus(prev => (prev.kind === "error" ? prev : { kind: "saved", text: "Saved." }));
+    return ok;
+  }, [mergeProfile]);
+
+  // Sight settings apply at once and are kept on this device by the accessibility
+  // context; here they are also saved on the profile.
+  const changeSightSetting = async (change) => {
+    const stored = updatePrefs(change);
+    const id = savedRef.current?.id;
+    if (!id) return;
+    pendingRef.current += 1;
+    setSaveStatus({ kind: "saving", text: "Saving…" });
+    let ok = true;
+    try {
+      await base44.entities.UserProfile.update(id, { accessibility_preferences: stored });
+      savedRef.current = { ...savedRef.current, accessibility_preferences: stored };
+      mergeProfile({ accessibility_preferences: stored });
+    } catch (e) {
+      ok = false;
+    }
+    pendingRef.current -= 1;
+    if (!ok) {
+      setSaveStatus({
+        kind: "error",
+        text: "This setting is on for this device, but it was not saved to your account. Check your connection, then change the setting again.",
+      });
+    } else if (pendingRef.current === 0) {
+      setSaveStatus(prev => (prev.kind === "error" ? prev : { kind: "saved", text: "Saved." }));
+    }
   };
 
-  const updateProfile = async (updates) => {
-    if (!profile) return;
-    setSaving(true);
-    await base44.entities.UserProfile.update(profile.id, updates);
-    setProfile(prev => ({ ...prev, ...updates }));
-    setSaving(false);
+  const startTour = async () => {
+    setTourError("");
+    setTourStarting(true);
+    try {
+      if (savedRef.current?.id) {
+        await base44.entities.UserProfile.update(savedRef.current.id, { onboarding_tour_completed: false });
+      }
+      window.location.href = "/";
+    } catch (e) {
+      setTourStarting(false);
+      setTourError("The tour could not start. Check your connection, then tap Take the tour again.");
+    }
   };
 
   const handleLogout = () => {
-    base44.auth.logout("/login");
+    // Uses the shared sign-out from the auth context (it also clears cached data).
+    // The context signs out to the current address, so point the address at /login first.
+    try { window.history.replaceState(null, "", "/login"); } catch (e) { /* keep the current address */ }
+    logout();
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="flex flex-col items-center justify-center gap-3 min-h-[60vh]" role="status">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Loading your settings…</p>
       </div>
     );
   }
 
-  const prefs = profile?.accessibility_preferences || {};
+  if (loadError || !profile) {
+    return (
+      <div className="max-w-2xl mx-auto py-10 space-y-4" role="alert">
+        <h1 className="text-2xl font-heading font-bold text-foreground">Settings</h1>
+        <p className="text-foreground">
+          {loadError
+            ? "Your settings did not load. Check your connection, then tap Try again."
+            : "We could not find your profile. Answer the setup questions to create it."}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          {loadError ? (
+            <Button onClick={loadProfile} className="min-h-[2.75rem]">Try again</Button>
+          ) : (
+            <Button asChild className="min-h-[2.75rem]"><Link to="/onboarding">Go to the setup questions</Link></Button>
+          )}
+          <Button variant="outline" onClick={handleLogout} className="min-h-[2.75rem] gap-2">
+            <LogOut className="w-4 h-4" aria-hidden="true" /> Log out
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const goals = profile.goals || [];
 
   return (
     <div className="pb-20 md:pb-6 space-y-6 max-w-2xl mx-auto">
-      <h1 className="text-2xl font-heading font-bold text-foreground">Settings</h1>
-
-      {/* Profile */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <div className="flex items-center gap-3 mb-2">
-          <User className="w-5 h-5 text-primary" />
-          <h2 className="font-heading font-semibold">My Profile</h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="col-span-2">
-            <Label className="text-sm">Display Name</Label>
-            <Input
-              value={profile?.display_name || ""}
-              onChange={e => setProfile(p => ({ ...p, display_name: e.target.value }))}
-              onBlur={() => updateProfile({ display_name: profile?.display_name })}
-              className="mt-1"
-            />
-          </div>
-
-          <div>
-            <Label className="text-sm">Date of Birth</Label>
-            <Input
-              type="date"
-              value={profile?.date_of_birth || ""}
-              onChange={e => setProfile(p => ({ ...p, date_of_birth: e.target.value }))}
-              onBlur={() => updateProfile({ date_of_birth: profile?.date_of_birth })}
-              className="mt-1"
-            />
-          </div>
-
-          <div>
-            <Label className="text-sm">Sex</Label>
-            <Select
-              value={profile?.sex || ""}
-              onValueChange={v => updateProfile({ sex: v })}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Select..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Male">Male</SelectItem>
-                <SelectItem value="Female">Female</SelectItem>
-                <SelectItem value="Non-binary">Non-binary</SelectItem>
-                <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label className="text-sm">Height (ft)</Label>
-            <Input
-              type="number"
-              min={1} max={8}
-              value={profile?.height_inches ? Math.floor(profile.height_inches / 12) : ""}
-              onChange={e => {
-                const ft = parseInt(e.target.value) || 0;
-                const inches = profile?.height_inches ? profile.height_inches % 12 : 0;
-                setProfile(p => ({ ...p, height_inches: ft * 12 + inches }));
-              }}
-              onBlur={() => updateProfile({ height_inches: profile?.height_inches })}
-              className="mt-1"
-              placeholder="5"
-            />
-          </div>
-
-          <div>
-            <Label className="text-sm">Height (in)</Label>
-            <Input
-              type="number"
-              min={0} max={11}
-              value={profile?.height_inches ? profile.height_inches % 12 : ""}
-              onChange={e => {
-                const inches = parseInt(e.target.value) || 0;
-                const ft = profile?.height_inches ? Math.floor(profile.height_inches / 12) : 0;
-                setProfile(p => ({ ...p, height_inches: ft * 12 + inches }));
-              }}
-              onBlur={() => updateProfile({ height_inches: profile?.height_inches })}
-              className="mt-1"
-              placeholder="8"
-            />
-          </div>
-
-          <div>
-            <Label className="text-sm">Current Weight (lbs)</Label>
-            <Input
-              type="number"
-              value={profile?.weight_lbs || ""}
-              onChange={e => setProfile(p => ({ ...p, weight_lbs: parseFloat(e.target.value) || undefined }))}
-              onBlur={() => updateProfile({ weight_lbs: profile?.weight_lbs })}
-              className="mt-1"
-              placeholder="150"
-            />
-          </div>
-
-          <div>
-            <Label className="text-sm">Fitness Mode</Label>
-            <Select
-              value={profile?.fitness_mode || "Standard"}
-              onValueChange={v => updateProfile({ fitness_mode: v })}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Standard">Standard</SelectItem>
-                <SelectItem value="Wheelchair">Wheelchair</SelectItem>
-                <SelectItem value="Chair">Chair Only</SelectItem>
-                <SelectItem value="Recovery">Recovery</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {saving && <p className="text-xs text-muted-foreground flex items-center gap-1"><Save className="w-3 h-3" /> Saving...</p>}
-
-        <Button variant="outline" size="sm" onClick={() => navigate("/onboarding")}>
-          Redo Full Onboarding
-        </Button>
-      </div>
-
-      {/* App Tour */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-3">
-        <h2 className="font-heading font-semibold">App Tour</h2>
-        <p className="text-sm text-muted-foreground">Take a quick guided walkthrough of the app.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            if (profile?.id) {
-              await base44.entities.UserProfile.update(profile.id, { onboarding_tour_completed: false });
-            }
-            window.location.href = "/";
-          }}
+      <div>
+        <h1 className="text-2xl font-heading font-bold text-foreground">Settings</h1>
+        <p
+          role={saveStatus.kind === "error" ? "alert" : "status"}
+          aria-live={saveStatus.kind === "error" ? "assertive" : "polite"}
+          className={`text-sm mt-1 min-h-[1.25rem] ${
+            saveStatus.kind === "error" ? "text-destructive dark:text-red-300 font-medium" : "text-muted-foreground"
+          }`}
         >
-          Take the tour
-        </Button>
+          {saveStatus.text}
+        </p>
       </div>
 
-      {/* Appearance */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <div className="flex items-center gap-3 mb-2">
-          {dark ? <Moon className="w-5 h-5 text-primary" /> : <Sun className="w-5 h-5 text-primary" />}
-          <h2 className="font-heading font-semibold">Appearance</h2>
-        </div>
-        <div className="flex items-center justify-between py-2">
-          <div>
-            <div className="font-medium text-sm">Dark Mode</div>
-            <div className="text-xs text-muted-foreground">Switch to a dark colour scheme</div>
-          </div>
-          <Switch checked={dark} onCheckedChange={toggle} />
-        </div>
-      </div>
+      <ProfileSettings profile={profile} onSave={updateProfile} />
 
-      {/* Accessibility */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <div className="flex items-center gap-3 mb-2">
-          <Eye className="w-5 h-5 text-primary" />
-          <h2 className="font-heading font-semibold">Accessibility</h2>
-        </div>
-
-        <div className="flex items-center justify-between py-2">
-          <div>
-            <div className="font-medium text-sm">Large Text</div>
-            <div className="text-xs text-muted-foreground">Increase font sizes throughout the app</div>
-          </div>
-          <Switch
-            checked={prefs.large_text || false}
-            onCheckedChange={v => { const next = { ...prefs, large_text: v }; updateProfile({ accessibility_preferences: next }); updatePrefs(next); }}
-          />
-        </div>
-
-        <div className="flex items-center justify-between py-2">
-          <div>
-            <div className="font-medium text-sm">High Contrast</div>
-            <div className="text-xs text-muted-foreground">Stronger colors for better visibility</div>
-          </div>
-          <Switch
-            checked={prefs.high_contrast || false}
-            onCheckedChange={v => { const next = { ...prefs, high_contrast: v }; updateProfile({ accessibility_preferences: next }); updatePrefs(next); }}
-          />
-        </div>
-
-
-      </div>
+      <SightSettings
+        prefs={prefs}
+        reduceMotion={reduceMotion}
+        onChange={changeSightSetting}
+        dark={dark}
+        onDarkChange={v => setDark(!!v)}
+      />
 
       {/* Goals */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <h2 className="font-heading font-semibold">Fitness Goals</h2>
-        <div className="space-y-2">
-          <div className="text-sm text-muted-foreground">
-            {(profile?.goals || []).length > 0 
-              ? `${(profile.goals || []).join(", ")}` 
-              : "No goals set yet — go to onboarding to add them"}
-          </div>
-          <Button variant="outline" size="sm" onClick={() => navigate("/onboarding")}>
-            Update Goals
-          </Button>
-        </div>
-      </div>
+      <section aria-labelledby="goals-heading" className="bg-card rounded-2xl border border-border p-6 space-y-3">
+        <h2 id="goals-heading" className="font-heading font-semibold text-foreground">Fitness goals</h2>
+        {goals.length > 0
+          ? <BulletList items={goals} />
+          : <p className="text-sm text-muted-foreground">You have not chosen any goals yet. Tap Update goals to add some.</p>}
+        <Button asChild variant="outline" className="min-h-[2.75rem]">
+          <Link to="/onboarding?edit=goals">Update goals</Link>
+        </Button>
+      </section>
 
-      {/* Disabilities & Conditions */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <h2 className="font-heading font-semibold">Health Information</h2>
-        <div className="space-y-3">
-          <div>
-            <Label className="text-sm">Disabilities / Conditions</Label>
-            <div className="text-sm text-muted-foreground mt-2">
-              {(profile?.disabilities || []).length > 0 
-                ? (profile.disabilities || []).map((d, i) => <div key={i}>• {d}</div>)
-                : "None recorded"}
-            </div>
-          </div>
-          <div>
-            <Label className="text-sm">Body Limitations</Label>
-            <div className="text-sm text-muted-foreground mt-2">
-              {(profile?.body_limitations || []).length > 0 
-                ? (profile.body_limitations || []).map((b, i) => <div key={i}>• {b}</div>)
-                : "None recorded"}
-            </div>
-          </div>
-          <div>
-            <Label className="text-sm">Risk Factors</Label>
-            <div className="text-sm text-muted-foreground mt-2">
-              {(profile?.risk_factors || []).length > 0 
-                ? (profile.risk_factors || []).map((r, i) => <div key={i}>• {r}</div>)
-                : "None recorded"}
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => navigate("/onboarding")}>
-            Update Health Info
-          </Button>
-        </div>
-      </div>
-
-      {/* Activity Level */}
-      <div className="bg-card rounded-2xl border border-border p-6 space-y-4">
-        <h2 className="font-heading font-semibold">Physical Profile</h2>
+      {/* Health information */}
+      <section aria-labelledby="health-heading" className="bg-card rounded-2xl border border-border p-6 space-y-3">
+        <h2 id="health-heading" className="font-heading font-semibold text-foreground">Health information</h2>
         <div>
-          <Label className="text-sm">Activity Level</Label>
-          <Select
-            value={profile?.activity_level || ""}
-            onValueChange={v => updateProfile({ activity_level: v })}
-          >
-            <SelectTrigger className="mt-1">
-              <SelectValue placeholder="Select..." />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Bedridden">Bedridden</SelectItem>
-              <SelectItem value="Mostly seated">Mostly seated</SelectItem>
-              <SelectItem value="Wheelchair user">Wheelchair user</SelectItem>
-              <SelectItem value="Limited walking">Limited walking</SelectItem>
-              <SelectItem value="Light activity">Light activity</SelectItem>
-              <SelectItem value="Moderate activity">Moderate activity</SelectItem>
-              <SelectItem value="Active">Active</SelectItem>
-            </SelectContent>
-          </Select>
+          <h3 className="text-sm font-medium text-foreground">Disabilities and conditions</h3>
+          <BulletList items={profile.disabilities} />
         </div>
-      </div>
+        <div>
+          <h3 className="text-sm font-medium text-foreground">Body limitations</h3>
+          <BulletList items={profile.body_limitations} />
+        </div>
+        <div>
+          <h3 className="text-sm font-medium text-foreground">Risk factors</h3>
+          <BulletList items={profile.risk_factors} />
+        </div>
+        <Button asChild variant="outline" className="min-h-[2.75rem]">
+          <Link to="/onboarding?edit=health">Update health info</Link>
+        </Button>
+      </section>
 
-      {/* Equipment */}
-      <EquipmentEditor profile={profile} onUpdate={setProfile} />
+      {/* Equipment. onUpdate MERGES the changed fields into the profile. */}
+      <EquipmentEditor
+        profile={profile}
+        onUpdate={(changes) => {
+          savedRef.current = { ...savedRef.current, ...changes };
+          mergeProfile(changes);
+        }}
+      />
+
+      {/* App tour */}
+      <section aria-labelledby="tour-heading" className="bg-card rounded-2xl border border-border p-6 space-y-3">
+        <h2 id="tour-heading" className="font-heading font-semibold text-foreground">App tour</h2>
+        <p className="text-sm text-muted-foreground">Take a short guided walk through the app. It opens on the Home screen.</p>
+        <Button variant="outline" onClick={startTour} disabled={tourStarting} className="min-h-[2.75rem] gap-2">
+          {tourStarting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+          {tourStarting ? "Starting the tour…" : "Take the tour"}
+        </Button>
+        {tourError && <p role="alert" className="text-sm text-destructive dark:text-red-300 font-medium">{tourError}</p>}
+      </section>
 
       {/* Legal */}
-      <div className="bg-card rounded-2xl border border-border overflow-hidden">
+      <nav aria-labelledby="legal-heading" className="bg-card rounded-2xl border border-border overflow-hidden">
         <div className="p-4 flex items-center gap-3 border-b border-border">
-          <FileText className="w-5 h-5 text-primary" />
-          <h2 className="font-heading font-semibold">Legal & Safety</h2>
+          <FileText className="w-5 h-5 text-primary" aria-hidden="true" />
+          <h2 id="legal-heading" className="font-heading font-semibold text-foreground">Legal, safety and your data</h2>
         </div>
-        {[
-          { path: "/privacy", label: "Privacy Policy" },
-          { path: "/terms", label: "Terms & Conditions" },
-          { path: "/medical-disclaimer", label: "Medical Disclaimer" },
-          { path: "/data-policy", label: "Data & IP Policy" },
-          { path: "/delete-data", label: "Delete My Data" },
-          { path: "/delete-account", label: "Delete My Account" }
-        ].map(item => (
-          <Link
-            key={item.path}
-            to={item.path}
-            className="flex items-center justify-between px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/50 transition-colors"
-          >
-            <span className="text-sm font-medium">{item.label}</span>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </Link>
-        ))}
-      </div>
+        <ul>
+          {LEGAL_LINKS.map(item => (
+            <li key={item.path} className="border-b border-border last:border-0">
+              <Link
+                to={item.path}
+                className="flex items-center justify-between gap-3 px-4 py-3.5 min-h-[2.75rem] hover:bg-muted transition-colors"
+              >
+                <span className="text-sm font-medium text-foreground">{item.label}</span>
+                <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {/* Feedback */}
       <Link
         to="/feedback"
-        className="flex items-center justify-between bg-card rounded-2xl border border-border px-5 py-4 hover:bg-muted/50 transition-colors"
+        className="flex items-center justify-between gap-3 bg-card rounded-2xl border border-border px-5 py-4 min-h-[2.75rem] hover:bg-muted transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <MessageSquare className="w-5 h-5 text-primary" />
-          <div>
-            <div className="font-medium text-sm">Send Feedback</div>
-            <div className="text-xs text-muted-foreground">Bug reports, feature requests, or anything else</div>
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        <span className="flex items-center gap-3">
+          <MessageSquare className="w-5 h-5 text-primary flex-shrink-0" aria-hidden="true" />
+          <span>
+            <span className="block font-medium text-sm text-foreground">Send feedback</span>
+            <span className="block text-xs text-muted-foreground">Tell us about a problem or an idea.</span>
+          </span>
+        </span>
+        <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
       </Link>
 
-      {/* Logout */}
-      <Button variant="outline" onClick={handleLogout} className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/5">
-        <LogOut className="w-4 h-4" /> Log Out
+      {/* Log out */}
+      <Button
+        variant="outline"
+        onClick={handleLogout}
+        className="w-full min-h-[2.75rem] gap-2 text-destructive dark:text-red-300 border-destructive"
+      >
+        <LogOut className="w-4 h-4" aria-hidden="true" /> Log out
       </Button>
-
-      {user?.role === "admin" && (
-        <div className="pt-8 flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowResetDialog(true)}
-            aria-label=""
-            className="w-3 h-3 rounded-full bg-transparent hover:bg-muted-foreground/20 transition-colors"
-          />
-          <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-destructive" />
-                  Wipe all data?
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  This wipes ALL accounts and data and cannot be undone — are you sure?
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={resetting}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  disabled={resetting}
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  onClick={async (e) => {
-                    e.preventDefault();
-                    setResetting(true);
-                    try {
-                      await base44.functions.invoke("clearAllUserData", {});
-                      toast({ title: "All data cleared" });
-                      setShowResetDialog(false);
-                      base44.auth.logout("/login");
-                    } catch (err) {
-                      toast({ title: "Reset failed", description: err.message, variant: "destructive" });
-                      setResetting(false);
-                    }
-                  }}
-                >
-                  {resetting ? "Wiping…" : "Yes, wipe all data"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      )}
     </div>
   );
 }
