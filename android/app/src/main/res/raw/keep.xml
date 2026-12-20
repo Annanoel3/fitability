@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resource-shrinker keep list (the release build has shrinkResources true).
+
+  The splash screen is resolved at runtime by NAME: capacitor.config.ts sets
+  androidSplashResourceName = "splash", and the SplashScreen plugin looks it up
+  with getIdentifier(). R8's resource shrinker cannot see that reference, so
+  without this the splash drawables would be stripped and the launch screen
+  would break.
+
+  The launcher foreground and the xml files are referenced directly and are
+  safe already; they are listed so a later change to a by-name lookup cannot
+  silently remove them.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/splash,@drawable/splash*,@drawable/ic_launcher_foreground,@mipmap/ic_launcher_foreground,@xml/config,@xml/file_paths,@xml/backup_rules,@xml/data_extraction_rules"
+    tools:shrinkMode="safe" />
