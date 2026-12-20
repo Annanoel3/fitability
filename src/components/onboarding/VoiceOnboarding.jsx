@@ -3,31 +3,16 @@ import { base44 } from "@/api/base44Client";
 import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine";
 import { Mic, Keyboard } from "lucide-react";
 import { withTimeout } from "@/components/onboarding/onboardingData";
-import {
-  buildParts,
-  resolveAnswer,
-  parseCommand,
-  parseConfirm,
-  forSpeech,
-} from "@/components/onboarding/voiceScript";
+import { forSpeech } from "@/components/onboarding/voiceScript";
+import { runVoiceStep } from "@/components/onboarding/voiceEngine";
 
 // Voice onboarding: every question is spoken AND shown as text, the answer that was
 // understood is read back, and it can be corrected by voice ("no", "go back", "repeat").
-// The questions and the way answers become data live in voiceScript.js.
+// The questions and the way answers become data live in voiceScript.js; the
+// conversation rules (ask again, read back, skip or type) live in voiceEngine.js.
 
 const VOICE_KEY = "fitability_voice_mode";
 const _ttsCache = {};
-
-const INTRO =
-  "I will ask each question out loud. After the beep, say your answer. When you finish talking, tap anywhere on the screen, or just wait. " +
-  "You can say “repeat” to hear a question again, or “go back” to change your last answer.";
-const NOT_HEARD_OFFER =
-  "I still did not hear an answer. Say “skip” to leave this question, say “type” to answer on the screen instead, or say your answer now.";
-const NOT_UNDERSTOOD_OFFER =
-  "I still could not understand the answer. Say “skip” to leave this question, say “type” to answer on the screen instead, or say your answer again.";
-const STOPPED_LISTENING =
-  "I did not hear anything, so I stopped listening. Tap anywhere on the screen to try this question again. " +
-  "If this keeps happening, check that the app is allowed to use the microphone.";
 
 const PHASE_LABELS = {
   speaking: "Speaking…",
@@ -281,119 +266,6 @@ export default function VoiceOnboarding({
       setPhase("paused");
     });
 
-  /* ───────────── one question ───────────── */
-
-  // Reads the understood answer back. Silence keeps it; "no" asks the question again.
-  const confirmAnswer = async (summary, token) => {
-    let line = `I heard: ${summary}. Say “no” to change it, or stay quiet to keep it.`;
-    for (let round = 0; round < 3; round++) {
-      await say(line, token);
-      if (!alive(token)) return "cancelled";
-      const reply = await hear(4500, token);
-      if (!alive(token)) return "cancelled";
-      const verdict = parseConfirm(reply);
-      if (verdict === "yes" || verdict === "no" || verdict === "back") return verdict;
-      if (verdict === "unclear") line = "Say “yes” to keep it, or “no” to change it.";
-    }
-    return "yes";
-  };
-
-  // After two misses: offer to skip or to type. Returns a command, or { text } with a new answer.
-  const offerSkipOrType = async (part, offerLine, token) => {
-    for (let round = 0; round < 2; round++) {
-      await say(offerLine, token);
-      if (!alive(token)) return "cancelled";
-      const reply = await hear(part.listenMs || 8000, token);
-      if (!alive(token)) return "cancelled";
-      if (!reply) continue;
-      const command = parseCommand(reply);
-      if (command === "repeat") return "retry";
-      if (command) return command;
-      return { text: reply };
-    }
-    await say(STOPPED_LISTENING, token);
-    if (!alive(token)) return "cancelled";
-    return pause(STOPPED_LISTENING, "question", token);
-  };
-
-  // Asks one question until it has an answer. Returns "ok", "skip", "back", "type" or "cancelled".
-  const askPart = async (part, token) => {
-    let lead = "";
-    let misses = 0;
-    let unclear = 0;
-    let carried = null;
-    for (;;) {
-      if (!alive(token)) return "cancelled";
-      let text = carried;
-      carried = null;
-      if (text === null) {
-        setShown(part.shown || null);
-        setHint(part.hint || "");
-        setHeard("");
-        await say(lead + part.question, token);
-        if (!alive(token)) return "cancelled";
-        text = await hear(part.listenMs || 8000, token);
-        if (!alive(token)) return "cancelled";
-      }
-      lead = "";
-
-      if (!text) {
-        // Not heard: ask again. After two misses, offer to skip or type.
-        misses += 1;
-        if (misses < 2) {
-          lead = "Sorry, I did not hear you. ";
-          continue;
-        }
-        misses = 0;
-        const offer = await offerSkipOrType(part, NOT_HEARD_OFFER, token);
-        if (typeof offer === "string") {
-          if (offer === "retry") continue;
-          return offer;
-        }
-        carried = offer.text;
-        continue;
-      }
-
-      const command = parseCommand(text);
-      if (command === "repeat") continue;
-      if (command) return command;
-
-      setHeard(text);
-      const value = await resolveAnswer(part, text, propsRef.current.getData(), askAi);
-      if (!alive(token)) return "cancelled";
-      if (value === undefined) {
-        unclear += 1;
-        if (unclear < 2) {
-          lead = "Sorry, I did not understand that. ";
-          continue;
-        }
-        unclear = 0;
-        const offer = await offerSkipOrType(part, NOT_UNDERSTOOD_OFFER, token);
-        if (typeof offer === "string") {
-          if (offer === "retry") continue;
-          return offer;
-        }
-        carried = offer.text;
-        continue;
-      }
-
-      const verdict = await confirmAnswer(part.readBack(value, propsRef.current.getData()), token);
-      if (verdict === "cancelled" || verdict === "back") return verdict;
-      if (verdict === "no") {
-        lead = "Okay, let's try that again. ";
-        continue;
-      }
-
-      propsRef.current.onChange(part.apply(value, propsRef.current.getData()));
-      const afterLine = part.after ? part.after(value) : "";
-      if (afterLine) {
-        await say(afterLine, token);
-        if (!alive(token)) return "cancelled";
-      }
-      return "ok";
-    }
-  };
-
   /* ───────────── one step ───────────── */
 
   const switchToTyping = useCallback(() => {
@@ -413,71 +285,46 @@ export default function VoiceOnboarding({
     setVoiceMode(true);
   }, []);
 
+  // Runs the questions of the current step with the rules in voiceEngine.js.
   const runStep = async (token) => {
-    const key = propsRef.current.stepKey;
-    if (!introSpokenRef.current) {
-      introSpokenRef.current = true;
-      await say(INTRO, token);
-      if (!alive(token)) return;
-    }
-
-    if (key === "limitations") {
-      // The spoken body question already collected a description for each area.
-      if (directionRef.current === "back") propsRef.current.onBack();
-      else propsRef.current.onAdvance();
+    const io = {
+      alive: () => alive(token),
+      say: (text) => say(text, token),
+      hear: (maxMs) => hear(maxMs, token),
+      askAi,
+      pause: (message, kind) => pause(message, kind, token),
+      getData: () => propsRef.current.getData(),
+      onChange: (updates) => propsRef.current.onChange(updates),
+      show: (view) => {
+        if (!alive(token)) return;
+        setShown(view.shown || null);
+        setHint(view.hint || "");
+        setHeard(view.heard || "");
+      },
+      chime: gotItChime,
+    };
+    const cameBack = directionRef.current === "back";
+    const sayIntro = !introSpokenRef.current;
+    introSpokenRef.current = true;
+    const outcome = await runVoiceStep(io, {
+      stepKey: propsRef.current.stepKey,
+      isFirstStep: propsRef.current.isFirstStep,
+      isLastStep: propsRef.current.isLastStep,
+      cameBack,
+      sayIntro,
+    });
+    if (outcome === "cancelled" || !alive(token)) return;
+    if (outcome === "type") {
+      switchToTyping();
       return;
     }
-
-    const done = [];
-    if (directionRef.current === "back") {
-      // "Go back" from the next step lands on this step's last question.
-      const before = buildParts(key, propsRef.current.getData());
-      before.slice(0, -1).forEach((p) => done.push(p.id));
+    setPhase("idle");
+    if (outcome === "back") {
+      directionRef.current = "back";
+      propsRef.current.onBack();
+      return;
     }
     directionRef.current = "forward";
-
-    for (;;) {
-      const parts = buildParts(key, propsRef.current.getData());
-      const part = parts.find((p) => !done.includes(p.id));
-      if (!part) break;
-      const result = await askPart(part, token);
-      if (result === "cancelled") return;
-      if (result === "type") {
-        await say("Okay. Voice questions are off. You can answer on the screen now.", token);
-        if (alive(token)) switchToTyping();
-        return;
-      }
-      if (result === "back") {
-        if (done.length) {
-          done.pop();
-          continue;
-        }
-        if (!propsRef.current.isFirstStep) {
-          directionRef.current = "back";
-          propsRef.current.onBack();
-          return;
-        }
-        await say("This is the first question.", token);
-        if (!alive(token)) return;
-        continue;
-      }
-      if (result === "skip") {
-        await say("Okay, skipped.", token);
-        if (!alive(token)) return;
-      }
-      done.push(part.id);
-    }
-
-    setShown(null);
-    setHint("");
-    setHeard("");
-    if (propsRef.current.isLastStep) {
-      await say("That was the last question. Saving your answers now. You can change them later in Settings.", token);
-      if (!alive(token)) return;
-    } else {
-      gotItChime();
-    }
-    setPhase("idle");
     propsRef.current.onAdvance();
   };
 
