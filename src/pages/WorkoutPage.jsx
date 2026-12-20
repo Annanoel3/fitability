@@ -15,6 +15,7 @@ import { clockTime, exercisePictureKey, formatDuration, parseWorkoutData, withTi
 import { commandsHelpLines, cooldownSpeechLines, countSentence, exerciseSpeechLines, warmupSpeechLines, welcomeLines } from "@/lib/workoutSpeech";
 import { playBeeps, vibrate } from "@/lib/workoutSignals";
 import { scrollBehavior } from "@/lib/motion";
+import { prefersVoice } from "@/lib/voiceChoice";
 import WorkoutAudioModal from "@/components/workout/WorkoutAudioModal";
 import WorkoutStartScreen from "@/components/workout/WorkoutStartScreen";
 import WorkoutFeedbackScreen from "@/components/workout/WorkoutFeedbackScreen";
@@ -91,6 +92,8 @@ export default function WorkoutPage() {
   const [infoNotice, setInfoNotice] = useState(null);
   const [savedRating, setSavedRating] = useState(null);
   const [finalCounts, setFinalCounts] = useState(null);
+  // True for a person who chose to answer the setup questions by voice: the start screen offers audio coaching first.
+  const [preferAudio] = useState(prefersVoice);
 
   const mountedRef = useRef(true);
   const runCommandRef = useRef(null);
@@ -814,6 +817,7 @@ export default function WorkoutPage() {
           isRestart={isRestart}
           audioOn={audio.audioMode}
           voiceOn={audio.voiceOn}
+          preferAudio={preferAudio}
           onStart={() => beginWorkout("fresh")}
           onContinue={() => beginWorkout("continue")}
           onStartOver={() => beginWorkout("fresh")}
