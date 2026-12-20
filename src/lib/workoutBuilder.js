@@ -287,7 +287,10 @@ function assemble({ picks, pools, ctx, prefs, title, description, usedAi }) {
   if (warmEx) used.add(moveKey(warmEx.name));
   const coolEx = cool.find((e) => !used.has(moveKey(e.name)));
   const items = picks.map((p) => toItem(p.ex, p.ask, ctx, level));
-  const notes = ["Every exercise comes from the checked library and fits the limits in your profile."];
+  const ownCount = items.filter((it) => it.added_by_you).length;
+  const notes = [ownCount === 0
+    ? "Every exercise comes from the checked library and fits the limits in your profile."
+    : "The exercises from the library fit the limits in your profile. " + (ownCount === 1 ? "One exercise is" : ownCount + " exercises are") + " your own. Exercises you added yourself were not checked against your profile."];
   if (level.easedForToday) notes.push("Today's session is lighter because of your check-in.");
   if (pools.widened) notes.push("There were not enough exercises of the type you chose that fit your profile, so other types were added.");
   return {
