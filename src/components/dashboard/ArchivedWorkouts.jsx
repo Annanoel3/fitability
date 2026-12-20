@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useNavigate } from "react-router-dom";
-import { Archive, ChevronDown, ChevronUp, Dumbbell, Clock, RotateCcw, Star, Undo2, Loader2 } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, Dumbbell, RotateCcw, Star, Undo2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDay, todayLocal } from "@/components/shared/dates";
 
@@ -25,7 +25,7 @@ export default function ArchivedWorkouts() {
   const load = useCallback(async () => {
     setLoadFailed(false);
     try {
-      const rows = await base44.entities.WorkoutPlan.filter({ archived: true }, "-date", 20);
+      const rows = await base44.entities.WorkoutPlan.filter({ archived: true }, "-date", 50);
       setArchived(rows);
     } catch (e) {
       setLoadFailed(true);
@@ -137,10 +137,7 @@ export default function ArchivedWorkouts() {
                     <h3 className="font-semibold text-sm text-foreground">{w.title}</h3>
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-0.5">
                       {details.map((d, i) => (
-                        <span key={d} className="flex items-center gap-1">
-                          {i === 1 && w.total_duration_minutes ? <Clock className="w-3 h-3" aria-hidden="true" /> : null}
-                          {d}
-                        </span>
+                        <span key={i}>{d}</span>
                       ))}
                       {w.user_rating ? (
                         <span className="flex items-center gap-1">
