@@ -86,7 +86,7 @@ export default function Onboarding() {
   const dirtyRef = useRef(false);
   const profileIdRef = useRef(null);
   const createUnsureRef = useRef(false);
-  const loadedRef = useRef({ activity: undefined, fitnessMode: undefined });
+  const loadedRef = useRef({ activity: undefined, fitnessMode: undefined, needsClearance: undefined });
   const chainRef = useRef(Promise.resolve());
   const progressQueuedRef = useRef(false);
   const progressStepRef = useRef(0);
@@ -153,7 +153,7 @@ export default function Onboarding() {
         clearDraft(userId);
       }
       profileIdRef.current = profile.id;
-      loadedRef.current = { activity: profile.activity_level, fitnessMode: profile.fitness_mode };
+      loadedRef.current = { activity: profile.activity_level, fitnessMode: profile.fitness_mode, needsClearance: profile.needs_clearance };
       dataRef.current = form;
       setData(form);
       setEditMode(requestedEdit);
@@ -369,6 +369,7 @@ export default function Onboarding() {
           ? buildEditProfile(mode, current, {
               activityChanged: current.activity_level !== loadedRef.current.activity,
               savedFitnessMode: loadedRef.current.fitnessMode,
+              savedNeedsClearance: loadedRef.current.needsClearance,
             })
           : buildFinalProfile(current);
         // The tour does not speak its cards, so it is not started for people who used voice onboarding.
@@ -527,7 +528,7 @@ export default function Onboarding() {
               <p id="startover-text" className="text-muted-foreground text-sm">
                 This deletes the answers you have given so far. You cannot get them back.
               </p>
-              {startOverError && <p role="alert" className="text-sm text-destructive">{startOverError}</p>}
+              {startOverError && <p role="alert" className="text-sm font-medium text-destructive">{startOverError}</p>}
               <Button type="button"
                 variant="outline"
                 className="w-full h-11"
