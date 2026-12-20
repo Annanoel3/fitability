@@ -84,13 +84,15 @@ export default async function (req) {
     // 2. Otherwise make one, within today's limit.
     if (!(await takeDailyAllowance(base44, user, 'openaiImage'))) return limitAnswer();
 
-    // No `response_format` here: OpenAI rejects it. The answer holds the picture either as
-    // base64 text or as a short-lived address, so both are read.
+    // Model chosen by the owner on Dec 20, 2026 (OpenAI removed DALL-E 3). GPT image models take
+    // no `response_format`; they answer with base64 text. An address is still read, just in case.
     const result = await openaiJson('/images/generations', {
-      model: 'dall-e-3',
+      model: 'gpt-image-2.6-sunburst',
       prompt: `Clean instructional fitness illustration showing a person performing "${name}". Position: ${position}. Simple, clear diagram style, white background, no text.`,
       n: 1,
       size: '1024x1024',
+      quality: 'high',
+      output_format: 'png',
     }, 120000);
     const first = result && Array.isArray(result.data) ? result.data[0] : null;
     const bytes = await pictureBytes(first);
