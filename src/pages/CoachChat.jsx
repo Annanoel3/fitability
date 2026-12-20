@@ -380,7 +380,8 @@ export default function CoachChat() {
 
   const signIn = () => {
     try {
-      base44.auth.redirectToLogin(window.location.href);
+      // The app's own sign-in page (it works on the website and inside the phone app).
+      window.location.assign("/login");
     } catch {
       setNotice({ text: "We could not open the sign-in page. Please close the app, open it again, and sign in." });
     }

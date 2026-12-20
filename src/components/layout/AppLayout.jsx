@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
+import { useAuth } from "@/lib/AuthContext";
 import {
   Heart, Home, BookOpen, TrendingUp,
   Settings, Menu, X, LogOut, Bot, Sun, Moon } from
@@ -44,6 +45,7 @@ export default function AppLayout() {
   const [tourProfile, setTourProfile] = useState(null);
   const [showTour, setShowTour] = useState(false);
   const { dark, toggle } = useTheme();
+  const { logout } = useAuth();
   const bottomNavRef = useRef(null);
   const mainRef = useRef(null);
   const firstPageRef = useRef(true);
@@ -120,9 +122,9 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   const handleLogout = () => {
-    // Lets the push-notification identity sign out too (see OneSignalInit).
-    window.dispatchEvent(new Event("fitability-logout"));
-    base44.auth.logout("/login");
+    // The one shared sign-out (AuthContext.logout, src/lib/signOut.js): it signs the phone's
+    // notifications out too, and someone with no account is first asked whether to create one.
+    logout();
   };
 
   return (
