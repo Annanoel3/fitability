@@ -29,14 +29,20 @@ export const EQUIPMENT_OPTIONS = [
   { id: "pool", label: "Swimming pool", desc: "With someone else present" },
 ];
 
+// How active a person is now.
+// `value` is what is saved on the profile (activity_level) and it is the exact text that
+// src/lib/userTags.js compares against to decide which exercises are allowed. Never change a
+// value without changing userTags.js and the entity file with it.
+// `label` is what the person reads. It is the same words as the value, so the setup
+// questions, the voice questions and Settings all call each choice by one name.
 export const ACTIVITY_LEVELS = [
-  { value: "Bedridden", label: "Bedridden", description: "Mostly in bed" },
-  { value: "Mostly seated", label: "Mostly Seated", description: "Spend most time sitting" },
-  { value: "Wheelchair user", label: "Wheelchair User", description: "Primary mobility via wheelchair" },
-  { value: "Limited walking", label: "Limited Walking", description: "Can walk short distances" },
-  { value: "Light activity", label: "Light Activity", description: "Some daily movement" },
-  { value: "Moderate activity", label: "Moderate Activity", description: "Regular light exercise" },
-  { value: "Active", label: "Active", description: "Consistently active" }
+  { value: "Bedridden", label: "Bedridden", description: "You spend most of the day in bed." },
+  { value: "Mostly seated", label: "Mostly seated", description: "You cannot exercise standing up." },
+  { value: "Wheelchair user", label: "Wheelchair user", description: "You use a wheelchair to get around." },
+  { value: "Limited walking", label: "Limited walking", description: "You can stand and walk short distances." },
+  { value: "Light activity", label: "Light activity", description: "You move around a little each day." },
+  { value: "Moderate activity", label: "Moderate activity", description: "You do some light exercise most weeks." },
+  { value: "Active", label: "Active", description: "You are active most days." }
 ];
 
 // Body-area grouped conditions — used by the new StepDisabilities
