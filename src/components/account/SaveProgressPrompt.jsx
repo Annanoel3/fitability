@@ -1,0 +1,255 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { ShieldCheck, LogIn, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import SimpleDialog from "@/components/workout/SimpleDialog";
+import { isAudioPlaying, isMicOn } from "@/lib/mediaActivity";
+import { needsSignIn, localIdentity, beginAddSignIn, beginOtherAccount, takeNote } from "@/lib/phoneAccount";
+
+/*
+ * "CREATE AN ACCOUNT TO KEEP YOUR PROGRESS"
+ *
+ * The owner's words: "we need to create an occasional popup reminding people that
+ * uninstalling will delete progress unless an account is created."
+ *
+ * WHO SEES IT. Only someone using the app with no sign-up (a phone's own account that has
+ * no real sign-in yet: needsSignIn). Everyone with an account sees nothing.
+ *
+ * HOW OFTEN (the two numbers below are the owner's to change; they match her ADHDone app):
+ * not in the first PROMPT_FIRST_DAYS days, then at most once every PROMPT_EVERY_DAYS days,
+ * once per open, a little after the app has settled. Never during the setup questions, the
+ * tour or a workout, never while the app is speaking or listening, and never on top of
+ * another pop-up. "Not now" is a full answer: it goes away until the next time.
+ * It never rings, buzzes or sends anything.
+ *
+ * This file also holds:
+ *   - the same offer as a card for Settings (SaveProgressCard);
+ *   - the dialog that opens when someone with no account taps Log out (they would have no
+ *     way back in from anywhere but this phone, so it is never done blind);
+ *   - the one message shown after an account was created, or could not be.
+ */
+export const PROMPT_FIRST_DAYS = 3;
+export const PROMPT_EVERY_DAYS = 14;
+const SETTLE_MS = 20 * 1000;
+const LOOK_AGAIN_MS = 60 * 1000;
+const SEEN_KEY = "fitability_account_prompt_at";
+const DAY = 24 * 60 * 60 * 1000;
+const QUIET_PATHS = ["/onboarding", "/workout", "/login", "/register", "/forgot-password", "/reset-password"];
+
+// THE WORDS (the owner's to change).
+export const PROMPT_WORDS = {
+  title: "Keep your progress safe",
+  body: "Right now your workouts and progress are saved for this phone only. If you uninstall FitAbility or change phones, they will be deleted. Create a free account and you can get them back any time.",
+  yes: "Create an account",
+  no: "Not now",
+};
+
+// What the app says once after an account was created, or could not be.
+const AFTER = {
+  added: {
+    title: "Your account is ready",
+    body: "Your progress is now saved to your account. Log in with it on any phone to pick up where you left off.",
+  },
+  own_data: {
+    title: "That account already has its own progress",
+    body: "The account you used already has FitAbility workouts or a profile of its own, so it cannot also hold this phone's progress. Nothing was changed. You can create an account with a different email address, or log in to that account from Settings.",
+  },
+  signin_used: {
+    title: "That account belongs to another phone's progress",
+    body: "It is already the account for progress made on a different phone, so it cannot be used here. Nothing was changed. You can create an account with a different email address.",
+  },
+  has_signin: {
+    title: "This progress already has an account",
+    body: "Nothing was changed. Log in with the account you created before to open this progress on any phone.",
+  },
+  not_added: {
+    title: "That did not go through",
+    body: "The account was not linked and nothing was changed. You can try again from Settings.",
+  },
+};
+
+const CANNOT_START = "That cannot be done on this phone right now. Close the app, open it again, and try once more.";
+
+function createdMs(user) {
+  const raw = String(user?.created_date || "");
+  const ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`);
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+// Is the popup due? (Exported so it can be checked on its own.)
+export function promptDue(user, now = Date.now(), lastShown = 0) {
+  if (!needsSignIn(user) || !localIdentity()) return false;
+  const made = createdMs(user);
+  if (!Number.isFinite(made) || now - made < PROMPT_FIRST_DAYS * DAY) return false;
+  return !lastShown || now - lastShown >= PROMPT_EVERY_DAYS * DAY;
+}
+
+const lastShownAt = () => {
+  try { return Number(localStorage.getItem(SEEN_KEY) || 0) || 0; } catch { return 0; }
+};
+
+function isQuietPath(pathname) {
+  const path = (pathname || "").toLowerCase();
+  return QUIET_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+}
+
+// True when showing a pop-up now would cut into something.
+function busyNow() {
+  if (document.hidden) return true;
+  if (isQuietPath(window.location.pathname)) return true;
+  const tourStep = window.fitabilityTourStep;
+  if (tourStep && tourStep !== "done") return true;
+  if (isAudioPlaying() || isMicOn()) return true;
+  if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return true;
+  return false;
+}
+
+const BIG_BUTTON = "min-h-12 h-auto w-full whitespace-normal py-3 text-base";
+
+export default function SaveProgressPrompt({ user }) {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [after, setAfter] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const shownThisOpen = useRef(false);
+
+  // Once, right after the app reloads from the sign-up screens.
+  useEffect(() => {
+    if (!user?.id) return;
+    const note = takeNote();
+    if (AFTER[note]) setAfter(AFTER[note]);
+  }, [user?.id]);
+
+  // The occasional reminder.
+  useEffect(() => {
+    if (!user?.id || shownThisOpen.current) return undefined;
+    if (isQuietPath(location.pathname)) return undefined;
+    if (!promptDue(user, Date.now(), lastShownAt())) return undefined;
+    let timer = null;
+    let looks = 0;
+    const look = () => {
+      // Not a good moment: look again in a minute, a few times.
+      if (busyNow()) {
+        if (looks++ < 5) timer = setTimeout(look, LOOK_AGAIN_MS);
+        return;
+      }
+      try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* asked again next open */ }
+      shownThisOpen.current = true;
+      setProblem("");
+      setOpen(true);
+    };
+    timer = setTimeout(look, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [user?.id, user?.signin_added_at, user?.created_date, user?.email, location.pathname]);
+
+  // A Log out button was tapped on an account with no real sign-in (AuthContext.logout).
+  useEffect(() => {
+    const ask = () => { setProblem(""); setOpen(false); setLeaveOpen(true); };
+    window.addEventListener("fitability-ask-leave", ask);
+    return () => window.removeEventListener("fitability-ask-leave", ask);
+  }, []);
+
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    const went = await beginAddSignIn().catch(() => false);
+    if (!went) { setBusy(false); setProblem(CANNOT_START); }
+  };
+
+  const otherAccount = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    const went = await beginOtherAccount().catch(() => false);
+    if (!went) { setBusy(false); setProblem(CANNOT_START); }
+  };
+
+  return (
+    <>
+      <SimpleDialog
+        open={open}
+        onClose={() => { if (!busy) setOpen(false); }}
+        title={PROMPT_WORDS.title}
+        description={PROMPT_WORDS.body}
+      >
+        <div className="space-y-3">
+          <Button type="button" className={BIG_BUTTON} onClick={create} disabled={busy}>
+            <UserPlus className="h-5 w-5" aria-hidden="true" />
+            {busy ? "One moment…" : PROMPT_WORDS.yes}
+          </Button>
+          <Button type="button" variant="outline" className={BIG_BUTTON} onClick={() => setOpen(false)} disabled={busy}>
+            {PROMPT_WORDS.no}
+          </Button>
+          {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
+        </div>
+      </SimpleDialog>
+
+      <SimpleDialog
+        open={leaveOpen}
+        onClose={() => { if (!busy) setLeaveOpen(false); }}
+        title="You have no account yet"
+        description="Your progress is saved for this phone only. Create an account first and you can log out and get back in any time, on any phone."
+      >
+        <div className="space-y-3">
+          <Button type="button" className={BIG_BUTTON} onClick={create} disabled={busy}>
+            <UserPlus className="h-5 w-5" aria-hidden="true" />
+            {PROMPT_WORDS.yes}
+          </Button>
+          <Button type="button" variant="outline" className={BIG_BUTTON} onClick={otherAccount} disabled={busy}>
+            <LogIn className="h-5 w-5" aria-hidden="true" />
+            Log in to a different account
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            If you log in to a different account, this phone keeps its own progress. The log-in screen will have a button to open it again.
+          </p>
+          <Button type="button" variant="ghost" className={BIG_BUTTON} onClick={() => setLeaveOpen(false)} disabled={busy}>
+            Cancel
+          </Button>
+          {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
+        </div>
+      </SimpleDialog>
+
+      <SimpleDialog
+        open={!!after}
+        onClose={() => setAfter(null)}
+        title={after?.title || ""}
+        description={after?.body || ""}
+      >
+        <Button type="button" className={BIG_BUTTON} onClick={() => setAfter(null)}>OK</Button>
+      </SimpleDialog>
+    </>
+  );
+}
+
+// SETTINGS: the same offer, always there to tap, for the same people only.
+export function SaveProgressCard({ user }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  if (!needsSignIn(user)) return null;
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    const went = await beginAddSignIn().catch(() => false);
+    if (!went) { setBusy(false); setProblem(CANNOT_START); }
+  };
+  return (
+    <section aria-labelledby="save-progress-heading" className="bg-card rounded-2xl border border-border p-6 space-y-3">
+      <div className="flex items-start gap-3">
+        <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0">
+          <h2 id="save-progress-heading" className="font-heading font-semibold text-foreground">You have no account yet</h2>
+          <p className="text-sm text-muted-foreground mt-1">{PROMPT_WORDS.body}</p>
+        </div>
+      </div>
+      <Button type="button" onClick={create} disabled={busy} className="w-full min-h-[2.75rem] h-auto whitespace-normal gap-2">
+        <UserPlus className="w-4 h-4" aria-hidden="true" />
+        {busy ? "One moment…" : PROMPT_WORDS.yes}
+      </Button>
+      {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
+    </section>
+  );
+}
