@@ -234,12 +234,15 @@ export default async function (req) {
       ...messages,
     ];
 
+    // GPT-6 Sol replaces gpt-4o and gpt-4o-mini, which OpenAI shuts down on Jan 14, 2027
+    // (owner's choice, Dec 20, 2026). Tools work in this kind of call only with reasoning set to none.
     const choice = await chat({
-      model: 'gpt-4o',
+      model: 'gpt-6-sol',
+      reasoning_effort: 'none',
       messages: chatMessages,
       tools: TOOLS,
       tool_choice: 'auto',
-      max_tokens: 600,
+      max_completion_tokens: 600,
     }, 60000);
     if (!choice || !choice.message) {
       return jsonAnswer({ error: 'The coach could not answer just now. Please try again in a moment.' }, 502);
@@ -312,13 +315,14 @@ export default async function (req) {
 
       // Ask for the wording of the answer now that the tools have run.
       const followUp = await chat({
-        model: 'gpt-4o',
+        model: 'gpt-6-sol',
+        reasoning_effort: 'none',
         messages: [
           ...chatMessages,
           { role: 'assistant', content: choice.message.content || null, tool_calls: toolCalls },
           ...toolResults.map((result) => ({ role: 'tool', tool_call_id: result.id, content: result.content })),
         ],
-        max_tokens: 300,
+        max_completion_tokens: 300,
       }, 45000).catch(() => null);
       const followText = followUp && followUp.message && typeof followUp.message.content === 'string' ? followUp.message.content : '';
       if (followText) reply = followText;
@@ -331,7 +335,8 @@ export default async function (req) {
     let updatedMemory = cleanText(profile && profile.coach_memory, 800);
     try {
       const memoryChoice = await chat({
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-sol',
+        reasoning_effort: 'none',
         messages: [
           {
             role: 'system',
@@ -344,7 +349,7 @@ Return only the updated note as plain text, under 400 characters.`,
             content: `Current note:\n${updatedMemory || '(empty)'}\n\nConversation:\n${messages.slice(-8).map((m) => `${m.role}: ${m.content.slice(0, 1000)}`).join('\n')}\n\ncoach: ${reply.slice(0, 1000)}`,
           },
         ],
-        max_tokens: 200,
+        max_completion_tokens: 200,
       }, 30000);
       const note = memoryChoice && memoryChoice.message && typeof memoryChoice.message.content === 'string'
         ? cleanText(memoryChoice.message.content, 600)
