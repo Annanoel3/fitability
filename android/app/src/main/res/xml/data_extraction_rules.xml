@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android's cloud backup and its phone-to-phone transfer carry for FitAbility on
+     Android 12 and up (backup_rules.xml says the same for Android 11 and below). -->
+<!-- fitability_phone_account.xml (NotifyBridge.keepPhoneAccount) is NOT left out, on purpose:
+     it is the key to an account that has no sign-in, and the backup and the phone-to-phone
+     transfer are what carry it to a new phone or back after a reinstall. It is what brings a
+     person's progress back. Never add it to either list below. -->
+<!-- Nothing is left out today, so both lists are empty and Android carries what it does by
+     default. If the app ever keeps a sign-in token in a preferences file of its own (as ADHDone
+     does in adhdone_session.xml), leave THAT file out of both lists, and only it:
+     <exclude domain="sharedpref" path="the_file_name.xml" /> -->
+<data-extraction-rules>
+    <cloud-backup>
+    </cloud-backup>
+    <device-transfer>
+    </device-transfer>
+</data-extraction-rules>
