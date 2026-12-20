@@ -15,6 +15,8 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import AppSignIn from '@/pages/AppSignIn';
+import BrowserSignInGate from '@/components/auth/BrowserSignInGate';
 
 import Onboarding from '@/pages/Onboarding';
 import Dashboard from '@/pages/Dashboard';
@@ -113,6 +115,9 @@ const AuthenticatedApp = () => {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* "Continue with Google" in the Android app: the page the app opens on the WEBSITE,
+            in a browser sheet on top of itself (src/lib/browserSignIn.js). Public. */}
+        <Route path="/app-sign-in" element={<AppSignIn />} />
 
         <Route element={<LegalShell />}>
           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -150,6 +155,9 @@ function App() {
         <AuthProvider>
           <QueryClientProvider client={queryClientInstance}>
             <Router>
+              {/* Only while the Android app waits for a Google sign-in that is happening in
+                  the browser sheet on top of it (components/auth/BrowserSignInGate.jsx). */}
+              <BrowserSignInGate />
               <AuthenticatedApp />
             </Router>
             <Toaster />
