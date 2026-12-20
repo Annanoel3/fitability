@@ -96,7 +96,7 @@ export default function ProgressCharts({ last7, trend, activitySummary, trendSum
       <TabsContent value="pain" className="mt-4">
         <section aria-labelledby="pain-chart-heading" className="bg-card rounded-2xl border border-border p-5">
           <h2 id="pain-chart-heading" className="font-heading font-semibold text-foreground mb-2">
-            Pain and energy, last {trend.length > 0 ? trend.length : ""} logged {trend.length === 1 ? "day" : "days"}
+            {trend.length > 1 ? `Pain and energy, last ${trend.length} logged days` : "Pain and energy"}
           </h2>
           <p className="text-sm text-foreground">{trendSummary}</p>
           {trend.length > 0 && (
@@ -129,8 +129,9 @@ export default function ProgressCharts({ last7, trend, activitySummary, trendSum
                 rows={trend.map(d => [d.fullLabel, show(d.pain), show(d.energy)])}
               />
               <p className="text-xs text-muted-foreground mt-2">
-                Pain and energy come from your progress logs. On days with only a daily check-in, the check-in is used:
-                energy High counts as 9, Medium 6, Low 3 and Exhausted 1.
+                Pain and energy come from your progress logs. On days with only a daily check-in, the check-in is used.
+                Its energy answer counts as High 9, Medium 6, Low 3, Exhausted 1. Its pain and mood answer counts as
+                Great 0, Good 2, Fair 4, Bad 7, Severe pain 9.
               </p>
             </>
           )}
