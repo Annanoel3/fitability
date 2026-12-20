@@ -34,6 +34,7 @@ export default function FeedbackPage() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [messageMissing, setMessageMissing] = useState(false);
   const sentHeadingRef = useRef(null);
   const messageRef = useRef(null);
 
@@ -47,11 +48,13 @@ export default function FeedbackPage() {
     const message = form.message.trim();
     if (!message) {
       setError("Type your message in the Message box, then tap Send feedback.");
+      setMessageMissing(true);
       messageRef.current?.focus();
       return;
     }
     setSending(true);
     setError("");
+    setMessageMissing(false);
     try {
       // Request shape is owned by the notifyDeveloper function: { message, category }.
       const res = await base44.functions.invoke("notifyDeveloper", {
@@ -150,11 +153,14 @@ export default function FeedbackPage() {
             id="feedback-message"
             ref={messageRef}
             value={form.message}
-            onChange={e => { setForm(f => ({ ...f, message: e.target.value })); if (error) setError(""); }}
+            onChange={e => {
+              setForm(f => ({ ...f, message: e.target.value }));
+              if (messageMissing) { setMessageMissing(false); setError(""); }
+            }}
             rows={6}
             maxLength={MAX_MESSAGE}
             aria-required="true"
-            aria-invalid={!!error}
+            aria-invalid={messageMissing}
             aria-describedby={error ? "feedback-error" : undefined}
           />
         </div>
