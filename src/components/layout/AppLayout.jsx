@@ -206,14 +206,6 @@ export default function AppLayout() {
           })}
             <button
             type="button"
-            onClick={toggle}
-            className="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-foreground w-full">
-            
-              {dark ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
-              {dark ? "Switch to light mode" : "Switch to dark mode"}
-            </button>
-            <button
-            type="button"
             onClick={handleLogout}
             className="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-foreground w-full">
             
@@ -225,7 +217,7 @@ export default function AppLayout() {
 
       {/* Main content. The bottom padding leaves room for the bottom navigation on every page. */}
       <main className="flex-1" style={{ paddingBottom: `calc(var(${BOTTOM_NAV_HEIGHT_VAR}, 0px) + 1rem)` }}>
-        <div className="max-w-6xl mx-auto px-4 py-2">
+        <div className="max-w-6xl mx-auto px-4 md:pb-6 py-2">
           <Outlet />
         </div>
       </main>
