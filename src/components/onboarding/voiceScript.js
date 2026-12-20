@@ -75,10 +75,12 @@ const list = (items) => items.join(", ");
 
 export function parseYesNo(text) {
   const s = canon(text);
-  const yes = /\b(yes|yeah|yep|yup|yea|correct|i do|i am|i have|sure|affirmative)\b/.test(s);
-  const no = /\b(no|nope|nah|not|never|none|negative|don't|do not|haven't|have not)\b/.test(s);
+  const yes = /\b(yes|yeah|yep|yup|yea|correct|sure|affirmative)\b/.test(s);
+  const softYes = /\b(i do|i am|i have|i'm)\b/.test(s);
+  const no = /\b(no|nope|nah|not|never|none|negative|don't|do not|haven't|have not|cannot)\b/.test(s);
   if (yes && !no) return true;
-  if (no && !yes) return false;
+  if (no && !yes) return false; // "I am not", "I do not" are a no
+  if (softYes && !yes && !no) return true;
   return undefined;
 }
 
@@ -368,7 +370,9 @@ export function buildParts(stepKey, data) {
           listenMs: 6000,
           local: (text) => {
             const yn = parseYesNo(text);
-            if (yn === undefined && /\b(served|veteran)\b/.test(canon(text))) return true;
+            const s = canon(text);
+            // "I served in the army" has no yes or no in it, but it is a yes.
+            if (yn === undefined && /\b(served|veteran)\b/.test(s) && !/\b(no|not|never)\b/.test(s)) return true;
             return yn;
           },
           readBack: (v) => (v ? "yes, you are a veteran" : "no, you are not a veteran"),
