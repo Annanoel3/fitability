@@ -7,7 +7,7 @@ const SERVICES = [
   {
     name: "Base44",
     role: "Hosting, accounts and database",
-    receives: "Your account (email address and sign-in) and everything saved to it: your profile and health details, workouts, check-ins, logs and what the coach remembers.",
+    receives: "Your account (your email address and sign-in, or the made-up address of your phone's account if you started without creating one) and everything saved to it: your profile and health details, workouts, check-ins, logs and what the coach remembers.",
   },
   {
     name: "OpenAI",
