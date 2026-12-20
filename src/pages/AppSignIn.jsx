@@ -111,6 +111,7 @@ export default function AppSignIn() {
     }
   };
 
+  // Runs once, when the page opens.
   useEffect(() => {
     let off = false;
     const sent = fromApp();
@@ -118,7 +119,8 @@ export default function AppSignIn() {
       // Visit 1. Whoever this browser was already signed in as is noted, so only a
       // sign-in made from here on is ever handed to the app.
       const byApp = sent.r && openedByApp();
-      keep({ ...sent, at: Date.now(), had: tail(appParams.token) });
+      const mine = { ...sent, at: Date.now(), had: tail(appParams.token) };
+      keep(mine);
       try { window.history.replaceState({}, document.title, "/app-sign-in"); } catch { /* the address just stays long */ }
       setCanReturn(!!sent.r);
       // This browser keeps nothing between pages (private mode with storage off): the
@@ -127,6 +129,7 @@ export default function AppSignIn() {
       // The app's own sheet: straight on to Google, no button.
       if (byApp) {
         setState("working");
+        keep({ ...mine, started: true });
         base44.auth.loginWithProvider("google", "/app-sign-in");
         return undefined;
       }
@@ -141,16 +144,20 @@ export default function AppSignIn() {
     setCanReturn(!!mine.r);
     if (Date.now() - Number(mine.at || 0) > WAIT_MS) { drop(); setState("late"); return undefined; }
     const token = appParams.token;
-    // Back here without a new sign-in (they came back from Google's page): the button again.
-    if (!token || tail(token) === mine.had) { setState("ask"); return undefined; }
+    // Back here without a new sign-in (they came back from Google's page), or the trip to
+    // Google was never started from this page: the button again.
+    if (!mine.started || !token || tail(token) === mine.had) { setState("ask"); return undefined; }
     leave(mine, token, () => !off);
     return () => { off = true; };
-    // Runs once, when the page opens.
   }, []);
 
   const go = () => {
-    if (!kept()) { setState("nothing"); return; }
+    const mine = kept();
+    if (!mine) { setState("nothing"); return; }
     setState("working");
+    // The person asked for this trip to Google, and who this browser was signed in as
+    // before it is noted again: only the sign-in made on this trip is handed to the app.
+    keep({ ...mine, started: true, had: tail(appParams.token) });
     base44.auth.loginWithProvider("google", "/app-sign-in");
   };
   // "Try again" after the sign-in could not be left: leaves it again when this page still
@@ -159,7 +166,7 @@ export default function AppSignIn() {
     const mine = kept();
     if (!mine) { setState("nothing"); return; }
     const token = appParams.token;
-    if (refused || !token || tail(token) === mine.had) { setState("ask"); return; }
+    if (refused || !mine.started || !token || tail(token) === mine.had) { setState("ask"); return; }
     leave(mine, token);
   };
 
