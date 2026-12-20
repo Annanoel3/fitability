@@ -33,6 +33,13 @@ async function loadLibrary() {
   return [...first, ...(Array.isArray(second) ? second : [])];
 }
 
+// "Welcome back" reads wrong on the day someone first sets the app up.
+function isFirstDay(profile) {
+  const made = profile?.created_date ? new Date(profile.created_date) : null;
+  if (!made || Number.isNaN(made.getTime())) return false;
+  return Date.now() - made.getTime() < 20 * 60 * 60 * 1000 && made.toDateString() === new Date().toDateString();
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
@@ -280,7 +287,7 @@ export default function Dashboard() {
 
       <div>
         <h1 className="text-2xl md:text-3xl font-heading font-bold text-foreground">
-          Welcome back, {profile?.display_name}
+          {isFirstDay(profile) ? "Welcome" : "Welcome back"}{profile?.display_name ? ", " + profile.display_name : ""}
         </h1>
         <p className="text-muted-foreground mt-1">
           {hasTodaysWorkout ? "Your workout is ready." : "Check in, then choose today's workout."}
