@@ -40,6 +40,7 @@ export function canon(text) {
   s = s.replace(/(\d)\s*[-–—]\s*(\d)/g, "$1 to $2");
   s = s.replace(/\s*[–—]\s*/g, " to ");
   s = s.replace(/(\d)\s*\+/g, "$1 plus");
+  s = s.replace(/\s*\/\s*/g, " or ");
   s = s.replace(/-/g, " ");
   s = s.replace(NUMBER_WORD_RE, (w) => String(NUMBER_WORDS[w]));
   s = s.replace(/\b([2-9]0) ([1-9])\b/g, (_, tens, units) => String(Number(tens) + Number(units)));
@@ -131,18 +132,42 @@ export function findNumber(text, min, max) {
   return undefined;
 }
 
+// Filler words that carry no answer.
+const FILLER = new Set([
+  "um", "uh", "i", "i'd", "think", "guess", "maybe", "probably", "like", "well", "so", "just",
+  "the", "a", "an", "my", "is", "it", "it's", "would", "say", "for", "do", "can",
+]);
+
 // Matches what was said to one of a question's own option strings.
-// Returns the exact option string, or undefined when it is not clear.
+// Returns the exact option string, or undefined when it is not clearly one of them
+// (the answer then goes to the AI, and is asked again if that fails too).
 export function matchOption(text, options) {
   const said = canon(text);
   if (!said) return undefined;
-  const canonOptions = options.map((option) => ({ option, c: canon(option) }));
-  const exact = canonOptions.filter((o) => o.c === said);
+  const choices = options.map((option) => {
+    const c = canon(option);
+    return { option, c, tokens: new Set(c.split(" ")) };
+  });
+  const exact = choices.filter((o) => o.c === said);
   if (exact.length === 1) return exact[0].option;
-  const inside = canonOptions.filter((o) => o.c && hasPhrase(said, o.c)); // option heard inside a longer answer
-  const around = canonOptions.filter((o) => hasPhrase(o.c, said)); // answer is part of one option
-  if (inside.length === 1 && around.length <= 1 && (!around.length || around[0] === inside[0])) return inside[0].option;
-  if (around.length === 1 && inside.length === 0) return around[0].option;
+
+  // Otherwise compare word by word: the best option must share at least half of the
+  // words and be clearly ahead of the next one. "very weak" is never taken for "weak".
+  const saidTokens = new Set(said.split(" ").filter((w) => !FILLER.has(w)));
+  if (!saidTokens.size) return undefined;
+  const ranked = choices
+    .map((o) => {
+      let shared = 0;
+      o.tokens.forEach((t) => {
+        if (saidTokens.has(t)) shared += 1;
+      });
+      const union = new Set([...o.tokens, ...saidTokens]).size;
+      return { option: o.option, score: shared / union };
+    })
+    .sort((a, b) => b.score - a.score);
+  const best = ranked[0];
+  const next = ranked[1];
+  if (best.score >= 0.5 && (!next || best.score - next.score >= 0.25)) return best.option;
   return undefined;
 }
 
