@@ -22,15 +22,15 @@ function clearThisDevice() {
         window.localStorage.removeItem(key);
       }
     });
-  } catch (e) {
+  } catch {
     // Storage is not available. There is nothing more to clear.
   }
   // Stop this device being linked to the deleted account for notifications (best effort).
   try {
     const bridge = window.Capacitor?.Plugins?.NotifyBridge;
     if (bridge?.logout) Promise.resolve(bridge.logout()).catch(() => {});
-    else if (window.OneSignal?.push) window.OneSignal.push(() => { try { window.OneSignal.logout(); } catch (e) { /* not set up */ } });
-  } catch (e) {
+    else if (window.OneSignal?.push) window.OneSignal.push(() => { try { window.OneSignal.logout(); } catch { /* not set up */ } });
+  } catch {
     // Notifications were not set up on this device.
   }
 }

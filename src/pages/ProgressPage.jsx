@@ -68,7 +68,7 @@ export default function ProgressPage() {
       setWorkouts(work);
       setProgressLogs(prog);
       return true;
-    } catch (e) {
+    } catch {
       setLoadError(true);
       return false;
     } finally {
@@ -147,7 +147,7 @@ export default function ProgressPage() {
       const entry = { ...logData, date: todayLocal() }; // local day, never the UTC day
       if (notes) entry.notes = notes; else delete entry.notes;
       await base44.entities.ProgressLog.create(entry);
-    } catch (e) {
+    } catch {
       setSaving(false);
       setSaveError("Your progress was not saved. Check your connection, then tap Save again. Your answers are still here.");
       return;

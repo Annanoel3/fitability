@@ -56,7 +56,7 @@ export default function SettingsPage() {
       const found = profiles.length > 0 ? profiles[0] : null;
       savedRef.current = found;
       setProfile(found);
-    } catch (e) {
+    } catch {
       setLoadError(true);
     } finally {
       setLoading(false);
@@ -76,7 +76,7 @@ export default function SettingsPage() {
     try {
       await base44.entities.UserProfile.update(id, changes);
       savedRef.current = { ...savedRef.current, ...changes };
-    } catch (e) {
+    } catch {
       ok = false;
       // Put back the last saved values for the fields that did not save.
       const restore = {};
@@ -102,7 +102,7 @@ export default function SettingsPage() {
       await base44.entities.UserProfile.update(id, { accessibility_preferences: stored });
       savedRef.current = { ...savedRef.current, accessibility_preferences: stored };
       mergeProfile({ accessibility_preferences: stored });
-    } catch (e) {
+    } catch {
       ok = false;
     }
     pendingRef.current -= 1;
@@ -124,7 +124,7 @@ export default function SettingsPage() {
         await base44.entities.UserProfile.update(savedRef.current.id, { onboarding_tour_completed: false });
       }
       window.location.href = "/";
-    } catch (e) {
+    } catch {
       setTourStarting(false);
       setTourError("The tour could not start. Check your connection, then tap Take the tour again.");
     }
@@ -133,7 +133,7 @@ export default function SettingsPage() {
   const handleLogout = () => {
     // Uses the shared sign-out from the auth context (it also clears cached data).
     // The context signs out to the current address, so point the address at /login first.
-    try { window.history.replaceState(null, "", "/login"); } catch (e) { /* keep the current address */ }
+    try { window.history.replaceState(null, "", "/login"); } catch { /* keep the current address */ }
     logout();
   };
 

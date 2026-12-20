@@ -31,7 +31,7 @@ function clearSavedAppData() {
         window.localStorage.removeItem(key);
       }
     });
-  } catch (e) {
+  } catch {
     // Storage is not available. There is nothing more to clear.
   }
 }

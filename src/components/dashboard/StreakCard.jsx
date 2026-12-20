@@ -31,7 +31,7 @@ export default function StreakCard({ workouts = [] }) {
     try {
       const rows = await base44.entities.WorkoutPlan.filter({ completed: true }, "-date", 500);
       setFinished(rows);
-    } catch (e) {
+    } catch {
       setLoadFailed(true);
     } finally {
       setLoading(false);

@@ -22,7 +22,7 @@ export default function TodayWorkoutCard({ workout, onArchived, onDeleted }) {
     setError("");
     try {
       await base44.entities.WorkoutPlan.update(workout.id, { archived: true });
-    } catch (e) {
+    } catch {
       setAction(null);
       setError("This workout was not archived. Check your connection, then tap Archive again.");
       return;
@@ -38,7 +38,7 @@ export default function TodayWorkoutCard({ workout, onArchived, onDeleted }) {
     setError("");
     try {
       await base44.entities.WorkoutPlan.delete(workout.id);
-    } catch (e) {
+    } catch {
       setAction(null);
       setError("This workout was not deleted. Check your connection, then tap Delete again.");
       return;

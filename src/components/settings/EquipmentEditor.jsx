@@ -52,7 +52,7 @@ export default function EquipmentEditor({ profile, onUpdate }) {
       await base44.entities.UserProfile.update(profile.id, { equipment });
       onUpdate?.({ equipment });
       setSavedNote("Your equipment is saved.");
-    } catch (e) {
+    } catch {
       setError("Your equipment was not saved. Check your connection, then tap Save equipment again.");
     } finally {
       setSaving(false);

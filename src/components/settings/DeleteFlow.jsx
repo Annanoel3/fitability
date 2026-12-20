@@ -67,7 +67,7 @@ export default function DeleteFlow({
       data = e?.response?.data || e?.data || null;
     }
     if (data && data.ok === true) {
-      try { await onSuccess?.(); } catch (e) { /* clearing this device is best effort */ }
+      try { await onSuccess?.(); } catch { /* clearing this device is best effort */ }
       setWorking(false);
       setDone(true);
       return;

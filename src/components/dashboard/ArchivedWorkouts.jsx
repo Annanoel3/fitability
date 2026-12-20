@@ -27,7 +27,7 @@ export default function ArchivedWorkouts() {
     try {
       const rows = await base44.entities.WorkoutPlan.filter({ archived: true }, "-date", 50);
       setArchived(rows);
-    } catch (e) {
+    } catch {
       setLoadFailed(true);
     } finally {
       setLoading(false);
@@ -59,7 +59,7 @@ export default function ArchivedWorkouts() {
         });
       const created = await base44.entities.WorkoutPlan.create(copy);
       navigate("/workout", { state: { workout: { ...copy, ...created } } });
-    } catch (e) {
+    } catch {
       setBusy(null);
       setError({ id: workout.id, text: "This workout could not be opened. Check your connection, then tap Do again." });
     }
@@ -72,7 +72,7 @@ export default function ArchivedWorkouts() {
       await base44.entities.WorkoutPlan.update(workout.id, { archived: false });
       // Load Home again so the workout shows in its place at the top.
       window.location.reload();
-    } catch (e) {
+    } catch {
       setBusy(null);
       setError({ id: workout.id, text: "This workout was not moved back. Check your connection, then tap Move back to Home again." });
     }

@@ -63,7 +63,7 @@ export default function FeedbackPage() {
       });
       if (res?.data?.error || res?.data?.ok === false) throw new Error("not sent");
       setSent(true);
-    } catch (err) {
+    } catch {
       setError("Your message was not sent. Check your connection, then tap Send feedback again. Your message is still in the box.");
     } finally {
       setSending(false);

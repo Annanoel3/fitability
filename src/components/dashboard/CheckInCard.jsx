@@ -59,7 +59,7 @@ export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorko
         energy,
         overall_pain: PAIN_FOR_MOOD[mood] ?? 0,
       });
-    } catch (e) {
+    } catch {
       setSaving(false);
       setError("Your check-in was not saved. Check your connection, then tap the button again.");
       return;
