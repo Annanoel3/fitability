@@ -3,6 +3,7 @@
 // voice feature.
 
 let micUsers = 0;
+let deviceVoiceActive = false;
 let watching = false;
 const playingElements = new Set();
 
@@ -17,6 +18,11 @@ export function micStopped() {
 
 export function isMicOn() {
   return micUsers > 0;
+}
+
+/** Set by src/lib/deviceVoice.js while the phone's own voice is speaking. */
+export function setDeviceVoiceActive(on) {
+  deviceVoiceActive = !!on;
 }
 
 function track(el) {
@@ -56,6 +62,7 @@ export function isAudioPlaying() {
     if (el.paused || el.ended) playingElements.delete(el);
   });
   if (playingElements.size > 0) return true;
+  if (deviceVoiceActive) return true;
   try {
     if (typeof window !== "undefined" && window.speechSynthesis && window.speechSynthesis.speaking) return true;
   } catch { /* ignore */ }
