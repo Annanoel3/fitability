@@ -77,64 +77,76 @@ export default function AppSignIn() {
   const [state, setState] = useState("working");
   // The app can be sent back to.
   const [canReturn, setCanReturn] = useState(false);
+  // The sign-in was refused when it was left (not just a lost connection): Try again goes
+  // back to the Google button.
+  const [refused, setRefused] = useState(false);
+
+  // Visit 2: locks the sign-in and leaves it for the app, then sends the person back.
+  const leave = async (mine, token, stillHere = () => true) => {
+    setState("working");
+    try {
+      const left = await leaveSignInForApp({ id: mine.id, k: mine.k, token });
+      if (!stillHere()) return;
+      if (!left.ok) {
+        // 410, 409: the app stopped waiting, or this sign-in was already used.
+        const over = left.status === 410 || left.status === 409;
+        if (over) drop();
+        setRefused(left.status === 401 || left.status === 403);
+        setState(over ? "late" : "failed");
+        return;
+      }
+      drop();
+      // A browser that was not signed in to the website before is left that way.
+      if (!mine.had) {
+        try { localStorage.removeItem("base44_access_token"); localStorage.removeItem("token"); } catch { /* it stays signed in */ }
+      }
+      setState("done");
+      // Back into the app, which closes this sheet. One try; the button on the "done"
+      // screen is the second way.
+      if (mine.r) {
+        try { window.location.href = backLink(); } catch { /* the button */ }
+      }
+    } catch {
+      if (stillHere()) { setRefused(false); setState("failed"); }
+    }
+  };
 
   useEffect(() => {
     let off = false;
-    (async () => {
-      const sent = fromApp();
-      if (sent) {
-        // Visit 1. Whoever this browser was already signed in as is noted, so only a
-        // sign-in made from here on is ever handed to the app.
-        const byApp = sent.r && openedByApp();
-        keep({ ...sent, at: Date.now(), had: tail(appParams.token) });
-        try { window.history.replaceState({}, document.title, "/app-sign-in"); } catch { /* the address just stays long */ }
-        setCanReturn(!!sent.r);
-        if (kept()?.id !== sent.id) { setState("nothing"); return; }
-        // The app's own sheet: straight on to Google, no button.
-        if (byApp) {
-          setState("working");
-          base44.auth.loginWithProvider("google", "/app-sign-in");
-          return;
-        }
-        // Anything else (a browser that does not say who opened it, a link somebody was
-        // sent): the button, so a tap is always asked for. Never on anything but Android.
-        if (!onAndroid()) { drop(); setState("nothing"); return; }
-        setState("ask");
-        return;
+    const sent = fromApp();
+    if (sent) {
+      // Visit 1. Whoever this browser was already signed in as is noted, so only a
+      // sign-in made from here on is ever handed to the app.
+      const byApp = sent.r && openedByApp();
+      keep({ ...sent, at: Date.now(), had: tail(appParams.token) });
+      try { window.history.replaceState({}, document.title, "/app-sign-in"); } catch { /* the address just stays long */ }
+      setCanReturn(!!sent.r);
+      // This browser keeps nothing between pages (private mode with storage off): the
+      // sign-in could not find its way back here, so it is not started.
+      if (kept()?.id !== sent.id) { setState("nothing"); return undefined; }
+      // The app's own sheet: straight on to Google, no button.
+      if (byApp) {
+        setState("working");
+        base44.auth.loginWithProvider("google", "/app-sign-in");
+        return undefined;
       }
-      const mine = kept();
-      if (!mine?.id || !mine?.k) { setState("nothing"); return; }
-      setCanReturn(!!mine.r);
-      if (Date.now() - Number(mine.at || 0) > WAIT_MS) { drop(); setState("late"); return; }
-      const token = appParams.token;
-      // Back here without a new sign-in (they came back from Google's page): the button again.
-      if (!token || tail(token) === mine.had) { setState("ask"); return; }
-      // Visit 2.
-      try {
-        const left = await leaveSignInForApp({ id: mine.id, k: mine.k, token });
-        if (off) return;
-        if (!left.ok) {
-          const over = left.status === 410 || left.status === 409;
-          if (over) drop();
-          setState(over ? "late" : "failed");
-          return;
-        }
-        drop();
-        // A browser that was not signed in to the website before is left that way.
-        if (!mine.had) {
-          try { localStorage.removeItem("base44_access_token"); localStorage.removeItem("token"); } catch { /* it stays signed in */ }
-        }
-        setState("done");
-        // Back into the app, which closes this sheet. One try; the button on the "done"
-        // screen is the second way.
-        if (mine.r) {
-          try { window.location.href = backLink(); } catch { /* the button */ }
-        }
-      } catch {
-        if (!off) setState("failed");
-      }
-    })();
+      // Anything else (a browser that does not say who opened it, a link somebody was
+      // sent): the button, so a tap is always asked for. Never on anything but Android.
+      if (!onAndroid()) { drop(); setState("nothing"); return undefined; }
+      setState("ask");
+      return undefined;
+    }
+    const mine = kept();
+    if (!mine?.id || !mine?.k) { setState("nothing"); return undefined; }
+    setCanReturn(!!mine.r);
+    if (Date.now() - Number(mine.at || 0) > WAIT_MS) { drop(); setState("late"); return undefined; }
+    const token = appParams.token;
+    // Back here without a new sign-in (they came back from Google's page): the button again.
+    if (!token || tail(token) === mine.had) { setState("ask"); return undefined; }
+    leave(mine, token, () => !off);
     return () => { off = true; };
+    // Runs once when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const go = () => {
@@ -142,33 +154,14 @@ export default function AppSignIn() {
     setState("working");
     base44.auth.loginWithProvider("google", "/app-sign-in");
   };
-  // "Try again" after the sign-in could not be left: leaves it again without a new trip to
-  // Google when this page still holds it, else the button.
-  const again = async () => {
+  // "Try again" after the sign-in could not be left: leaves it again when this page still
+  // holds it and it was only the connection; otherwise the Google button again.
+  const again = () => {
     const mine = kept();
     if (!mine) { setState("nothing"); return; }
     const token = appParams.token;
-    if (!token || tail(token) === mine.had) { setState("ask"); return; }
-    setState("working");
-    try {
-      const left = await leaveSignInForApp({ id: mine.id, k: mine.k, token });
-      if (!left.ok) {
-        const over = left.status === 410 || left.status === 409;
-        if (over) drop();
-        setState(over ? "late" : "failed");
-        return;
-      }
-      drop();
-      if (!mine.had) {
-        try { localStorage.removeItem("base44_access_token"); localStorage.removeItem("token"); } catch { /* it stays signed in */ }
-      }
-      setState("done");
-      if (mine.r) {
-        try { window.location.href = backLink(); } catch { /* the button */ }
-      }
-    } catch {
-      setState("failed");
-    }
+    if (refused || !token || tail(token) === mine.had) { setState("ask"); return; }
+    leave(mine, token);
   };
 
   const backButton = (
