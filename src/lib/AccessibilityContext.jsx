@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { MotionConfig } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 
 /*
@@ -14,6 +13,9 @@ import { base44 } from "@/api/base44Client";
  *   text_size      "normal" | "large" | "xlarge"  -> html[data-text-size], scales every rem size
  *   high_contrast  true/false                     -> html.high-contrast, full high-contrast colours
  *   reduce_motion  true/false                     -> html.reduce-motion, stops animations and transitions
+ *                                                    (also on when the device itself asks for less motion).
+ *                                                    Code that scrolls or animates from JavaScript should read
+ *                                                    `reduceMotion` from useAccessibility() and skip the motion.
  *   simplified     true/false                     -> html.simplified, hides ".simplified-hide" extras
  *
  * `large_text` (true/false) is the older form of text_size. It is still read, and still
@@ -181,10 +183,7 @@ export function AccessibilityProvider({ children }) {
 
   return (
     <AccessibilityContext.Provider value={value}>
-      {/* Makes framer-motion animations follow the same Reduce Motion setting. */}
-      <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
-        {children}
-      </MotionConfig>
+      {children}
     </AccessibilityContext.Provider>
   );
 }
