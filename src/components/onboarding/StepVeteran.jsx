@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { Shield, Check, ChevronDown, ChevronUp, User } from "lucide-react";
+import { scrollBehavior } from "@/lib/motion";
 
 export const VETERAN_ORGS = [
   { id: "wwp", name: "Wounded Warrior Project (WWP)" },
@@ -30,7 +31,7 @@ export default function StepVeteran({ data, onChange }) {
   const toggleOrgList = () => {
     const opening = !showOrgs;
     setShowOrgs(opening);
-    if (opening) setTimeout(() => orgsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    if (opening) setTimeout(() => orgsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }), 50);
   };
 
   return (
