@@ -9,6 +9,8 @@ import { useAuth } from "@/lib/AuthContext";
 import EquipmentEditor from "@/components/settings/EquipmentEditor";
 import ProfileSettings from "@/components/settings/ProfileSettings";
 import SightSettings from "@/components/settings/SightSettings";
+import { SaveProgressCard } from "@/components/account/SaveProgressPrompt";
+import { isPhoneAccount } from "@/lib/phoneAccount";
 
 const LEGAL_LINKS = [
   { path: "/privacy", label: "Privacy Policy" },
@@ -33,7 +35,7 @@ function BulletList({ items }) {
 export default function SettingsPage() {
   const { dark, setDark } = useTheme();
   const { prefs, reduceMotion, updatePrefs } = useAccessibility();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -131,9 +133,9 @@ export default function SettingsPage() {
   };
 
   const handleLogout = () => {
-    // Uses the shared sign-out from the auth context (it also clears cached data).
-    // The context signs out to the current address, so point the address at /login first.
-    try { window.history.replaceState(null, "", "/login"); } catch { /* keep the current address */ }
+    // The shared sign-out from the auth context: it clears cached data, signs the phone's
+    // notifications out and ends at the sign-in page. Someone using the app with no account
+    // is first asked whether to create one, because logging out would leave them no way back in.
     logout();
   };
 
@@ -172,7 +174,7 @@ export default function SettingsPage() {
   const goals = profile.goals || [];
 
   return (
-    <div className="pb-20 md:pb-6 space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-6 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Settings</h1>
         <p
@@ -185,6 +187,9 @@ export default function SettingsPage() {
           {saveStatus.text}
         </p>
       </div>
+
+      {/* Only for someone using the app with no account yet. */}
+      <SaveProgressCard user={user} />
 
       <ProfileSettings profile={profile} onSave={updateProfile} />
 
@@ -210,10 +215,6 @@ export default function SettingsPage() {
       {/* Health information */}
       <section aria-labelledby="health-heading" className="bg-card rounded-2xl border border-border p-6 space-y-3">
         <h2 id="health-heading" className="font-heading font-semibold text-foreground">Health information</h2>
-        <div>
-          <h3 className="text-sm font-medium text-foreground">Disabilities and conditions</h3>
-          <BulletList items={profile.disabilities} />
-        </div>
         <div>
           <h3 className="text-sm font-medium text-foreground">Body limitations</h3>
           <BulletList items={profile.body_limitations} />
@@ -291,6 +292,11 @@ export default function SettingsPage() {
       >
         <LogOut className="w-4 h-4" aria-hidden="true" /> Log out
       </Button>
+      {isPhoneAccount(user) && user?.signin_added_at && (
+        <p className="text-sm text-muted-foreground text-center">
+          Your progress is saved to the account you created. Log in with it on any phone to open it.
+        </p>
+      )}
     </div>
   );
 }
