@@ -1,73 +1,58 @@
-import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
-import { ChevronLeft, AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import React from "react";
+import DeleteFlow from "@/components/settings/DeleteFlow";
+
+const DELETED = [
+  "Your account: your email address and your sign-in.",
+  "Your profile: your name, age, height, weight, goals, health details, equipment and sight settings.",
+  "Your workouts and workout history.",
+  "Your pain, mood and energy check-ins.",
+  "Your progress logs and symptom logs.",
+  "Your saved workouts and the list of exercises you removed.",
+  "What the coach remembers about you, and the coach chat saved on this device.",
+];
+
+// Removes everything this app saved on this device, including the sign-in token.
+function clearThisDevice() {
+  try {
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i++) keys.push(window.localStorage.key(i));
+    keys.forEach(key => {
+      if (!key) return;
+      if (key.startsWith("fitability") || key.startsWith("base44_") || key === "token" || key.startsWith("workout_progress_")) {
+        window.localStorage.removeItem(key);
+      }
+    });
+  } catch (e) {
+    // Storage is not available. There is nothing more to clear.
+  }
+  // Stop this device being linked to the deleted account for notifications (best effort).
+  try {
+    const bridge = window.Capacitor?.Plugins?.NotifyBridge;
+    if (bridge?.logout) Promise.resolve(bridge.logout()).catch(() => {});
+    else if (window.OneSignal?.push) window.OneSignal.push(() => { try { window.OneSignal.logout(); } catch (e) { /* not set up */ } });
+  } catch (e) {
+    // Notifications were not set up on this device.
+  }
+}
 
 export default function DeleteAccount() {
-  const [confirm, setConfirm] = useState("");
-  const [deleting, setDeleting] = useState(false);
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    // Delete all user data
-    const entities = ["UserProfile", "WorkoutPlan", "PainLog", "ProgressLog", "SymptomLog", "Exercise", "CaregiverLink"];
-    for (const entity of entities) {
-      const items = await base44.entities[entity].filter({});
-      for (const item of items) await base44.entities[entity].delete(item.id);
-    }
-    base44.auth.logout("/login");
-  };
-
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
-      <Link to="/settings" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft className="w-4 h-4" /> Back to Settings
-      </Link>
-      <h1 className="text-3xl font-heading font-bold mb-2">Delete My Account</h1>
-      
-      <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-6 mt-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0" />
-          <div>
-            <h2 className="font-bold text-red-900">This action is permanent</h2>
-            <p className="text-sm text-red-700 mt-1">
-              Deleting your account will permanently remove all your data including your profile, workout history, 
-              pain logs, progress data, and exercise library. This cannot be undone.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-4 pt-2">
-          <h3 className="font-semibold text-red-900 text-sm">What happens after deletion:</h3>
-          <ul className="list-disc pl-6 text-sm text-red-700 space-y-1">
-            <li>All personal data is permanently deleted</li>
-            <li>All workout history and progress is removed</li>
-            <li>All AI-generated content is deleted</li>
-            <li>Your account cannot be recovered</li>
-            <li>This process is immediate</li>
-          </ul>
-        </div>
-
-        <div className="pt-4 border-t border-red-200">
-          <p className="text-sm text-red-700 mb-3">Type <strong>DELETE</strong> to confirm:</p>
-          <Input
-            value={confirm}
-            onChange={e => setConfirm(e.target.value)}
-            placeholder="Type DELETE"
-            className="mb-3 border-red-300"
-          />
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={confirm !== "DELETE" || deleting}
-            className="w-full"
-          >
-            {deleting ? "Deleting everything..." : "Permanently Delete My Account"}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <DeleteFlow
+      scope="account"
+      title="Delete my account"
+      intro="This deletes your FitAbility account and everything saved in it. After that you cannot sign in with this account again."
+      deletedItems={DELETED}
+      startLabel="Delete my account"
+      confirmTitle="Delete your account for good?"
+      confirmText="Your account and everything in it will be deleted now. This cannot be undone."
+      confirmLabel="Yes, delete my account"
+      cancelLabel="No, keep my account"
+      workingText="Deleting your account. Please keep the app open."
+      doneTitle="Your account was deleted"
+      doneText="Your account and your data are gone, and you are signed out on this device."
+      doneButtonLabel="Go to the sign-in page"
+      onSuccess={clearThisDevice}
+      onContinue={() => window.location.replace("/login?account_deleted=1")}
+    />
   );
 }
