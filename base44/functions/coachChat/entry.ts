@@ -170,8 +170,14 @@ function cleanMessages(input) {
 function sideThePersonNamed(messages) {
   const said = messages.filter((m) => m.role === 'user').map((m) => m.content.toLowerCase()).join(' ');
   if (/\bboth\b/.test(said)) return '';
-  const left = /\bleft\b/.test(said);
-  const right = /\bright\b/.test(said);
+  // Only "left" or "right" used about the body counts ("my left knee", "the right one"),
+  // not "right now" or "that's right".
+  const about = (side) => new RegExp(
+    '\\b' + side + '\\s+(knee|shoulder|hip|arm|forearm|wrist|thigh|calf|foot|leg|elbow|ankle|hand|side|one)s?\\b' +
+    '|\\b(my|the|on\\s+my|on\\s+the)\\s+' + side + '\\b',
+  ).test(said);
+  const left = about('left');
+  const right = about('right');
   if (left && !right) return 'left';
   if (right && !left) return 'right';
   return '';
