@@ -43,6 +43,8 @@ export default function TodayWorkoutCard({ workout, onArchived, onDeleted }) {
       setError("This workout was not deleted. Check your connection, then tap Delete again.");
       return;
     }
+    // The progress kept on this device for this workout goes with it (the key the workout page writes).
+    try { window.localStorage.removeItem("workout_progress_" + workout.id); } catch { /* storage is not available */ }
     announce(`${workout.title} was deleted.`);
     window.dispatchEvent(new CustomEvent("fitability-workouts-changed"));
     onDeleted?.();
