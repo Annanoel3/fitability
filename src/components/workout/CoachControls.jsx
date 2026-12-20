@@ -25,10 +25,12 @@ export default function CoachControls({ audio, onToggleVoice, onHelp, onTurnOff,
             {voiceOn ? "Voice commands: on" : "Voice commands: off"}
           </Button>
         )}
-        <Button type="button" variant="outline" className="min-h-11 h-auto flex-1 whitespace-normal py-2 text-base" onClick={onHelp}>
-          <HelpCircle className="h-5 w-5" aria-hidden="true" />
-          {voiceOn ? "What can I say?" : "How it works"}
-        </Button>
+        {voiceOn && (
+          <Button type="button" variant="outline" className="min-h-11 h-auto flex-1 whitespace-normal py-2 text-base" onClick={onHelp}>
+            <HelpCircle className="h-5 w-5" aria-hidden="true" />
+            What can I say?
+          </Button>
+        )}
         <Button type="button" variant="outline" className="min-h-11 h-auto flex-1 whitespace-normal py-2 text-base" onClick={onTurnOff}>
           <VolumeX className="h-5 w-5" aria-hidden="true" />
           Turn off audio
