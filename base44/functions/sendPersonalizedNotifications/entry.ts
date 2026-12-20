@@ -46,30 +46,56 @@ async function loadEmails(base44, userIds) {
   return emails;
 }
 
+// Why OneSignal did not take a notification, as short words only (never an address or id).
+// `errors` is a list of sentences, or an object whose keys name the problem.
+function refusalWords(errors) {
+  const parts = Array.isArray(errors)
+    ? errors.map((item) => String(item || ''))
+    : (errors && typeof errors === 'object' ? Object.keys(errors) : []);
+  return parts
+    .map((part) => part.replace(/\S*@\S*/g, '').replace(/[^A-Za-z0-9 _.,-]/g, '').trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(' / ');
+}
+
 // True when OneSignal accepted the notification for at least one device.
+// The person is addressed by the id the app registers at sign-in (OneSignal's "external_id").
+// The old request named a field OneSignal does not have (include_external_ids), so no
+// notification ever went out. This is the request OneSignal documents today.
 async function sendPush(appId, apiKey, externalId, message, kind) {
-  const response = await fetch('https://onesignal.com/api/v1/notifications', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      Authorization: `Basic ${apiKey}`,
-    },
-    body: JSON.stringify({
-      app_id: appId,
-      include_external_ids: [externalId],
-      headings: { en: 'FitAbility' },
-      contents: { en: message },
-      data: { notification_type: kind },
-    }),
-    signal: AbortSignal.timeout(10000),
+  const body = JSON.stringify({
+    app_id: appId,
+    include_aliases: { external_id: [externalId] },
+    target_channel: 'push',
+    headings: { en: 'FitAbility' },
+    contents: { en: message },
+    data: { notification_type: kind },
   });
-  if (!response.ok) {
-    try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
-    console.error(`[sendPersonalizedNotifications] push service answered with status ${response.status}`);
+  // Newer OneSignal keys are sent as "Key", older ones as "Basic". The second is tried only
+  // when the first is refused as a sign-in problem, so nothing can be sent twice.
+  for (const scheme of ['Key', 'Basic']) {
+    const response = await fetch('https://api.onesignal.com/notifications', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        Authorization: `${scheme} ${apiKey}`,
+      },
+      body,
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 401 || response.status === 403) {
+      try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
+      continue;
+    }
+    const result = await response.json().catch(() => ({}));
+    if (response.ok && result && result.id) return true;
+    const why = refusalWords(result && result.errors);
+    console.error(`[sendPersonalizedNotifications] push not taken (status ${response.status}${why ? ': ' + why : ''})`);
     return false;
   }
-  const result = await response.json().catch(() => ({}));
-  return !!(result && result.id);
+  console.error('[sendPersonalizedNotifications] the push service refused the key');
+  return false;
 }
 
 export default async function (req) {
