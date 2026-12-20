@@ -2,10 +2,17 @@
 // Call it from the pop-up's onKeyDown. It keeps the Tab key inside the pop-up, so a keyboard,
 // switch or screen-reader user cannot land on the page behind it by mistake.
 
+/** True when a key press came from the pop-up itself and nothing else has already used it. */
+export function isOwnKey(event, container) {
+  return !!event && !!container && !event.defaultPrevented && container.contains(event.target);
+}
+
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function trapTabKey(event, container) {
   if (!event || event.key !== "Tab" || !container) return;
+  // A drop-down list that belongs to the pop-up is drawn outside it and handles its own keys.
+  if (event.defaultPrevented || !container.contains(event.target)) return;
   const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
   if (items.length === 0) return;
   const first = items[0];

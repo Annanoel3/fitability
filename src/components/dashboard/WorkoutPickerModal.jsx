@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { X, Dumbbell, Heart, Wind, Layers, Zap, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
-import { trapTabKey } from "@/lib/dialogFocus";
+import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
 
 const WORKOUT_TYPES = [
   { id: "strength", label: "Strength", icon: Dumbbell, desc: "Build muscle & power" },
@@ -81,7 +81,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   }, []);
 
   const handleKeyDown = (e) => {
-    if (e.key === "Escape" && !isTourPicking) { e.stopPropagation(); onClose(); return; }
+    if (e.key === "Escape" && isOwnKey(e, dialogRef.current) && !isTourPicking) { e.stopPropagation(); onClose(); return; }
     trapTabKey(e, dialogRef.current);
   };
 

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { X, Loader2, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
-import { trapTabKey } from "@/lib/dialogFocus";
+import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
 
 const CATEGORIES = ["Warmup", "Strength", "Cardio", "Balance", "Flexibility", "Cooldown", "Breathing", "Recovery"];
 const POSITIONS = ["Seated", "Standing", "Wheelchair", "Lying down"];
@@ -62,7 +62,8 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
 
   // Escape closes the pop-up (not while the tour is filling it in), and Tab stays inside it.
   const handleKeyDown = (e) => {
-    if (e.key === "Escape" && window.fitabilityTourStep !== "create_exercise") { e.stopPropagation(); onClose(); return; }
+    // (An open drop-down list uses Escape for itself first.)
+    if (e.key === "Escape" && isOwnKey(e, dialogRef.current) && window.fitabilityTourStep !== "create_exercise") { e.stopPropagation(); onClose(); return; }
     trapTabKey(e, dialogRef.current);
   };
 
