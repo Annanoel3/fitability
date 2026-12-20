@@ -11,7 +11,8 @@
 // places asks pagesInsideApp():
 //   talking to Base44            src/api/base44Client.js (a full address, not a relative one)
 //   signing out                  src/lib/signOut.js
-//   "Continue with Google"       src/pages/Login.jsx, Register.jsx (hidden in the app)
+//   "Continue with Google"       src/pages/Login.jsx, Register.jsx (in the app it goes through the
+//                                phone's browser: src/lib/browserSignIn.js)
 //   no signal when the app opens src/lib/AuthContext.jsx ("No connection" screen)
 //
 // A page change reaches the website at the next Publish, and phones at their next app build.
