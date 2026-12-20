@@ -121,7 +121,7 @@ export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorko
           {saving ? "Saving your check-in…" : "Start today's workout"}
         </Button>
         {!tourActive && !ready && (
-          <p id="checkin-hint" className="text-xs text-muted-foreground mt-2 text-center">
+          <p id="checkin-hint" className="sr-only">
             Choose one answer for pain and mood and one for energy. Then this button turns on.
           </p>
         )}
