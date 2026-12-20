@@ -4,4 +4,12 @@
     <string name="title_activity_main">FitAbility</string>
     <string name="package_name">com.mediocreatbest.fitability</string>
     <string name="custom_url_scheme">com.mediocreatbest.fitability</string>
+
+    <!-- REPLACE with FitAbility's own AdMob app id before a store build.
+         This is Google's public SAMPLE app id. It is here only so the app can
+         start: AndroidManifest.xml points at this string, and a missing id
+         crashes the app at start. FitAbility's own id looks like
+         ca-app-pub-0000000000000000~0000000000 (with a "~") and is on the
+         app's page in the AdMob console under App settings. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
 </resources>
