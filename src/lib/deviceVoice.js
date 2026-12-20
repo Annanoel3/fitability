@@ -131,27 +131,28 @@ export function speakText(text, { onProgress } = {}) {
 
     (async () => {
       const langs = languagesToTry();
-      for (let attempt = 0; attempt < langs.length + 1; attempt++) {
-        if (settled) return;
-        const lang = langs[Math.min(attempt, langs.length - 1)];
+      let i = 0;
+      let waitedForStartup = false;
+      while (!settled && i < langs.length) {
+        const lang = langs[i];
         try {
           startedAt = Date.now();
           await TextToSpeech.speak({ text: words, lang, rate: RATE, pitch: 1.0, volume: 1.0, queueStrategy: QueueStrategy.Flush });
-          if (!settled) workingLang = lang;
+          if (settled) return;
+          workingLang = lang;
           report(1);
           finish("played");
           return;
         } catch (error) {
           if (settled) return; // stopped on purpose
           const why = errorText(error);
-          if (/not yet initialized|unavailable/i.test(why) && attempt === 0) {
+          if (!waitedForStartup && /not yet initialized|unavailable/i.test(why)) {
             // The phone's voice is still starting up (the first line after the app opens). Try once more.
+            waitedForStartup = true;
             await wait(900);
-            attempt -= 1;
-            langs.unshift(lang);
             continue;
           }
-          if (/language is not supported/i.test(why) && attempt < langs.length - 1) continue;
+          if (/language is not supported/i.test(why)) { i += 1; continue; }
           finish("failed");
           return;
         }
