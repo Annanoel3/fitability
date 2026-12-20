@@ -117,7 +117,7 @@ export function useSpeechToText({ onResult } = {}) {
   }, [markMic]);
 
   const start = useCallback(() => {
-    if (shouldListenRef.current && recognitionRef.current) return; // already on: a second tap must not start a second recording
+    if (shouldListenRef.current) return; // already on: a second tap must not start a second recording
     setError(null);
     shouldListenRef.current = true;
     startOneShot();
