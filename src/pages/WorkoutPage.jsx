@@ -96,6 +96,7 @@ export default function WorkoutPage() {
   const latestRef = useRef({});
   const finishGuardRef = useRef(false);
   const lastNavAtRef = useRef(0);
+  const lastTapAtRef = useRef({});
   const undoRef = useRef(null);
   const timerWasRunningRef = useRef(false);
   const feedbackActionsRef = useRef(null);
@@ -160,6 +161,15 @@ export default function WorkoutPage() {
     const now = Date.now();
     if (now - lastNavAtRef.current < 400) return true; // a double tap must not jump two exercises
     lastNavAtRef.current = now;
+    return false;
+  };
+
+  // A double tap on a switch-like button (pause, timer, voice) must not switch it on and straight off again.
+  const tappedTwice = (name) => {
+    const now = Date.now();
+    const last = lastTapAtRef.current[name] || 0;
+    if (now - last < 400) return true;
+    lastTapAtRef.current[name] = now;
     return false;
   };
 
@@ -549,6 +559,7 @@ export default function WorkoutPage() {
   };
 
   const toggleVoice = () => {
+    if (tappedTwice("voice")) return;
     const next = !audio.voiceOn;
     audio.setVoiceOn(next);
     announce(next ? "Voice commands are on." : "Voice commands are off.");
@@ -854,7 +865,7 @@ export default function WorkoutPage() {
         </div>
         <button
           type="button"
-          onClick={() => (audio.audioMode ? turnAudioOff(null) : setShowAudioSetup(true))}
+          onClick={() => { if (!tappedTwice("audio")) { if (audio.audioMode) turnAudioOff(null); else setShowAudioSetup(true); } }}
           aria-label={audio.audioMode ? "Turn off audio coaching" : "Turn on audio coaching"}
           aria-pressed={audio.audioMode}
           className={`${iconButton} ${audio.audioMode ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
@@ -957,6 +968,7 @@ export default function WorkoutPage() {
           aria-pressed={paused}
           className="min-h-11 h-auto whitespace-normal px-4 py-2 text-base"
           onClick={() => {
+            if (tappedTwice("pause")) return;
             if (paused) { resumeWorkout(); announce("Workout running again."); }
             else { pauseWorkout(); announce("Workout paused."); }
           }}
@@ -1009,9 +1021,9 @@ export default function WorkoutPage() {
               onShowPicture={() => pictures.generate(ex)}
               onPictureBroken={() => pictures.markBroken(ex)}
               timer={timer.timer && timer.timer.key === idx ? timer.timer : null}
-              onTimerStart={() => startTimer(idx, null)}
-              onTimerPause={() => pauseTimer(null)}
-              onTimerResume={() => resumeTimer(null)}
+              onTimerStart={() => { if (!tappedTwice("timer")) startTimer(idx, null); }}
+              onTimerPause={() => { if (!tappedTwice("timer")) pauseTimer(null); }}
+              onTimerResume={() => { if (!tappedTwice("timer")) resumeTimer(null); }}
               audioOn={audio.audioMode}
               onRepeat={() => repeatCurrent(null)}
               onBack={() => goBack(null)}
