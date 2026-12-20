@@ -116,7 +116,7 @@ const CONDITION_RULES = [
   ["spinal_cord_injury", /\bspinal cord injur\w*\b/i],
   ["paraplegia", /\b(parapleg\w*|paraly[sz]\w* from the (waist|chest) down|paralysis of (the |my |both )?legs|(both )?legs (are )?paraly[sz]\w*)\b/i],
   ["quadriplegia", /\b(quadripleg\w*|tetrapleg\w*|paraly[sz]\w* from the neck down)\b/i],
-  ["partial_paralysis", /\b(partial(ly)? paraly\w*|one side (is )?(weak\w*|paraly\w*)|weak(ness)? on (my |the |one )?(left|right|one) side)\b/i],
+  ["partial_paralysis", /\b(partial(ly)? paraly\w*|one side (is )?(weak\w*|paraly\w*)|weak(ness)? on (my |the |one )?(left|right|one) side|(left|right) side (is |was |got )?(weak\w*|paraly\w*))\b/i],
   ["bilateral_leg_amputee", /\b(double amput\w*|bilateral (leg |lower[- ]limb |lower )?amput\w*|both legs (were |are |have been |got )?amputat\w*|no legs|lost both (my )?legs|amput\w* (of )?both legs)\b/i],
   ["bilateral_arm_amputee", /\b(both arms (were |are |have been |got )?amputat\w*|no arms|lost both (my )?arms|bilateral (arm |upper[- ]limb |upper )amput\w*|amput\w* (of )?both arms)\b/i],
   ["leg_amputee", /\b((amput\w*|prosthe\w*)[^.;\n]{0,30}\b(legs?|foot|feet|knee|lower limb|below[- ]the[- ]knee|below[- ]knee|above[- ]the[- ]knee|above[- ]knee|lower)\b|(legs?|foot|lower limb|below[- ]knee|above[- ]knee)[^.;\n]{0,30}(amput\w*|prosthe\w*)|bka)\b/i],
