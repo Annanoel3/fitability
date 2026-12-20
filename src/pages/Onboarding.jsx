@@ -268,7 +268,8 @@ export default function Onboarding() {
       // here but reached the server, or a load that ran before the sign-in was in place
       // (Base44 answers a read with no sign-in with an empty list, not an error). Making a
       // second profile would split the person's answers between two (seen Dec 20, 2026).
-      const found = await base44.entities.UserProfile.filter({}, "created_date", 1);
+      // Same read as everywhere else in the app, so every page means the same profile.
+      const found = await base44.entities.UserProfile.filter({});
       createUnsureRef.current = false;
       if (found[0]) {
         if (found[0].onboarding_completed === true && payload.onboarding_completed === false) {
