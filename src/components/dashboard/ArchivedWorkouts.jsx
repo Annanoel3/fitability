@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Archive, ChevronDown, ChevronUp, Dumbbell, RotateCcw, Star, Undo2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDay, todayLocal } from "@/components/shared/dates";
+import { announce } from "@/components/shared/announce";
 
 /**
  * The list of archived workouts on Home.
@@ -11,7 +12,8 @@ import { formatDay, todayLocal } from "@/components/shared/dates";
  *    The archived workout itself is never changed, so its history stays as it was.
  *  - "Move back to Home" undoes an archive.
  * It reloads itself when another card archives or deletes a workout
- * (window event "fitability-workouts-changed").
+ * (window event "fitability-workouts-changed"), and sends the same event when it
+ * moves a workout back, so Home shows the workout again without loading the whole page.
  */
 export default function ArchivedWorkouts() {
   const navigate = useNavigate();
@@ -70,12 +72,16 @@ export default function ArchivedWorkouts() {
     setError(null);
     try {
       await base44.entities.WorkoutPlan.update(workout.id, { archived: false });
-      // Load Home again so the workout shows in its place at the top.
-      window.location.reload();
     } catch {
       setBusy(null);
       setError({ id: workout.id, text: "This workout was not moved back. Check your connection, then tap Move back to Home again." });
+      return;
     }
+    setBusy(null);
+    // Said out loud for screen readers, because the row leaves this list.
+    announce(`${workout.title} was moved back to Home. It is higher up on this screen.`);
+    // Home and this list both load again (see the note at the top of this file).
+    window.dispatchEvent(new CustomEvent("fitability-workouts-changed"));
   };
 
   if (loading) return null;
