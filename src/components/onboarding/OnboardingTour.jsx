@@ -439,10 +439,10 @@ export default function OnboardingTour({ profile, onComplete }) {
     broadcastStep(tourStepRef.current);
     return () => {
       clearTimers();
+      removeBackdrop();
       if (!endedRef.current) {
         tourRunning = false;
         broadcastStep("done");
-        removeBackdrop();
       }
     };
   }, [clearTimers]);
@@ -524,7 +524,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   useEffect(() => {
     if (tourStep === "done") {
       removeBackdrop();
-      return undefined;
+      return;
     }
     let el = document.getElementById("tour-backdrop");
     if (!el) {
@@ -539,7 +539,6 @@ export default function OnboardingTour({ profile, onComplete }) {
     el.style.background = visible ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0)";
     const allowScroll = tourStep === "library_exercise" || tourStep === "coach" || tourStep === "coach_message";
     el.style.pointerEvents = (visible && !allowScroll) ? "auto" : "none";
-    return removeBackdrop;
   }, [tourStep]);
 
   // "Next" on any card or bar: every step can be passed with a plain tap.
