@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Send, Bot, Loader2, CheckCircle2, Mic, ArrowDownRight, AlertTriangle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
+import { scrollBehavior } from "@/lib/motion";
 
 const SUGGESTIONS = [
 "Today's workout feels too hard for me",
@@ -116,13 +117,6 @@ function describeError(e) {
   return { text: "The coach could not answer just now. Please check your connection, then tap Try again.", canRetry: true };
 }
 
-function micErrorText(error) {
-  const text = String(error || "").toLowerCase();
-  if (text.includes("permission")) return "The microphone is turned off for this app. Turn it on in your device settings, or type your message instead.";
-  if (text.includes("no microphone")) return "No microphone was found. You can type your message instead.";
-  return "Voice typing stopped working. Tap the microphone to try again, or type your message instead.";
-}
-
 export default function CoachChat() {
   const [userId, setUserId] = useState(null);
   const [ready, setReady] = useState(false);
@@ -172,7 +166,8 @@ export default function CoachChat() {
   useEffect(() => {
     if (messages.length > 1 || sending) {
       setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        // Glides to the newest message, or jumps there when Reduce motion is on.
+        messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
       }, 0);
     }
   }, [messages, sending]);
@@ -390,7 +385,9 @@ export default function CoachChat() {
   };
 
   return (
-    <div className="fixed top-16 bottom-16 left-0 right-0 z-30 flex flex-col">
+    // The chat fills the screen between the top bar and the bottom navigation. The bottom edge uses the
+    // navigation's real height (--app-bottom-nav-height, set by AppLayout), so it stays right with large text.
+    <div className="fixed top-16 left-0 right-0 z-30 flex flex-col" style={{ bottom: "var(--app-bottom-nav-height, 0px)" }}>
       {/* Coach Header */}
       <div className="flex-shrink-0 flex items-center gap-3 border-b border-border bg-card px-4 py-3">
         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center" aria-hidden="true">
@@ -508,7 +505,7 @@ export default function CoachChat() {
             </p>
         }
           {!mic.listening && mic.error &&
-        <p role="alert" className="text-foreground">{micErrorText(mic.error)}</p>
+        <p role="alert" className="text-foreground">{mic.error}</p>
         }
         </div>
       }
