@@ -1,97 +1,122 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import LegalPage, { LegalSection, LegalList, LegalEmail, LEGAL_COMPANY, LEGAL_LINK_CLASS } from "@/components/shared/LegalPage";
 
 export default function TermsConditions() {
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
-      <Link to="/settings" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft className="w-4 h-4" /> Back to Settings
-      </Link>
-      <h1 className="text-3xl font-heading font-bold mb-2">Terms & Conditions</h1>
-      <p className="text-sm text-muted-foreground mb-8"><strong>Effective Date:</strong> June 23, 2025 &nbsp;|&nbsp; <strong>Last Updated:</strong> June 23, 2025</p>
+    <LegalPage title="Terms & Conditions">
 
-      <div className="space-y-6 text-sm text-muted-foreground leading-relaxed">
+      <LegalSection title="1. Agreeing to these terms">
+        <p>
+          FitAbility (“the app”) is made by {LEGAL_COMPANY} (“we”, “us”). By using the app you agree to these terms and
+          to our <Link to="/privacy" className={LEGAL_LINK_CLASS}>Privacy Policy</Link>. If you do not agree, please do
+          not use the app.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">1. Acceptance of Terms</h2>
-          <p>By accessing or using FitAbility ("the App", "we", "our"), you agree to be bound by these Terms & Conditions and our <Link to="/privacy" className="text-primary underline">Privacy Policy</Link>. If you do not agree, you must not use the App. These terms constitute a legally binding agreement between you and FitAbility.</p>
-        </section>
+      <LegalSection title="2. What the app is">
+        <p>
+          FitAbility uses artificial intelligence (AI) to suggest workouts for people with disabilities, long-term pain,
+          injuries and limited mobility, based on what you tell it. The app is provided as it is. It may change, and it
+          may not always be available.
+        </p>
+        <p className="font-semibold">
+          FitAbility is not a medical service. It does not replace advice, diagnosis or treatment from a doctor or
+          physical therapist. Talk to your doctor before you start. Read the
+          full <Link to="/medical-disclaimer" className={LEGAL_LINK_CLASS}>Medical Disclaimer</Link>.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">2. Description of Service</h2>
-          <p>FitAbility provides AI-generated, adaptive fitness and exercise recommendations tailored to individuals with disabilities, chronic conditions, injuries, limited mobility, and rehabilitation needs. The service is provided on an "as is" and "as available" basis.</p>
-          <p className="mt-2 font-medium text-foreground">FitAbility is NOT a medical service. It is NOT a substitute for professional medical advice, diagnosis, treatment, or physical therapy. Always consult a qualified healthcare provider before beginning any exercise programme.</p>
-        </section>
+      <LegalSection title="3. Who can use it">
+        <p>You must be at least 13 years old to use the app.</p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">3. Eligibility</h2>
-          <p>You must be at least 13 years of age (or 16 in the European Union) to use this App. By using FitAbility, you represent that you meet this requirement.</p>
-        </section>
+      <LegalSection title="4. What you agree to do">
+        <LegalList>
+          <li>Give true and up-to-date information about your body and your health, because your workouts are built from it.</li>
+          <li>Talk to your doctor or physical therapist before you start exercising.</li>
+          <li>
+            Stop exercising right away and get medical help if you have chest pain, severe breathlessness, fainting,
+            sudden weakness or numbness, severe dizziness or a sudden severe headache.
+          </li>
+          <li>Call emergency services (911 in the United States) in an emergency. The app cannot do that for you.</li>
+          <li>Keep your sign-in details to yourself.</li>
+          <li>Use the app lawfully, and do not try to break it, copy it or take its content in bulk.</li>
+        </LegalList>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">4. User Responsibilities</h2>
-          <p>You agree to:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>Provide accurate, current, and complete health and profile information.</li>
-            <li>Keep your account credentials secure and not share them.</li>
-            <li>Consult your physician or physical therapist before starting any exercise programme.</li>
-            <li>Stop exercising immediately if you experience pain, chest tightness, dizziness, shortness of breath, or any other unusual symptom — and seek medical attention if appropriate.</li>
-            <li>Not use the App as a replacement for emergency medical care. Call emergency services (e.g. 911) if you are in immediate danger.</li>
-            <li>Not misuse the App, attempt to reverse-engineer it, or engage in any unlawful conduct.</li>
-          </ul>
-        </section>
+      <LegalSection title="5. AI content and your safety">
+        <p>
+          Workouts, exercise descriptions, pictures and coach answers are made by AI from the information you give. We
+          cannot check your medical history, and the AI can be wrong. Exercise always carries some risk. You choose
+          which exercises to do, and you do them at your own risk.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">5. Medical Disclaimer</h2>
-          <p>Exercise carries inherent risks. The exercise recommendations generated by FitAbility are based solely on the information you provide. We cannot verify medical diagnoses and make no warranty that recommendations are safe or suitable for your specific condition. You exercise entirely at your own risk.</p>
-          <p className="mt-2">See the full <Link to="/medical-disclaimer" className="text-primary underline">Medical Disclaimer</Link> for additional details.</p>
-        </section>
+      <LegalSection title="6. Ads">
+        <p>The app is free to use. The Android app shows ads, which pay for it.</p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">6. Intellectual Property</h2>
-          <p>All content, code, designs, trademarks, logos, graphics, and AI-generated output within FitAbility are owned by or licensed to FitAbility. You may not reproduce, distribute, modify, create derivative works from, publicly display, or commercially exploit any part of the App without prior written permission.</p>
-          <p className="mt-2">You retain ownership of data you submit (e.g. your health profile), but grant us a limited licence to process it for the purpose of providing the service.</p>
-        </section>
+      <LegalSection title="7. Your information">
+        <p>
+          The information you put into the app stays yours. You allow us to use it to run the app for you, as described
+          in the <Link to="/privacy" className={LEGAL_LINK_CLASS}>Privacy Policy</Link> and
+          the <Link to="/data-policy" className={LEGAL_LINK_CLASS}>Data & IP Policy</Link>.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">7. Limitation of Liability</h2>
-          <p>To the fullest extent permitted by applicable law, FitAbility and its creators, employees, and affiliates shall not be liable for any direct, indirect, incidental, special, consequential, or punitive damages arising from:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
-            <li>Personal injury or aggravation of existing conditions resulting from following exercise recommendations.</li>
-            <li>Reliance on AI-generated content without independent medical verification.</li>
-            <li>Loss of data, loss of service, or interruption of the App.</li>
-            <li>Any other use or inability to use the App.</li>
-          </ul>
-          <p className="mt-2">In jurisdictions that do not allow exclusion of certain warranties or limitation of liability, our liability is limited to the maximum extent permitted by law.</p>
-        </section>
+      <LegalSection title="8. Our content">
+        <p>
+          The app, its name, its design and its code belong to {LEGAL_COMPANY}. You may use the app and its workouts for
+          your own personal fitness. Please ask us in writing before you copy, sell or republish any part of the app.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">8. Indemnification</h2>
-          <p>You agree to indemnify and hold harmless FitAbility and its creators from any claims, losses, damages, liabilities, and expenses (including reasonable legal fees) arising from your use of the App, violation of these Terms, or violation of any applicable law.</p>
-        </section>
+      <LegalSection title="9. Limits on our responsibility">
+        <p>
+          As far as the law allows, {LEGAL_COMPANY} is not responsible for injury, a health condition getting worse,
+          lost data, or any other loss that comes from using the app or from not being able to use it. This includes
+          following a workout or other AI content from the app without checking with a medical professional.
+        </p>
+        <p>
+          Some places do not allow limits like these. Where that is the case, our responsibility is limited only as far
+          as the law there allows.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">9. Termination</h2>
-          <p>We reserve the right to suspend or terminate your account at any time for violation of these Terms or for any other reason at our discretion. You may delete your account at any time via the <Link to="/delete-account" className="text-primary underline">Delete My Account</Link> page.</p>
-        </section>
+      <LegalSection title="10. If your use of the app causes a claim">
+        <p>
+          If someone makes a claim against {LEGAL_COMPANY} because you broke these terms or broke the law while using
+          the app, you agree to cover the reasonable costs of that claim.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">10. Governing Law</h2>
-          <p>These Terms are governed by and construed in accordance with the laws of the State of Texas, United States, without regard to conflict of law principles. Any disputes shall be resolved in the competent courts of Texas.</p>
-        </section>
+      <LegalSection title="11. Ending your account">
+        <p>
+          You can delete your account at any time inside the app: go to Settings, then{" "}
+          <Link to="/delete-account" className={LEGAL_LINK_CLASS}>Delete my account</Link>. We may suspend or close an
+          account that breaks these terms.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">11. Changes to These Terms</h2>
-          <p>We may update these Terms at any time. Continued use of the App after changes constitutes your acceptance of the revised Terms. We will notify you of material changes via the App or email.</p>
-        </section>
+      <LegalSection title="12. Which law applies">
+        <p>
+          These terms are governed by the laws of the State of Texas, United States. Disputes are handled by the courts
+          of Texas.
+        </p>
+      </LegalSection>
 
-        <section>
-          <h2 className="text-base font-semibold text-foreground mb-2">12. Contact</h2>
-          <p>For questions about these Terms, contact us at <a href="mailto:mediocreatbestdev@outlook.com" className="text-primary underline">mediocreatbestdev@outlook.com</a>.</p>
-        </section>
+      <LegalSection title="13. Changes to these terms">
+        <p>
+          If we change these terms, we will update this page and the effective date at the top. If you keep using the
+          app after a change, you accept the new terms.
+        </p>
+      </LegalSection>
 
-      </div>
-    </div>
+      <LegalSection title="14. Contact">
+        <p>{LEGAL_COMPANY}: <LegalEmail /></p>
+      </LegalSection>
+
+    </LegalPage>
   );
 }
