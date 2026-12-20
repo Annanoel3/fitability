@@ -1,5 +1,5 @@
 // sendPersonalizedNotifications: sends each person at most one gentle push notification a day,
-// at about 9 AM in their own time zone. Run every hour by the workflow
+// during the day in their own time zone. Run twice a day by the workflow
 // "Send Personalized Notifications Daily".
 // Who may call: admins only (the workflow runs as an admin). No daily limit: it makes no AI calls.
 // Request: nothing. Answer: { success, version, checked, sent, not_delivered }.
