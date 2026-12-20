@@ -8,6 +8,7 @@ import {
   unmarkZone,
   clearAllZones,
 } from "@/components/onboarding/onboardingData";
+import { scrollBehavior } from "@/lib/motion";
 
 const FRONT_SVG = "https://media.base44.com/images/public/6a2e01da2bef77611a127149/e4407373c_bodyfront.svg";
 const BACK_SVG = "https://media.base44.com/images/public/6a2e01da2bef77611a127149/a805393a8_bodyback.svg";
@@ -363,7 +364,7 @@ const StepBodyMap = forwardRef(function StepBodyMap({ data, onChange, onAdvance 
             onClick: () => {
               setShowBackConfirm(false);
               showView("back");
-              toggleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+              toggleRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
             },
           }}
           secondary={{
