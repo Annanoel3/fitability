@@ -223,6 +223,12 @@ export default function SettingsPage() {
           <h3 className="text-sm font-medium text-foreground">Risk factors</h3>
           <BulletList items={profile.risk_factors} />
         </div>
+        {String(profile.risk_factor_other || "").trim() ? (
+          <div>
+            <h3 className="text-sm font-medium text-foreground">Other things you told us</h3>
+            <p className="text-sm text-muted-foreground">{String(profile.risk_factor_other).trim()}</p>
+          </div>
+        ) : null}
         <Button asChild variant="outline" className="min-h-[2.75rem]">
           <Link to="/onboarding?edit=health">Update health info</Link>
         </Button>
