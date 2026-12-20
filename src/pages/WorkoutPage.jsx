@@ -496,7 +496,7 @@ export default function WorkoutPage() {
 
   // ---- Starting, audio on and off ----------------------------------------------
 
-  const beginWorkout = (mode) => {
+  const beginWorkout = (mode, heard) => {
     let target = null;
     if (mode === "continue" && savedProgress) {
       setStatuses(savedProgress.statuses);
@@ -511,7 +511,8 @@ export default function WorkoutPage() {
       setElapsedSeconds(0);
     }
     setCollapsed(false);
-    setLastCommand(null);
+    if (heard) note(heard, "Starting your workout.", false);
+    else setLastCommand(null);
     undoRef.current = null;
     setStarted(true);
     if (audio.audioMode) {
@@ -565,8 +566,7 @@ export default function WorkoutPage() {
 
     if (!started) {
       if (id === "start" || id === "next" || id === "resume") {
-        note(heard, "Starting your workout.", false);
-        beginWorkout(savedProgress && !isRestart ? "continue" : "fresh");
+        beginWorkout(savedProgress && !isRestart ? "continue" : "fresh", heard);
       } else if (id === "quit") {
         turnAudioOff();
       } else if (id === "stop") {
