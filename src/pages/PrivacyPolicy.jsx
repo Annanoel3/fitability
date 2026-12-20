@@ -91,8 +91,15 @@ export default function PrivacyPolicy() {
                 your conditions, limitations, pain areas, abilities, health risks and notes, veteran details, goals,
                 today’s check-in, and what the coach remembers about you. This information is not made anonymous.
               </li>
+              <li>
+                During setup, what you type or say about your pain, injuries and health conditions is sent to OpenAI
+                to sort it into your profile.
+              </li>
               <li>When you chat with the coach, your messages and your profile are sent to OpenAI to write the reply.</li>
-              <li>When you speak to the app, your voice recording is sent to OpenAI to be turned into text.</li>
+              <li>
+                When you speak to the app, your voice recording is sent to OpenAI to be turned into text. If you speak
+                your feedback after a workout, that text is also sent to OpenAI to work out a star rating.
+              </li>
               <li>When the app reads aloud, the text is sent to OpenAI to make the audio.</li>
               <li>Exercise names and descriptions are sent to OpenAI to make exercise pictures.</li>
             </LegalList>
