@@ -226,9 +226,9 @@ export default function AppLayout() {
       <nav
         ref={bottomNavRef}
         className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border z-50"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         aria-label="Primary">
-      <div className="flex items-stretch justify-between px-1 py-1">
+      {/* 2 x 0.5rem padding + 3rem items = 4rem tall, the height the Coach page's fixed chat area is built around. */}
+      <div className="flex items-stretch justify-between px-1 py-2">
         {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.path;
             const isPulsingCoach = item.label === "Coach" && tourStep === "coach";
