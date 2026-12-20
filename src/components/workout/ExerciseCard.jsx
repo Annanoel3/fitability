@@ -53,6 +53,7 @@ export default function ExerciseCard({
             <span className="block text-sm font-medium text-muted-foreground">Exercise {index + 1} of {total}</span>
             <span className={`block text-lg font-semibold text-foreground ${skipped ? "line-through" : ""}`}>{exercise.name}</span>
             {countText ? <span className="block text-base text-foreground">{countText}</span> : null}
+            {exercise.added_by_you ? <span className="block text-sm font-medium text-foreground">Added by you</span> : null}
             <span className="mt-1 inline-block rounded-full border border-border bg-background px-2 py-0.5 text-sm font-semibold text-foreground">{statusText}</span>
           </span>
           {expanded
@@ -76,6 +77,12 @@ export default function ExerciseCard({
             />
           ) : countText ? (
             <p className="rounded-xl border-2 border-primary/50 bg-card p-4 text-2xl font-bold text-foreground">{countText}</p>
+          ) : null}
+
+          {exercise.added_by_you ? (
+            <p className="rounded-xl border-2 border-foreground/60 bg-background p-3 text-base text-foreground">
+              You added this exercise yourself. It has not been checked against the limits in your profile.
+            </p>
           ) : null}
 
           {exercise.description ? <p className="text-base text-foreground">{exercise.description}</p> : null}
