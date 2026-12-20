@@ -106,7 +106,7 @@ export default function FeedbackPage() {
     <div className="max-w-2xl mx-auto py-8 px-4 pb-20 md:pb-8">
       <BackLink />
       <h1 className="text-3xl font-heading font-bold text-foreground mb-2">Send feedback</h1>
-      <p className="text-foreground mb-2">Tell us about a problem or an idea. Your message goes to the developer by email.</p>
+      <p className="text-foreground mb-2">Tell us about a problem or an idea. Your message goes to the developer.</p>
       <p className="text-sm text-muted-foreground mb-8">
         Your message is linked to your account, so the developer can tell which account it came from.
       </p>
