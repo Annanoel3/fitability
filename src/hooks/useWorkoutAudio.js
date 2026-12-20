@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { base44 } from "@/api/base44Client";
 import { isSpeechSupported, createSpeechRecognizer } from "@/lib/speechEngine";
 import { matchVoiceCommand, matchInterruptCommand } from "@/lib/voiceCommands";
-import { getCachedTts, setCachedTts, removeCachedTts } from "@/lib/ttsCache";
+import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 
 /**
  * Spoken coaching and voice commands for the workout player.
@@ -16,22 +15,18 @@ import { getCachedTts, setCachedTts, removeCachedTts } from "@/lib/ttsCache";
  * - Voice commands are matched as whole phrases (see src/lib/voiceCommands.js)
  *   and handed to onCommand(id, heardText). The page decides what each does.
  * - The microphone is only started when voice commands are turned on.
- * - Saved audio is kept per signed-in person, per voice and per exact text
- *   (see src/lib/ttsCache.js).
+ * - The voice is the phone's own (see src/lib/deviceVoice.js). It needs no
+ *   internet and has no daily limit.
  * - Everything stops when the page is left: audio, microphone and timers.
  */
 
-const VOICE = "nova";
-const PLAYBACK_RATE = 1.15;
-// The openaiTTS function speaks at most 1500 characters per call and cuts the rest.
-// Clips are kept shorter than that, so nothing shown as a caption goes unspoken.
+// Long text is spoken in parts of at most this many characters. Phone voices
+// refuse a single line over 4000 characters.
 const MAX_TTS_CHARS = 1400;
-const START_PLAYBACK_TIMEOUT_MS = 20000;
 
-const MSG_AUDIO_FAILED = "The coach's voice could not be played. The words are shown here instead. Check your internet connection, then tap Hear it again.";
+const MSG_AUDIO_FAILED = "The coach's voice could not be played. The words are shown here instead. Turn your phone's volume up, then tap Hear it again. If there is still no sound, open your phone's Settings, search for text-to-speech, and install a voice.";
 const MSG_MIC_DENIED = "The microphone is turned off for FitAbility, so voice commands are off. To use them, allow the microphone in your phone's settings, then turn voice commands on again. You can keep using the buttons on the screen.";
 const MSG_MIC_FAILED = "The microphone could not be started, so voice commands are off. Close other apps that use the microphone, then turn voice commands on again. You can keep using the buttons on the screen.";
-const MSG_AUDIO_LIMIT = "The coach's voice has reached today's limit. It works again tomorrow. The words are shown here instead, and the buttons on the screen still work.";
 const MSG_VOICE_LIMIT = "Voice commands have reached today's limit, so they are off. They work again tomorrow. Use the buttons on the screen to keep going.";
 const MSG_VOICE_OFFLINE = "Voice commands need an internet connection. Check your connection. Until then, use the buttons on the screen.";
 
@@ -61,10 +56,6 @@ export function canListenWhileSpeaking() {
   } catch { return false; }
 }
 
-function errorStatus(error) {
-  return Number((error && (error.status || (error.response && error.response.status))) || 0);
-}
-
 // string | string[] | string[][]  ->  string[][] (each inner list is one audio clip)
 function toBlocks(input) {
   let blocks = [];
@@ -85,14 +76,12 @@ function toBlocks(input) {
   return out;
 }
 
-function createEngine(ui, voiceSupported, getUserId, emitCommand) {
+function createEngine(ui, voiceSupported, emitCommand) {
   let mounted = true;
   let audioMode = false;
   let voiceOn = false;
   let speaking = false;
   let speakId = 0;
-  let cancelPlayback = null;
-  let audioEl = null;
   let spokenText = "";
   let recognition = null;
   let listenMode = "off";
@@ -101,82 +90,16 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
   let voiceErrorKind = null;
   let feedbackStop = null;
   let lastCommand = { id: null, at: 0 };
-  const inflight = new Map();
 
   const set = (setter, value) => { if (mounted) setter(value); };
 
-  function getAudioEl() {
-    if (!audioEl) {
-      audioEl = new Audio();
-      audioEl.preload = "auto";
-    }
-    return audioEl;
-  }
-
-  function fetchUrl(text) {
-    const uid = getUserId();
-    const cached = getCachedTts(uid, VOICE, text);
-    if (cached) return Promise.resolve({ url: cached, fromCache: true });
-    const flightKey = String(uid || "") + "|" + text;
-    if (inflight.has(flightKey)) return inflight.get(flightKey);
-    const request = base44.functions.invoke("openaiTTS", { text, voice: VOICE })
-      .then((res) => {
-        const url = res && res.data && res.data.url;
-        if (!url) throw new Error("no audio");
-        setCachedTts(uid, VOICE, text, url);
-        return { url, fromCache: false };
-      })
-      .finally(() => { inflight.delete(flightKey); });
-    inflight.set(flightKey, request);
-    return request;
-  }
-
-  function prefetch(input) {
-    if (!mounted || !audioMode) return;
-    toBlocks(input).forEach((block) => { fetchUrl(block.join(" ")).catch(() => {}); });
-  }
-
-  function playBlock(url, myId, onProgress) {
-    return new Promise((resolve) => {
-      const el = getAudioEl();
-      let settled = false;
-      let startTimer = null;
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        if (startTimer) clearTimeout(startTimer);
-        el.onended = null; el.onerror = null; el.ontimeupdate = null; el.onplaying = null;
-        if (cancelPlayback === cancel) cancelPlayback = null;
-        if (result !== "played") { try { el.pause(); } catch { /* ignore */ } }
-        resolve(result);
-      };
-      const cancel = () => finish("interrupted");
-      cancelPlayback = cancel;
-      el.onplaying = () => {
-        if (startTimer) { clearTimeout(startTimer); startTimer = null; }
-        if (speakId === myId) set(ui.setPreparing, false);
-      };
-      el.ontimeupdate = () => {
-        if (speakId === myId && el.duration > 0 && Number.isFinite(el.duration)) onProgress(el.currentTime / el.duration);
-      };
-      el.onended = () => finish("played");
-      el.onerror = () => finish("failed");
-      startTimer = setTimeout(() => finish("failed"), START_PLAYBACK_TIMEOUT_MS);
-      try {
-        el.src = url;
-        el.defaultPlaybackRate = PLAYBACK_RATE;
-        el.playbackRate = PLAYBACK_RATE;
-        const p = el.play();
-        if (p && typeof p.catch === "function") p.catch(() => finish("failed"));
-      } catch { finish("failed"); }
-    });
-  }
+  // The phone's voice needs nothing loaded ahead of time. Kept so callers need no change.
+  function prefetch() {}
 
   // Stops whatever is playing or loading. Any speak() in progress ends as "interrupted".
   function interrupt() {
     speakId += 1;
-    if (cancelPlayback) cancelPlayback();
-    if (audioEl) { try { audioEl.pause(); } catch { /* ignore */ } }
+    stopDeviceVoice();
   }
 
   function stopAudio() {
@@ -193,7 +116,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     const blocks = toBlocks(input);
     if (blocks.length === 0) return "played";
     if (!mounted) return "interrupted";
-    interrupt();
+    // A new line replaces whatever is being said (speakText ends the old one as "interrupted").
     const myId = ++speakId;
     const isCurrent = () => mounted && speakId === myId;
     const texts = blocks.map((b) => b.join(" "));
@@ -202,26 +125,17 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     spokenText = texts.join(" ");
     set(ui.setCaption, { id: myId, lines: allLines, index: 0, showAll: false });
     set(ui.setAudioError, null);
-    set(ui.setPreparing, true);
+    set(ui.setPreparing, false);
     if (!speaking) {
       speaking = true;
       set(ui.setSpeaking, true);
       syncListening(0);
     }
 
-    // Ask for every clip at once so there is no gap between them.
-    const pending = texts.map((t) => fetchUrl(t));
-    pending.forEach((p) => { p.catch(() => {}); });
-
     let result = "played";
-    let failStatus = 0;
     let lineOffset = 0;
     for (let i = 0; i < blocks.length; i++) {
-      let got = null;
-      try { got = await pending[i]; } catch (e) { got = null; failStatus = errorStatus(e); }
       if (!isCurrent()) return "interrupted";
-      if (!got) { result = "failed"; break; }
-
       const lengths = blocks[i].map((l) => l.length + 1);
       const totalLength = lengths.reduce((a, b) => a + b, 0);
       const offset = lineOffset;
@@ -233,20 +147,11 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
           if (fraction * totalLength < seen) { lineInBlock = j; break; }
         }
         const index = offset + lineInBlock;
-        if (mounted) ui.setCaption((prev) => (prev && prev.id === myId && prev.index !== index ? { ...prev, index } : prev));
+        if (mounted && speakId === myId) ui.setCaption((prev) => (prev && prev.id === myId && prev.index !== index ? { ...prev, index } : prev));
       };
       onProgress(0);
 
-      let played = await playBlock(got.url, myId, onProgress);
-      if (played === "failed" && got.fromCache && isCurrent()) {
-        // A saved clip no longer plays: forget it (this person's own entry only) and make it again once.
-        removeCachedTts(getUserId(), VOICE, texts[i]);
-        try {
-          const fresh = await fetchUrl(texts[i]);
-          if (!isCurrent()) return "interrupted";
-          played = await playBlock(fresh.url, myId, onProgress);
-        } catch { played = isCurrent() ? "failed" : "interrupted"; }
-      }
+      const played = await speakText(texts[i], { onProgress });
       if (!isCurrent() || played === "interrupted") return "interrupted";
       if (played === "failed") { result = "failed"; break; }
       lineOffset += blocks[i].length;
@@ -258,7 +163,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     set(ui.setPreparing, false);
     if (result === "failed") {
       if (mounted) ui.setCaption((prev) => (prev && prev.id === myId ? { ...prev, showAll: true } : prev));
-      set(ui.setAudioError, failStatus === 429 ? MSG_AUDIO_LIMIT : MSG_AUDIO_FAILED);
+      set(ui.setAudioError, MSG_AUDIO_FAILED);
     }
     syncListening(500);
     return result;
@@ -466,9 +371,6 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     voiceOn = false;
     stopFeedbackListening();
     stopRecognition();
-    if (audioEl) {
-      try { audioEl.removeAttribute("src"); audioEl.load(); } catch { /* ignore */ }
-    }
   }
 
   return {
@@ -482,7 +384,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
 // Exported so the engine can be checked on its own, without a screen.
 export { createEngine as createWorkoutAudioEngine };
 
-export function useWorkoutAudio({ userId, onCommand } = {}) {
+export function useWorkoutAudio({ onCommand } = {}) {
   const [audioMode, setAudioMode] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -497,8 +399,6 @@ export function useWorkoutAudio({ userId, onCommand } = {}) {
     try { return isSpeechSupported(); } catch { return false; }
   });
 
-  const userIdRef = useRef(userId);
-  userIdRef.current = userId;
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
 
@@ -507,7 +407,6 @@ export function useWorkoutAudio({ userId, onCommand } = {}) {
     engineRef.current = createEngine(
       { setAudioMode, setVoiceOn, setSpeaking, setPreparing, setListening, setFeedbackListening, setCaption, setAudioError, setVoiceError, setLastHeard },
       voiceSupported,
-      () => userIdRef.current,
       (id, heard) => { if (onCommandRef.current) onCommandRef.current(id, heard); }
     );
   }
