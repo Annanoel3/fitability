@@ -1,3 +1,4 @@
+// TEMPORARY TEST COPY of sendPersonalizedNotifications (launch check, Dec 20, 2026). Safe to delete.
 // sendPersonalizedNotifications: sends each person at most one gentle push notification a day,
 // during the day in their own time zone. Run twice a day by the workflow
 // "Send Personalized Notifications Daily".
