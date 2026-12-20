@@ -1,806 +1,1040 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Archive, BellRing, ChevronLeft, Flag, Loader2, Pause, Play, Sunrise, Timer, Trash2, Volume2, VolumeX } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Loader2, ChevronLeft, CheckCircle2, Circle, Shield, ChevronDown, ChevronUp, Trophy, Trash2, Archive, Volume2, VolumeX, Mic, X, Star, SkipForward, Pause, Play, Timer } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useWorkoutAudio } from "@/hooks/useWorkoutAudio";
+import { useExerciseTimer, cuePoints } from "@/lib/useExerciseTimer";
+import { useExercisePictures } from "@/lib/useExercisePictures";
+import { clockTime, exercisePictureKey, formatDuration, parseWorkoutData, withTimeout } from "@/lib/workoutData";
+import { commandsHelpLines, cooldownSpeechLines, countSentence, exerciseSpeechLines, warmupSpeechLines, welcomeLines } from "@/lib/workoutSpeech";
+import { playBeeps, vibrate } from "@/lib/workoutSignals";
+import WorkoutAudioModal from "@/components/workout/WorkoutAudioModal";
+import WorkoutStartScreen from "@/components/workout/WorkoutStartScreen";
+import WorkoutFeedbackScreen from "@/components/workout/WorkoutFeedbackScreen";
+import WorkoutDoneScreen from "@/components/workout/WorkoutDoneScreen";
+import WorkoutFinishBar from "@/components/workout/WorkoutFinishBar";
+import WorkoutNotice from "@/components/workout/WorkoutNotice";
+import CoachCaption from "@/components/workout/CoachCaption";
+import CoachControls from "@/components/workout/CoachControls";
+import ExerciseCard from "@/components/workout/ExerciseCard";
+
+const NO_EXERCISES = [];
+const PROGRESS_PREFIX = "workout_progress_";
+
+// Read progress saved on this device for a workout that was left part way through.
+function readProgress(workoutId, total) {
+  try {
+    const raw = localStorage.getItem(PROGRESS_PREFIX + workoutId);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== "object") return null;
+    const inRange = (i) => Number.isInteger(i) && i >= 0 && i < total;
+    const statuses = {};
+    (Array.isArray(p.skippedExercises) ? p.skippedExercises : []).forEach((i) => { if (inRange(i)) statuses[i] = "skipped"; });
+    (Array.isArray(p.completedExercises) ? p.completedExercises : []).forEach((i) => { if (inRange(i)) statuses[i] = "done"; });
+    let current = null;
+    if (p.atEnd === true) current = "end";
+    else if (inRange(p.expandedExercise)) current = p.expandedExercise;
+    const elapsed = Number.isFinite(p.elapsedSeconds) && p.elapsedSeconds > 0 ? Math.floor(p.elapsedSeconds) : 0;
+    if (Object.keys(statuses).length === 0 && current === null) return null;
+    return { statuses, current, elapsed };
+  } catch (e) {
+    return null;
+  }
+}
+
+function timeUpLines(exercise, round, voiceOn) {
+  const sets = exercise && exercise.sets ? exercise.sets : 1;
+  const more = sets > 1 && round < sets;
+  const text = sets > 1 ? `Time is up. That was round ${Math.min(round, sets)} of ${sets}.` : "Time is up.";
+  let hint = "";
+  if (voiceOn) hint = more ? "For the next round, say the word start. To move on, say done." : "To move on, say the word done.";
+  else hint = more ? "Tap Start timer again for the next round, or tap Done." : "Tap Done to move on.";
+  return { text, hint };
+}
 
 export default function WorkoutPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const stateWorkout = location.state?.workout || null;
+  const isRestart = stateWorkout?.completed === true; // came from a workout that was already finished
+
   const [workout, setWorkout] = useState(null);
   const [workoutData, setWorkoutData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [completedExercises, setCompletedExercises] = useState(new Set());
-  const [skippedExercises, setSkippedExercises] = useState(new Set());
-  const [expandedExercise, setExpandedExercise] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [savedProgress, setSavedProgress] = useState(null);
+  const [started, setStarted] = useState(false);
+  const [phase, setPhase] = useState("workout"); // workout | feedback | done
+  const [statuses, setStatuses] = useState({}); // { [exercise index]: "done" | "skipped" } — an exercise is never both
+  const [current, setCurrent] = useState(null); // null = before the first exercise, a number, or "end"
+  const [collapsed, setCollapsed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [exerciseImages, setExerciseImages] = useState({});
-  const [loadingImages, setLoadingImages] = useState({});
   const [finishing, setFinishing] = useState(false);
-  const [done, setDone] = useState(false);
+  const [finishError, setFinishError] = useState(null);
+  const [busyAction, setBusyAction] = useState(null); // "archive" | "delete" | null
+  const [actionError, setActionError] = useState(null); // { kind, message }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showAudioSetup, setShowAudioSetup] = useState(false);
-  const [noisyMode, setNoisyMode] = useState(false);
-  const [feedbackState, setFeedbackState] = useState(null); // null | "listening" | "processing" | "review" | "saving" | "saved"
+  const [lastCommand, setLastCommand] = useState(null); // { heard, message, canUndo }
+  const [liveMessage, setLiveMessage] = useState("");
+  const [timeUp, setTimeUp] = useState(null); // { key, text }
   const [savedRating, setSavedRating] = useState(null);
-  const [reviewRating, setReviewRating] = useState(3);
-  const [reviewText, setReviewText] = useState("");
-  const [hoverRating, setHoverRating] = useState(0);
-  const [pendingVoiceCommand, setPendingVoiceCommand] = useState(null); // { label, action, transcript }
-  const pendingTimerRef = useRef(null);
-  const exerciseCardRefs = useRef([]);
-  const lastCommandAtRef = useRef(0);
-  const [started, setStarted] = useState(false); // timer doesn't run until user taps Start
-  const isRestart = location.state?.workout?.completed === true; // came from a completed workout
-  const [savedProgress, setSavedProgress] = useState(null); // mid-workout progress from localStorage
-  const [userProfile, setUserProfile] = useState(null); // user profile with restriction_tags
+  const [finalCounts, setFinalCounts] = useState(null);
 
-  const exercises = workoutData?.exercises || [];
+  const mountedRef = useRef(true);
+  const runCommandRef = useRef(null);
+  const latestRef = useRef({});
+  const finishGuardRef = useRef(false);
+  const lastNavAtRef = useRef(0);
+  const undoRef = useRef(null);
+  const timerWasRunningRef = useRef(false);
+  const feedbackActionsRef = useRef(null);
+  const headingRefs = useRef([]);
+  const cardRefs = useRef([]);
+  const titleRef = useRef(null);
+  const endHeadingRef = useRef(null);
 
-  const handleNext = (currentIdx) => {
-    const nextIdx = (currentIdx ?? -1) + 1;
-    if (currentIdx != null) setCompletedExercises(prev => { const s = new Set(prev); s.add(currentIdx); return s; });
-    if (nextIdx < exercises.length) {
-      setExpandedExercise(nextIdx);
-      if (audioMode) speakExercise(nextIdx);
+  const audio = useWorkoutAudio({
+    userId: user?.id,
+    onCommand: (id, heard) => { if (runCommandRef.current) runCommandRef.current(id, heard); },
+  });
+  const pictures = useExercisePictures();
+  const timer = useExerciseTimer({
+    onCue: (secondsLeft) => { if (latestRef.current.onTimerCue) latestRef.current.onTimerCue(secondsLeft); },
+    onFinish: (state) => { if (latestRef.current.onTimerEnd) latestRef.current.onTimerEnd(state); },
+  });
+
+  const exercises = workoutData?.exercises || NO_EXERCISES;
+  const total = exercises.length;
+  const title = workout?.title || workoutData?.title || "Your workout";
+  const description = workout?.description || workoutData?.description || "";
+  let doneCount = 0;
+  let skippedCount = 0;
+  for (let i = 0; i < total; i++) {
+    if (statuses[i] === "done") doneCount += 1;
+    else if (statuses[i] === "skipped") skippedCount += 1;
+  }
+  const canFinish = total === 0 || current === "end" || !!statuses[total - 1];
+  const progressKey = workout?.id ? PROGRESS_PREFIX + workout.id : null;
+
+  // ---- Small helpers ---------------------------------------------------------
+
+  // Text for screen readers (used when audio coaching is off, so the two never talk over each other).
+  const announce = (message) => {
+    setLiveMessage((prev) => (prev === message ? message + "\u00A0" : message));
+  };
+
+  // Say something through the coach's voice (with its caption), or announce it when audio coaching is off.
+  const say = (message) => {
+    if (audio.audioMode) {
+      audio.speak([message]).then((result) => {
+        if (result === "failed" && mountedRef.current) announce(message);
+      });
+    } else {
+      announce(message);
     }
   };
 
-  const handleSkip = (currentIdx) => {
-    if (currentIdx == null) return;
-    // Mark as skipped (not completed), move to next
-    setSkippedExercises(prev => { const s = new Set(prev); s.add(currentIdx); return s; });
-    setCompletedExercises(prev => { const s = new Set(prev); s.delete(currentIdx); return s; });
-    const nextIdx = currentIdx + 1;
-    if (nextIdx < exercises.length) {
-      setExpandedExercise(nextIdx);
-      if (audioMode) speakExercise(nextIdx);
-    }
+  // Confirm a voice command in words on screen. The spoken confirmation is sent by the caller.
+  const note = (heard, message, canUndo) => {
+    setLastCommand({ heard: heard || "", message, canUndo: !!canUndo });
   };
 
-  const handleBack = (currentIdx) => {
-    const prevIdx = (currentIdx ?? 1) - 1;
-    if (prevIdx >= 0) {
-      setExpandedExercise(prevIdx);
-      if (audioMode) speakExercise(prevIdx);
-    }
+  const positionLines = (target, voiceOn) => {
+    if (target === "end") return cooldownSpeechLines(workoutData?.cooldown, { voiceOn });
+    if (typeof target === "number") return exerciseSpeechLines(exercises[target], target, total, { voiceOn });
+    return warmupSpeechLines(workoutData?.warmup, { voiceOn });
   };
 
-  // handleRepeat is defined after the hook — use a ref so the hook can call it safely
-  const repeatRef = useRef(null);
-
-  const playChime = () => {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(); o.stop(ctx.currentTime + 0.16);
-      o.onended = () => { try { ctx.close(); } catch (e) {} };
-    } catch (e) {}
-  };
-
-  const handleCommandDetected = (cmd) => {
-    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
-    if (!cmd) { setPendingVoiceCommand(null); return; }
+  const navTooSoon = () => {
     const now = Date.now();
-    if (now - lastCommandAtRef.current < 2500) return;
-    lastCommandAtRef.current = now;
-    playChime();
-    setPendingVoiceCommand(cmd);
-    pendingTimerRef.current = setTimeout(() => { setPendingVoiceCommand(null); cmd.action(); }, 700);
+    if (now - lastNavAtRef.current < 400) return true; // a double tap must not jump two exercises
+    lastNavAtRef.current = now;
+    return false;
   };
 
-  const cancelPendingCommand = () => {
-    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
-    setPendingVoiceCommand(null);
-  };
+  // ---- Loading ---------------------------------------------------------------
 
-  const { audioMode, enableAudioMode, disableAudioMode, speakExercise, speakWelcome, speakCommands, speakText, askForFeedback, stopAudio, stopListening, startListening, speaking, listening, listeningForFeedback, voiceSupported, voiceError, lastHeard, dbg } =
-    useWorkoutAudio({ exercises, userRestrictions: userProfile?.restriction_tags || [], onNext: handleNext, onSkip: handleSkip, onBack: handleBack, noisyMode, onRepeat: (idx) => repeatRef.current?.(idx), onCommandDetected: handleCommandDetected });
-
-  // Keep ref in sync after speakExercise is available
-  repeatRef.current = (idx) => {
-    if (idx != null && exercises[idx]) speakExercise(idx);
+  const loadWorkout = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      let w = stateWorkout;
+      const fromState = !!w;
+      if (!w) {
+        // Opened without a chosen workout: use today's (local date).
+        const today = new Date().toLocaleDateString("en-CA");
+        const list = await withTimeout(base44.entities.WorkoutPlan.filter({ date: today, archived: false }), 20000);
+        if (!mountedRef.current) return;
+        if (!Array.isArray(list) || list.length === 0) { navigate("/", { replace: true }); return; }
+        w = list.find((item) => !item.completed) || list[0];
+      }
+      const data = parseWorkoutData(w.workout_data);
+      setWorkout(fromState ? { ...w, completed: false } : w);
+      setWorkoutData(data);
+      const count = data.exercises.length;
+      if (!fromState && w.completed) {
+        const finished = Math.min(count, Number.isFinite(w.exercises_completed) ? w.exercises_completed : count);
+        setFinalCounts({ done: finished, skipped: count - finished, total: count });
+        setSavedRating(w.user_rating || null);
+        setPhase("done");
+      } else if (!isRestart && w.id) {
+        setSavedProgress(readProgress(w.id, count));
+      }
+    } catch (e) {
+      if (mountedRef.current) setLoadError("This workout could not be opened. Check your internet connection, then tap Try again.");
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadTodayWorkout();
-    // Load user profile for restriction tags
-    base44.entities.UserProfile.filter({}).then(profiles => {
-      if (profiles.length > 0) setUserProfile(profiles[0]);
-    }).catch(() => {});
-    return () => { if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current); };
+    mountedRef.current = true;
+    loadWorkout();
+    return () => { mountedRef.current = false; };
+    // Runs once, when the page opens.
   }, []);
 
-  // Elapsed timer — only runs after user taps Start, and not while paused
+  // Workout clock: runs only while the workout is under way and not paused. Stops when the page is left.
   useEffect(() => {
-    if (!started || done || paused) return;
-    const interval = setInterval(() => setElapsedSeconds(s => s + 1), 1000);
+    if (!started || phase !== "workout" || paused || finishing) return undefined;
+    const interval = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => clearInterval(interval);
-  }, [started, done, paused]);
+  }, [started, phase, paused, finishing]);
 
-  // Auto-scroll the active/expanded exercise into view
+  // Keep progress on this device so a workout that is left part way through can be continued.
   useEffect(() => {
-    if (expandedExercise == null) return;
-    const card = exerciseCardRefs.current[expandedExercise];
-    if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [expandedExercise]);
-
-  // Save mid-workout progress to localStorage
-  useEffect(() => {
-    if (!started || !workout?.id || done) return;
-    const key = `workout_progress_${workout.id}`;
-    localStorage.setItem(key, JSON.stringify({
-      completedExercises: [...completedExercises],
-      skippedExercises: [...skippedExercises],
-      expandedExercise,
-      elapsedSeconds,
-    }));
-  }, [completedExercises, skippedExercises, expandedExercise, elapsedSeconds, started, done, workout?.id]);
-
-
-
-  const loadExerciseImages = (exList) => {
-    if (!exList || exList.length === 0) return;
-    exList.forEach(async (ex, idx) => {
-      try {
-        const key = ex.name.toLowerCase().trim();
-        const cached = await base44.entities.ExerciseImage.filter({ exercise_name_key: key });
-        if (cached.length > 0) {
-          setExerciseImages(prev => ({ ...prev, [idx]: cached[0].image_url }));
-        } else {
-          setLoadingImages(prev => ({ ...prev, [idx]: true }));
-          const { url } = (await base44.functions.invoke('openaiImage', { prompt: `Clean instructional fitness illustration showing a person performing "${ex.name}". Position: ${ex.position || 'standing'}. Simple, clear diagram style, white background, no text.` })).data;
-          if (url) {
-            setExerciseImages(prev => ({ ...prev, [idx]: url }));
-            await base44.entities.ExerciseImage.create({ exercise_name_key: key, image_url: url });
-          }
-          setLoadingImages(prev => ({ ...prev, [idx]: false }));
-        }
-      } catch (e) {}
+    if (!started || phase !== "workout" || !progressKey) return;
+    const done = [];
+    const skipped = [];
+    Object.keys(statuses).forEach((k) => {
+      if (statuses[k] === "done") done.push(Number(k));
+      else if (statuses[k] === "skipped") skipped.push(Number(k));
     });
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({
+        completedExercises: done,
+        skippedExercises: skipped,
+        expandedExercise: typeof current === "number" ? current : null,
+        atEnd: current === "end",
+        elapsedSeconds,
+      }));
+    } catch (e) { /* storage full or switched off: the workout still works */ }
+  }, [statuses, current, elapsedSeconds, started, phase, progressKey]);
+
+  // When the exercise changes, move focus to its heading (a screen reader reads it) and bring it into view.
+  useEffect(() => {
+    if (!started || phase !== "workout") return undefined;
+    const t = setTimeout(() => {
+      let heading = titleRef.current;
+      let block = titleRef.current;
+      if (typeof current === "number") { heading = headingRefs.current[current]; block = cardRefs.current[current] || heading; }
+      else if (current === "end") { heading = endHeadingRef.current; block = heading; }
+      if (!heading) return;
+      try { heading.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      try { (block || heading).scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { /* ignore */ }
+    }, 80);
+    return () => clearTimeout(t);
+  }, [current, started, phase]);
+
+  // Look for a picture that already exists for the open exercise. Never makes one.
+  useEffect(() => {
+    if (!started || phase !== "workout" || typeof current !== "number" || collapsed) return;
+    if (exercises[current]) pictures.lookUp(exercises[current]);
+  }, [current, collapsed, started, phase, exercises, pictures.lookUp]);
+
+  // ---- Moving through the workout --------------------------------------------
+
+  const goTo = (target, confirmLine) => {
+    setCurrent(target);
+    setCollapsed(false);
+    setTimeUp(null);
+    if (timer.timer && timer.timer.key !== target) timer.clear();
+    if (audio.audioMode) {
+      const lines = positionLines(target, audio.voiceOn);
+      audio.speak(confirmLine ? [[confirmLine], lines] : [lines]);
+    }
   };
 
-  const loadTodayWorkout = async () => {
-    // If Dashboard passed the workout directly via navigation state, use it immediately
-    if (location.state?.workout) {
-      const w = location.state.workout;
-      setWorkout({ ...w, completed: false });
-      let exList = [];
-      try {
-        const data = JSON.parse(w.workout_data || "{}");
-        setWorkoutData(data);
-        exList = data.exercises || [];
-      } catch (e) { setWorkoutData({}); }
-      // Check for saved mid-workout progress (only if not a deliberate restart)
-      if (!isRestart) {
-        const saved = localStorage.getItem(`workout_progress_${w.id}`);
-        if (saved) {
-          const p = JSON.parse(saved);
-          if (p.completedExercises?.length > 0 || p.skippedExercises?.length > 0) {
-            setSavedProgress(p);
-          }
-        }
-      }
-      setLoading(false);
-      loadExerciseImages(exList);
+  const markAndAdvance = (idx, status, heard) => {
+    if (typeof idx !== "number" || !exercises[idx]) return;
+    if (!heard && navTooSoon()) return;
+    undoRef.current = { statuses, current };
+    setStatuses((prev) => ({ ...prev, [idx]: status })); // one state per exercise: done replaces skipped and the other way round
+    if (heard) note(heard, status === "done" ? `Exercise ${idx + 1} is marked as done.` : `Exercise ${idx + 1} is skipped.`, true);
+    else setLastCommand(null);
+    goTo(idx + 1 < total ? idx + 1 : "end", heard ? (status === "done" ? "Done." : "Skipped.") : null);
+  };
+
+  const goBack = (heard) => {
+    let target = null;
+    if (current === "end" && total > 0) target = total - 1;
+    else if (typeof current === "number" && current > 0) target = current - 1;
+    if (target === null) {
+      const message = "This is the first exercise. There is nothing before it.";
+      if (heard) { note(heard, message, false); say(message); }
       return;
     }
-    // Fallback: fetch from DB (e.g. user navigates directly to /workout)
-    const today = new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
-    const workouts = await base44.entities.WorkoutPlan.filter({ date: today, archived: false });
-    if (workouts.length === 0) { navigate("/"); return; }
-    const w = workouts[0];
-    setWorkout(w);
-    if (w.completed) setDone(true);
-    let exList = [];
-    try {
-      const data = JSON.parse(w.workout_data || "{}");
-      setWorkoutData(data);
-      exList = data.exercises || [];
-      if (w.completed) setCompletedExercises(new Set(exList.map((_, i) => i)));
-    } catch (e) { setWorkoutData({}); }
-    setLoading(false);
-    loadExerciseImages(exList);
+    if (!heard && navTooSoon()) return;
+    undoRef.current = { statuses, current };
+    if (heard) note(heard, `Going back to exercise ${target + 1}.`, true);
+    else setLastCommand(null);
+    goTo(target, heard ? "Going back." : null);
   };
 
-  const handleStartAudio = () => {
-    setShowAudioSetup(false);
-    enableAudioMode();
-    speakWelcome(workout?.title || "today's workout").then(() => {
-      if (voiceSupported) {
-        speakText("When you're ready, say next to begin your first exercise.", "prompt_saynext");
-      } else {
-        setTimeout(() => { setExpandedExercise(0); speakExercise(0); }, 3000);
-      }
-    });
+  const startFirst = (heard) => {
+    if (!heard && navTooSoon()) return;
+    undoRef.current = { statuses, current };
+    if (heard) note(heard, total > 0 ? "Starting the first exercise." : "This workout has no exercises.", true);
+    else setLastCommand(null);
+    goTo(total > 0 ? 0 : "end", heard ? "Starting." : null);
   };
 
-  const toggleExercise = (idx) => {
-    setCompletedExercises(prev => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
+  const repeatCurrent = (heard) => {
+    if (heard) note(heard, "Reading it again.", false);
+    if (!audio.audioMode) return;
+    const lines = positionLines(current, audio.voiceOn);
+    audio.speak(heard ? [["Repeating."], lines] : [lines]);
   };
 
-  const formatTime = (secs) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
-    const s = (secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
+  const undoLast = (heard) => {
+    const snapshot = undoRef.current;
+    if (!snapshot) {
+      const message = "There is nothing to undo.";
+      note(heard, message, false);
+      say(message);
+      return;
+    }
+    undoRef.current = null;
+    setStatuses(snapshot.statuses);
+    setCurrent(snapshot.current);
+    setCollapsed(false);
+    setTimeUp(null);
+    timer.clear();
+    let where = "You are back at the start of the workout.";
+    if (typeof snapshot.current === "number" && exercises[snapshot.current]) {
+      where = `You are back on exercise ${snapshot.current + 1}: ${exercises[snapshot.current].name}.`;
+    } else if (snapshot.current === "end") {
+      where = "You are back at the end of the workout.";
+    }
+    const message = `Undone. ${where}`;
+    note(heard, message, false);
+    say(message);
   };
 
-  const handleFinish = async () => {
-    setFinishing(true);
-    stopListening();
-    if (workout?.id) localStorage.removeItem(`workout_progress_${workout.id}`);
-    // Only count completed (not skipped) exercises
-    const trueCompleted = new Set([...completedExercises].filter(i => !skippedExercises.has(i)));
-    await base44.entities.WorkoutPlan.update(workout.id, {
-      completed: true,
-      completed_date: new Date().toISOString(),
-      exercises_completed: trueCompleted.size,
-    });
+  const handleHeaderTap = (idx) => {
+    if (idx === current) { setCollapsed((c) => !c); return; }
+    if (navTooSoon()) return;
+    undoRef.current = null;
+    setLastCommand(null);
+    goTo(idx, null);
+  };
 
-    if (audioMode && !noisyMode) {
-      // Voice feedback path: listen, then show review screen pre-populated
-      setFeedbackState("listening");
-      setFinishing(false);
-      const transcript = await askForFeedback();
+  // ---- Pause, timer ----------------------------------------------------------
 
-      if (transcript) {
-        // Parse voice feedback via openaiChat backend function
-        setFeedbackState("processing");
-        try {
-          const res = await base44.functions.invoke('openaiChat', {
-            prompt: `A user just finished a workout and verbally responded to "how did your workout go, rate it 1-5 stars and why?" They said: "${transcript}"\n\nExtract a star rating from 1-5 based on how positive/negative they sound. Also produce a short cleaned-up written summary of their feedback (1-2 sentences).\n\nRating guide: "one star", "terrible", "awful", "hated it" → 1. "two stars", "bad", "not great", "pretty rough" → 2. "okay", "alright", "fine", "three stars", "meh" → 3. "good", "great", "liked it", "four stars" → 4. "amazing", "perfect", "loved it", "five stars", "best ever" → 5. If unclear, use 3.`,
-            response_json_schema: {
-              type: "object",
-              properties: { rating: { type: "number" }, summary: { type: "string" } }
-            }
-          });
-          const parsed = res.data;
-          const rating = Math.min(5, Math.max(1, Math.round(parsed.rating || 3)));
-          setReviewRating(rating);
-          setReviewText(parsed.summary || transcript);
-        } catch (e) {
-          setReviewText(transcript);
-        }
-      }
-      setFeedbackState("review");
+  const pauseWorkout = () => {
+    if (paused) return;
+    setPaused(true);
+    timerWasRunningRef.current = timer.pause();
+    audio.stopAudio();
+  };
+
+  const resumeWorkout = () => {
+    if (!paused) return;
+    setPaused(false);
+    if (timerWasRunningRef.current) timer.resume();
+    timerWasRunningRef.current = false;
+  };
+
+  const startTimer = (idx, heard) => {
+    const ex = exercises[idx];
+    if (!ex || !ex.duration_seconds) return;
+    if (paused) { setPaused(false); timerWasRunningRef.current = false; }
+    setTimeUp(null);
+    const sameFinished = timer.timer && timer.timer.key === idx && timer.timer.finished;
+    const round = sameFinished ? timer.timer.round + 1 : 1;
+    timer.start(idx, ex.duration_seconds);
+    const message = `Timer started. ${formatDuration(ex.duration_seconds)}.`;
+    if (heard) note(heard, message, false);
+    if (audio.audioMode) {
+      audio.speak([message]);
+      // Get the short timer announcements ready now, so they are heard on time.
+      const end = timeUpLines(ex, round, audio.voiceOn);
+      audio.prefetch([[end.text, end.hint]]);
+      cuePoints(ex.duration_seconds).forEach((point) => audio.prefetch([`${formatDuration(point)} left.`]));
     } else {
-      // Text feedback path (noisy mode or voice not supported)
-      setReviewRating(3);
-      setReviewText("");
-      setFeedbackState("review");
-      setFinishing(false);
+      announce(message);
     }
   };
 
-  const handleSaveFeedback = async () => {
-    setFeedbackState("saving");
-    await base44.entities.WorkoutPlan.update(workout.id, {
-      user_rating: reviewRating,
-      user_feedback: reviewText,
-    });
-    setSavedRating(reviewRating);
-    setFeedbackState("saved");
-    setDone(true);
+  const pauseTimer = (heard) => {
+    if (!timer.pause()) return;
+    const message = "Timer paused.";
+    if (heard) note(heard, message, false);
+    say(message);
   };
 
-  const handleSkipFeedback = () => {
-    setFeedbackState("saved");
-    setDone(true);
+  const resumeTimer = (heard) => {
+    if (paused) { setPaused(false); timerWasRunningRef.current = false; }
+    if (!timer.resume()) return;
+    const message = "Timer running again.";
+    if (heard) note(heard, message, false);
+    say(message);
+  };
+
+  // Time left is announced only at a few moments (see cuePoints), never every second.
+  const onTimerCue = (secondsLeft) => {
+    const message = `${formatDuration(secondsLeft)} left.`;
+    if (audio.audioMode) {
+      if (!audio.speaking && !audio.preparing) audio.speak([message]); // do not cut into instructions being read
+    } else {
+      announce(message);
+    }
+  };
+
+  // End of a countdown: shown in large text, vibration, three beeps, and the coach says it.
+  const onTimerEnd = (state) => {
+    const ex = exercises[state.key];
+    const end = timeUpLines(ex, state.round, audio.voiceOn);
+    setTimeUp({ key: state.key, text: end.text });
+    vibrate([400, 150, 400, 150, 400]);
+    playBeeps(3);
+    if (audio.audioMode) audio.speak([[end.text, end.hint]]);
+  };
+
+  // ---- Finishing, archive, delete ---------------------------------------------
+
+  const handleFinish = async (heard) => {
+    if (finishGuardRef.current) return; // a second tap while saving does nothing
+    if (!workout?.id) {
+      setFinishError("This workout could not be saved because it was not opened fully. Go back to Home and open it again.");
+      return;
+    }
+    finishGuardRef.current = true;
+    setFinishing(true);
+    setFinishError(null);
+    if (heard) note(heard, "Saving your workout.", false);
+    timer.clear();
+    setTimeUp(null);
+    audio.stopAudio();
+    const counts = { done: doneCount, skipped: total - doneCount, total };
+    try {
+      await withTimeout(base44.entities.WorkoutPlan.update(workout.id, {
+        completed: true,
+        completed_date: new Date().toISOString(),
+        exercises_completed: doneCount, // skipped exercises are never counted as completed
+      }), 20000);
+    } catch (e) {
+      finishGuardRef.current = false;
+      if (!mountedRef.current) return;
+      setFinishing(false);
+      const message = "Your workout could not be saved. Your results are still here. Check your internet connection, then tap Try again.";
+      setFinishError(message);
+      if (latestRef.current.audio && latestRef.current.audio.audioMode) latestRef.current.audio.speak([message]);
+      return;
+    }
+    finishGuardRef.current = false;
+    if (!mountedRef.current) return;
+    try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+    setFinalCounts(counts);
+    setFinishing(false);
+    setLastCommand(null);
+    setPhase("feedback");
+  };
+
+  const finishFeedback = (rating) => {
+    setSavedRating(rating);
+    setPhase("done");
+    const a = latestRef.current.audio;
+    if (a && a.audioMode) {
+      a.setVoiceOn(false); // the workout is over: switch the microphone off
+      a.speak([[rating ? "Your rating is saved." : "No rating was saved.", "Your workout is complete. Well done."]]);
+    }
   };
 
   const handleArchive = async () => {
-    stopAudio();
-    await base44.entities.WorkoutPlan.update(workout.id, { archived: true });
-    window.location.href = "/";
+    if (busyAction || !workout?.id) return;
+    setBusyAction("archive");
+    setActionError(null);
+    audio.stopAudio();
+    try {
+      await withTimeout(base44.entities.WorkoutPlan.update(workout.id, { archived: true }), 20000);
+      if (mountedRef.current) navigate("/", { replace: true });
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setBusyAction(null);
+      setActionError({ kind: "archive", message: "This workout could not be moved to your archive. Check your internet connection, then tap Try again." });
+    }
   };
 
   const handleDelete = async () => {
-    stopAudio();
-    await base44.entities.WorkoutPlan.delete(workout.id);
-    window.location.href = "/";
+    if (busyAction || !workout?.id) return;
+    setConfirmDelete(false);
+    setBusyAction("delete");
+    setActionError(null);
+    audio.stopAudio();
+    try {
+      await withTimeout(base44.entities.WorkoutPlan.delete(workout.id), 20000);
+      try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+      if (mountedRef.current) navigate("/", { replace: true });
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setBusyAction(null);
+      setActionError({ kind: "delete", message: "This workout could not be deleted. Check your internet connection, then tap Try again." });
+    }
   };
 
-  // User has "reached the end" if they've clicked Next/Done on the last exercise
-  const reachedEnd = exercises.length > 0 && (completedExercises.has(exercises.length - 1) || skippedExercises.has(exercises.length - 1));
-  const allDone = exercises.length > 0 && completedExercises.size === exercises.length;
+  // ---- Starting, audio on and off ----------------------------------------------
+
+  const beginWorkout = (mode) => {
+    let target = null;
+    if (mode === "continue" && savedProgress) {
+      setStatuses(savedProgress.statuses);
+      setCurrent(savedProgress.current);
+      setElapsedSeconds(savedProgress.elapsed);
+      target = savedProgress.current;
+    } else {
+      try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+      setSavedProgress(null);
+      setStatuses({});
+      setCurrent(null);
+      setElapsedSeconds(0);
+    }
+    setCollapsed(false);
+    setLastCommand(null);
+    undoRef.current = null;
+    setStarted(true);
+    if (audio.audioMode) {
+      if (target !== null) audio.speak([["Welcome back."], positionLines(target, audio.voiceOn)]);
+      else audio.speak([welcomeLines(title, { voiceOn: audio.voiceOn }), positionLines(null, audio.voiceOn)]);
+    }
+  };
+
+  const handleAudioConfirm = ({ voiceCommands }) => {
+    setShowAudioSetup(false);
+    const voice = !!voiceCommands && audio.voiceSupported;
+    audio.enableAudioMode({ voice }); // the microphone is asked for here, only if voice commands were chosen
+    if (!started) {
+      audio.speak([[
+        "Audio coaching is on.",
+        voice ? "Tap Start workout, or say the word start." : "Tap Start workout when you are ready.",
+      ]]);
+    } else {
+      audio.speak([welcomeLines(title, { voiceOn: voice }), positionLines(current, voice)]);
+    }
+  };
+
+  const turnAudioOff = () => {
+    audio.disableAudioMode();
+    setLastCommand(null);
+    announce("Audio coaching is off.");
+  };
+
+  const toggleVoice = () => {
+    const next = !audio.voiceOn;
+    audio.setVoiceOn(next);
+    announce(next ? "Voice commands are on." : "Voice commands are off.");
+  };
+
+  // ---- Voice commands -----------------------------------------------------------
+  // Every recognised command is confirmed in words on screen (note) and by the coach's voice.
+
+  const runCommand = (id, heard) => {
+    playBeeps(1);
+
+    if (phase === "feedback") {
+      const actions = feedbackActionsRef.current;
+      if (!actions) return;
+      if (id === "done" || id === "finish" || id === "next") actions.save();
+      else if (id === "skip" || id === "cancel" || id === "quit") actions.skip();
+      else if (id === "repeat") actions.repeat();
+      else if (id === "stop") audio.stopAudio();
+      return;
+    }
+    if (phase !== "workout" || loading) return;
+
+    if (!started) {
+      if (id === "start" || id === "next" || id === "resume") {
+        note(heard, "Starting your workout.", false);
+        beginWorkout(savedProgress && !isRestart ? "continue" : "fresh");
+      } else if (id === "quit") {
+        turnAudioOff();
+      } else if (id === "stop") {
+        audio.stopAudio();
+      }
+      return;
+    }
+
+    const onExercise = typeof current === "number";
+    const left = total - doneCount - skippedCount;
+
+    switch (id) {
+      case "next":
+      case "done": {
+        if (current === "end") {
+          if (id === "done") { handleFinish(heard); return; }
+          const message = "There are no more exercises. To complete your workout, say the word finish.";
+          note(heard, message, false);
+          say(message);
+          return;
+        }
+        if (current === null) { startFirst(heard); return; }
+        markAndAdvance(current, "done", heard);
+        return;
+      }
+      case "finish": {
+        if (canFinish) { handleFinish(heard); return; }
+        if (onExercise && current === total - 1) { markAndAdvance(current, "done", heard); return; }
+        const message = `You still have ${left} ${left === 1 ? "exercise" : "exercises"} to go. Say next to move on, or say skip to leave one out.`;
+        note(heard, message, false);
+        say(message);
+        return;
+      }
+      case "skip": {
+        if (onExercise) { markAndAdvance(current, "skipped", heard); return; }
+        const message = "There is no exercise to skip right now.";
+        note(heard, message, false);
+        say(message);
+        return;
+      }
+      case "back":
+        goBack(heard);
+        return;
+      case "repeat":
+        repeatCurrent(heard);
+        return;
+      case "stop": {
+        const stoppedTimer = timer.pause();
+        audio.stopAudio();
+        const message = stoppedTimer ? "Stopped. The timer is paused." : "Stopped.";
+        note(heard, message, false);
+        audio.speak([message]);
+        return;
+      }
+      case "pause": {
+        if (paused) { const m = "The workout is already paused."; note(heard, m, false); say(m); return; }
+        pauseWorkout();
+        const message = "Paused. When you are ready to go on, say the word resume.";
+        note(heard, message, false);
+        audio.speak([message]);
+        return;
+      }
+      case "resume": {
+        if (paused) {
+          resumeWorkout();
+          const message = "Carrying on.";
+          note(heard, message, false);
+          audio.speak([message]);
+          return;
+        }
+        if (timer.timer && !timer.timer.running && !timer.timer.finished) { resumeTimer(heard); return; }
+        const message = "The workout is not paused.";
+        note(heard, message, false);
+        say(message);
+        return;
+      }
+      case "start": {
+        if (current === null) { startFirst(heard); return; }
+        if (onExercise && exercises[current].duration_seconds && !exercises[current].reps) {
+          if (timer.timer && timer.timer.key === current && !timer.timer.running && !timer.timer.finished) resumeTimer(heard);
+          else startTimer(current, heard);
+          return;
+        }
+        const message = "This exercise has no timer. When you have finished it, say the word done.";
+        note(heard, message, false);
+        say(message);
+        return;
+      }
+      case "howmany": {
+        let message = "There is no count for this part of the workout.";
+        if (onExercise) {
+          const t = timer.timer;
+          if (t && t.key === current && !t.finished) message = `${formatDuration(t.remaining)} left on the timer.`;
+          else message = countSentence(exercises[current]) || "This exercise has no set count. Do what feels right for you.";
+        }
+        note(heard, message, false);
+        say(message);
+        return;
+      }
+      case "commands":
+        note(heard, "Reading the list of commands.", false);
+        audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })]);
+        return;
+      case "quit":
+        turnAudioOff();
+        return;
+      case "cancel":
+        undoLast(heard);
+        return;
+      default:
+        return;
+    }
+  };
+
+  // Callbacks that are called later (voice, timers) always use the newest version of these.
+  runCommandRef.current = runCommand;
+  latestRef.current = { audio, onTimerCue, onTimerEnd };
+
+  // ---- Screens -----------------------------------------------------------------
+
+  const liveRegion = (
+    <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{liveMessage}</div>
+  );
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3" role="status">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        <p className="text-base text-foreground">Opening your workout.</p>
       </div>
     );
   }
 
-  // Pre-start screen — shown when workout page first loads
-  if (!started && !done) {
-    const completedCount = savedProgress?.completedExercises?.length ?? 0;
-    const totalCount = exercises.length || workout?.exercises_total || 0;
-
-    const handleContinue = () => {
-      setCompletedExercises(new Set(savedProgress.completedExercises));
-      setSkippedExercises(new Set(savedProgress.skippedExercises || []));
-      setExpandedExercise(savedProgress.expandedExercise ?? null);
-      setElapsedSeconds(savedProgress.elapsedSeconds ?? 0);
-      setStarted(true);
-    };
-
-    const handleStartOver = () => {
-      if (workout?.id) localStorage.removeItem(`workout_progress_${workout.id}`);
-      setSavedProgress(null);
-      setStarted(true);
-    };
-
+  if (loadError) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 text-center px-4 max-w-sm mx-auto w-full">
-        <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center">
-          <Timer className="w-10 h-10 text-primary" />
-        </div>
-        <div className="w-full">
-          <h2 className="text-2xl font-heading font-bold text-foreground">{workout?.title}</h2>
-          <p className="text-muted-foreground mt-2">{workout?.total_duration_minutes} min · {workout?.difficulty_level}</p>
-
-          {savedProgress && !isRestart && (
-            <div className="mt-4 bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 text-sm text-left">
-              <p className="font-semibold text-foreground">⏸ You left off mid-workout</p>
-              <p className="text-muted-foreground mt-1">{completedCount} of {totalCount} exercises done — pick up where you left off or start fresh.</p>
-            </div>
-          )}
-          {isRestart && (
-            <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 text-left">
-              <p className="font-semibold">🔄 Restarting this workout</p>
-              <p className="mt-1 text-amber-700">You already completed this one today. Your previous progress will be reset.</p>
-            </div>
-          )}
-        </div>
-
-        {savedProgress && !isRestart ? (
-          <div className="flex flex-col gap-3 w-full">
-            <Button className="w-full h-12 text-base" onClick={handleContinue}>
-              Continue Where I Left Off ▶
-            </Button>
-            <Button variant="outline" className="w-full h-12 text-base" onClick={handleStartOver}>
-              Start Over
-            </Button>
-          </div>
-        ) : (
-          <Button className="w-full h-12 text-base" onClick={() => setStarted(true)}>
-            {isRestart ? "Restart Workout 🔄" : "Start Workout 💪"}
-          </Button>
-        )}
-
-        <button onClick={() => navigate("/")} className="text-sm text-muted-foreground hover:text-foreground">
-          Go back
-        </button>
-      </div>
-    );
-  }
-
-  if (feedbackState === "review") {
-    const isVoicePath = audioMode && !noisyMode;
-    return (
-      <div className="flex flex-col items-center min-h-[60vh] gap-6 px-4 py-10 max-w-sm mx-auto w-full">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-          <Trophy className="w-8 h-8 text-emerald-600" />
-        </div>
-        <div className="text-center">
-          <h2 className="text-xl font-heading font-bold text-foreground">How did it go?</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            {isVoicePath ? "Here's what I heard — feel free to adjust." : "Rate your workout and leave a note."}
-          </p>
-        <button
-          onClick={() => navigate("/coach")}
-          className="text-xs font-medium text-primary hover:underline underline-offset-2 mt-1"
-        >
-          Too hard or too easy? Tell your Coach to adjust your next workouts →
-        </button>
-        </div>
-
-        {/* Star rating */}
-        <div className="flex gap-2">
-          {[1,2,3,4,5].map(s => (
-            <button
-              key={s}
-              onClick={() => setReviewRating(s)}
-              onMouseEnter={() => setHoverRating(s)}
-              onMouseLeave={() => setHoverRating(0)}
-              className="focus:outline-none"
-            >
-              <Star className={`w-10 h-10 transition-colors ${s <= (hoverRating || reviewRating) ? "text-amber-400 fill-amber-400" : "text-muted-foreground"}`} />
-            </button>
-          ))}
-        </div>
-
-        {/* Text feedback */}
-        <textarea
-          className="w-full rounded-xl border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-          rows={3}
-          placeholder="Add a note about how it felt (optional)…"
-          value={reviewText}
-          onChange={e => setReviewText(e.target.value)}
+      <div className="mx-auto flex min-h-[60vh] w-full max-w-sm flex-col justify-center px-4">
+        <WorkoutNotice
+          message={loadError}
+          actionLabel="Try again"
+          onAction={loadWorkout}
+          secondaryLabel="Go back to Home"
+          onSecondary={() => navigate("/")}
         />
-
-        <div className="flex gap-3 w-full">
-          <Button variant="outline" className="flex-1 h-11" onClick={handleSkipFeedback}>Skip</Button>
-          <Button className="flex-1 h-11" onClick={handleSaveFeedback} disabled={feedbackState === "saving"}>
-            {feedbackState === "saving" ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            Save & Finish
-          </Button>
-        </div>
       </div>
     );
   }
 
-  if (done) {
+  const audioDialog = (
+    <WorkoutAudioModal
+      isOpen={showAudioSetup}
+      onClose={() => setShowAudioSetup(false)}
+      onConfirm={handleAudioConfirm}
+      voiceSupported={audio.voiceSupported}
+    />
+  );
+
+  if (phase === "done") {
+    const counts = finalCounts || { done: doneCount, skipped: total - doneCount, total };
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 text-center px-4">
-        <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center">
-          <Trophy className="w-10 h-10 text-emerald-600" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-heading font-bold text-foreground">Workout Complete!</h2>
-          <p className="text-muted-foreground mt-2">Great job — {completedExercises.size} of {exercises.length} exercises done.</p>
-        </div>
-        {savedRating && (
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-sm text-muted-foreground">You rated this workout</p>
-            <div className="flex gap-1">
-              {[1,2,3,4,5].map(s => (
-                <Star key={s} className={`w-7 h-7 ${s <= savedRating ? "text-amber-400 fill-amber-400" : "text-muted-foreground"}`} />
-              ))}
-            </div>
+      <>
+        {liveRegion}
+        {audio.audioMode && audio.caption ? (
+          <div className="mx-auto max-w-sm px-4 pt-4">
+            <CoachCaption audio={audio} lastCommand={null} onStop={audio.stopAudio} onRepeat={() => audio.speak(["Your workout is complete. Well done."])} />
           </div>
-        )}
-        <Button onClick={() => navigate("/")} className="w-full max-w-xs h-12">Back to Dashboard</Button>
-      </div>
+        ) : null}
+        <WorkoutDoneScreen
+          doneCount={counts.done}
+          skippedCount={counts.skipped}
+          total={counts.total}
+          rating={savedRating}
+          onHome={() => navigate("/")}
+        />
+      </>
     );
   }
+
+  if (phase === "feedback") {
+    return (
+      <>
+        {liveRegion}
+        <WorkoutFeedbackScreen
+          workoutId={workout?.id}
+          audio={audio}
+          actionsRef={feedbackActionsRef}
+          onDone={finishFeedback}
+        />
+      </>
+    );
+  }
+
+  if (!started) {
+    return (
+      <>
+        {liveRegion}
+        {audioDialog}
+        {audio.audioMode ? (
+          <div className="mx-auto max-w-sm px-4 pt-4">
+            <CoachControls
+              audio={audio}
+              onToggleVoice={toggleVoice}
+              onHelp={() => audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })])}
+              onTurnOff={turnAudioOff}
+              onRetryAudio={() => audio.speak(["Audio coaching is on."])}
+            />
+            {audio.caption ? (
+              <CoachCaption audio={audio} lastCommand={lastCommand} onStop={audio.stopAudio} onRepeat={() => audio.speak(["Audio coaching is on."])} />
+            ) : null}
+          </div>
+        ) : null}
+        <WorkoutStartScreen
+          title={title}
+          minutes={workout?.total_duration_minutes}
+          level={workout?.difficulty_level}
+          exerciseCount={total || workout?.exercises_total || 0}
+          savedDoneCount={savedProgress ? Object.values(savedProgress.statuses).filter((s) => s === "done").length : 0}
+          hasSavedProgress={!!savedProgress}
+          isRestart={isRestart}
+          audioOn={audio.audioMode}
+          voiceOn={audio.voiceOn}
+          onStart={() => beginWorkout("fresh")}
+          onContinue={() => beginWorkout("continue")}
+          onStartOver={() => beginWorkout("fresh")}
+          onAudioOn={() => setShowAudioSetup(true)}
+          onAudioOff={turnAudioOff}
+          onBack={() => navigate("/")}
+        />
+      </>
+    );
+  }
+
+  const scrollClass = audio.audioMode ? "scroll-mt-80" : "scroll-mt-24";
+  const details = [
+    workout?.total_duration_minutes ? `${workout.total_duration_minutes} minutes` : null,
+    workout?.difficulty_level || null,
+  ].filter(Boolean).join(", ");
+  const warmup = workoutData?.warmup;
+  const cooldown = workoutData?.cooldown;
+  const iconButton = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-50";
 
   return (
-    <div className="pb-28 md:pb-8">
+    <div>
+      {liveRegion}
+      {audioDialog}
 
-      {/* Audio Setup Modal */}
-      {showAudioSetup && (
-        <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 pb-24 md:pb-4">
-          <div className="bg-card rounded-2xl border border-border w-full max-w-sm shadow-xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center">
-                  <Volume2 className="w-5 h-5 text-primary" />
-                </div>
-                <h2 className="font-heading font-bold text-lg">Audio Coaching</h2>
-              </div>
-              <button onClick={() => setShowAudioSetup(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-sm text-muted-foreground">
-              I'll read each exercise's instructions out loud as you go. {voiceSupported ? 'Say "next", "done", or "back" to navigate hands-free.' : 'Use the on-screen buttons to navigate.'}
-            </p>
-
-            {voiceSupported && (
-              <button
-                onClick={() => setNoisyMode(v => !v)}
-                className="w-full flex items-start gap-3 p-3 rounded-xl border-2 border-border hover:border-primary/40 transition-colors text-left"
-              >
-                <div className={`w-5 h-5 mt-0.5 rounded flex items-center justify-center border-2 flex-shrink-0 transition-colors ${noisyMode ? "bg-primary border-primary" : "border-muted-foreground"}`}>
-                  {noisyMode && <span className="text-white text-xs font-bold">✓</span>}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">I'm in a noisy environment</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Turn off voice commands — I'll tap the button to move on instead.</p>
-                </div>
-              </button>
-            )}
-
-            <Button onClick={handleStartAudio} className="w-full h-12">
-              Start Audio Coaching 🎧
-            </Button>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this workout?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base">
+              The workout and your progress in it will be removed. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11 text-base">Keep the workout</AlertDialogCancel>
+            <AlertDialogAction className="min-h-11 bg-destructive text-base text-destructive-foreground hover:bg-destructive/90" onClick={handleDelete}>
+              Yes, delete it
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <button onClick={() => navigate("/")} className="p-2 rounded-full hover:bg-muted text-muted-foreground">
-          <ChevronLeft className="w-5 h-5" />
+      <div className="mb-3 flex items-center gap-2">
+        <button type="button" onClick={() => navigate("/")} aria-label="Go back to Home" className={iconButton}>
+          <ChevronLeft className="h-6 w-6" aria-hidden="true" />
         </button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-heading font-bold text-foreground leading-tight">{workout?.title}</h1>
-          <p className="text-sm text-muted-foreground">{workout?.total_duration_minutes} min · {workout?.difficulty_level}</p>
+        <div className="min-w-0 flex-1">
+          <h1 ref={titleRef} tabIndex={-1} className="scroll-mt-24 font-heading text-xl font-bold leading-tight text-foreground focus:outline-none">
+            {title}
+          </h1>
+          {details ? <p className="text-base text-muted-foreground">{details}</p> : null}
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => audioMode ? disableAudioMode() : setShowAudioSetup(true)}
-            title={audioMode ? "Turn off audio coaching" : "Turn on audio coaching"}
-            className={`p-2 rounded-full transition-colors ${audioMode ? "bg-primary/15 text-primary" : "hover:bg-muted text-muted-foreground hover:text-foreground"}`}
-          >
-            {audioMode ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-          </button>
-          <button onClick={handleArchive} title="Save to archive" className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-            <Archive className="w-5 h-5" />
-          </button>
-          <button onClick={() => setConfirmDelete(true)} title="Delete workout" className="p-2 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors">
-            <Trash2 className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-        {/* Adjust-with-Coach reminder + quick path to Coach */}
         <button
-          onClick={() => navigate("/coach")}
-          className="w-full mb-5 flex items-center justify-center gap-2 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/15 rounded-xl py-2.5 px-3 transition-colors"
+          type="button"
+          onClick={() => (audio.audioMode ? turnAudioOff() : setShowAudioSetup(true))}
+          aria-label={audio.audioMode ? "Turn off audio coaching" : "Turn on audio coaching"}
+          aria-pressed={audio.audioMode}
+          className={`${iconButton} ${audio.audioMode ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
         >
-          Too hard or too easy? Tell your Coach — it tunes all your future workouts →
+          {audio.audioMode ? <Volume2 className="h-6 w-6" aria-hidden="true" /> : <VolumeX className="h-6 w-6" aria-hidden="true" />}
         </button>
+        <button type="button" onClick={handleArchive} disabled={!!busyAction} aria-label="Move this workout to your archive" className={iconButton}>
+          {busyAction === "archive" ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> : <Archive className="h-6 w-6" aria-hidden="true" />}
+        </button>
+        <button type="button" onClick={() => setConfirmDelete(true)} disabled={!!busyAction} aria-label="Delete this workout" className={iconButton}>
+          {busyAction === "delete" ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> : <Trash2 className="h-6 w-6" aria-hidden="true" />}
+        </button>
+      </div>
 
-      {/* Audio mode status banner */}
-      {audioMode && (
-        <div className="mb-4 bg-primary/10 border border-primary/30 rounded-xl px-4 py-3 space-y-2">
-          <div className="flex items-center gap-3">
-            {speaking ? (
-              <Volume2 className="w-5 h-5 text-primary animate-pulse flex-shrink-0" />
-            ) : listening ? (
-              <Mic className="w-5 h-5 text-emerald-500 animate-pulse flex-shrink-0" />
-            ) : (
-              <Volume2 className="w-5 h-5 text-primary flex-shrink-0" />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-foreground">
-                {speaking ? "Reading instructions…" : noisyMode ? "Audio on — tap buttons to navigate" : "Listening…"}
-              </p>
+      {actionError ? (
+        <WorkoutNotice
+          className="mb-3"
+          message={actionError.message}
+          actionLabel="Try again"
+          onAction={actionError.kind === "delete" ? handleDelete : handleArchive}
+          busy={!!busyAction}
+          secondaryLabel="Close this message"
+          onSecondary={() => setActionError(null)}
+        />
+      ) : null}
+
+      <Link
+        to="/coach"
+        className="mb-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary/10 px-3 py-2 text-center text-base font-medium text-primary hover:bg-primary/15"
+      >
+        Too hard or too easy? Tell your Coach. It adjusts your future workouts.
+      </Link>
+
+      {audio.audioMode ? (
+        <CoachControls
+          audio={audio}
+          onToggleVoice={toggleVoice}
+          onHelp={() => audio.speak([commandsHelpLines({ canInterrupt: audio.canInterruptByVoice })])}
+          onTurnOff={turnAudioOff}
+          onRetryAudio={() => repeatCurrent(null)}
+        />
+      ) : null}
+
+      {/* Stays in view while scrolling: the coach's words as text, and the "time is up" signal. */}
+      {(audio.audioMode || timeUp) ? (
+        <div className="sticky top-16 z-30 mb-4 space-y-2">
+          {timeUp ? (
+            <div role="alert" className="flex items-center gap-3 rounded-xl border-4 border-foreground bg-foreground p-4 text-background shadow-md">
+              <BellRing className="h-8 w-8 shrink-0" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-2xl font-bold">{timeUp.text}</p>
+              <button
+                type="button"
+                onClick={() => setTimeUp(null)}
+                className="min-h-11 rounded-lg border-2 border-background px-4 text-base font-semibold"
+              >
+                OK
+              </button>
             </div>
-            <button onClick={disableAudioMode} className="text-muted-foreground hover:text-foreground flex-shrink-0">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          {lastHeard && (
-            <p className="text-xs text-muted-foreground">Heard: "<span className="font-medium">{lastHeard}</span>"</p>
-          )}
-          {voiceError && (
-            <p className="text-xs text-destructive font-mono bg-destructive/10 px-2 py-1 rounded">⚠ {voiceError}</p>
-          )}
-          {dbg && (
-            <p className="text-xs text-muted-foreground font-mono">dbg: {dbg}</p>
-          )}
-          {!noisyMode && !voiceError && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-muted-foreground">Say:</span>
-              {['"next"', '"skip"', '"back"', '"repeat"'].map(cmd => (
-                <span key={cmd} className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-mono">{cmd}</span>
-              ))}
-              <button onClick={speakCommands} className="text-xs text-primary underline ml-1">hear all commands</button>
-            </div>
-          )}
+          ) : null}
+          {audio.audioMode ? (
+            <CoachCaption
+              audio={audio}
+              lastCommand={lastCommand}
+              onStop={audio.stopAudio}
+              onRepeat={() => repeatCurrent(null)}
+              onUndo={() => undoLast("")}
+            />
+          ) : null}
         </div>
-      )}
+      ) : null}
 
-      {/* Voice command confirmation banner */}
-      {pendingVoiceCommand && (
-        <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex items-center gap-3">
-          <Mic className="w-5 h-5 text-amber-600 flex-shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-amber-900">
-              Heard: <span className="font-bold">"{pendingVoiceCommand.label}"</span>
+      {description ? <p className="mb-4 rounded-xl bg-muted/50 p-4 text-base text-foreground">{description}</p> : null}
+
+      {/* Workout clock and progress */}
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <Timer className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-medium text-muted-foreground">{paused ? "Workout paused" : "Workout time"}</p>
+            <p role="timer" aria-live="off" aria-label={`Workout time ${formatDuration(elapsedSeconds)}`} className="text-2xl font-bold tabular-nums text-foreground">
+              {clockTime(elapsedSeconds)}
             </p>
-            <p className="text-xs text-amber-700">Executing in a moment… say "ignore" or tap Cancel to undo.</p>
-          </div>
-          <button
-            onClick={cancelPendingCommand}
-            className="text-xs font-semibold text-amber-700 border border-amber-400 rounded-lg px-3 py-1.5 hover:bg-amber-100 transition-colors flex-shrink-0"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
-
-      {/* Delete confirmation */}
-      {confirmDelete && (
-        <div className="mb-4 bg-destructive/10 border border-destructive/30 rounded-xl p-4 flex flex-col gap-3">
-          <p className="text-sm font-semibold text-destructive">Delete this workout? This cannot be undone.</p>
-          <div className="flex gap-2">
-            <Button variant="destructive" size="sm" onClick={handleDelete} className="flex-1">Yes, delete</Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirmDelete(false)} className="flex-1">Cancel</Button>
           </div>
         </div>
-      )}
-
-
-
-      {workout?.description && (
-        <p className="text-sm text-muted-foreground mb-5 bg-muted/50 rounded-xl p-4">{workout.description}</p>
-      )}
-
-      {/* Timer + Progress row */}
-      <div className="flex items-center gap-4 mb-5 bg-card border border-border rounded-xl px-4 py-3">
-        <div className="flex items-center gap-2 text-foreground">
-          <Timer className="w-5 h-5 text-primary flex-shrink-0" />
-          <span className="text-2xl font-bold font-mono text-primary">{formatTime(elapsedSeconds)}</span>
-        </div>
-        <div className="flex-1">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs text-muted-foreground">Progress</span>
-            <span className="text-xs font-semibold text-foreground">{completedExercises.size}/{exercises.length}</span>
-          </div>
-          <div className="bg-muted rounded-full h-2">
-            <div className="bg-primary rounded-full h-2 transition-all" style={{ width: `${exercises.length ? (completedExercises.size / exercises.length) * 100 : 0}%` }} />
+        <div className="min-w-[8rem] flex-1">
+          <p className="mb-1 text-base font-semibold text-foreground">
+            {doneCount} of {total} done{skippedCount > 0 ? `, ${skippedCount} skipped` : ""}
+          </p>
+          <div className="h-3 rounded-full bg-muted" aria-hidden="true">
+            <div className="h-3 rounded-full bg-primary" style={{ width: `${total ? (doneCount / total) * 100 : 0}%` }} />
           </div>
         </div>
-        <button
-          onClick={() => { setPaused(p => !p); if (audioMode) paused ? null : stopAudio(); }}
-          className={`p-2 rounded-full transition-colors ${paused ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
-          title={paused ? "Resume" : "Pause"}
+        <Button
+          type="button"
+          variant={paused ? "default" : "outline"}
+          aria-pressed={paused}
+          className="min-h-11 h-auto whitespace-normal px-4 py-2 text-base"
+          onClick={() => {
+            if (paused) { resumeWorkout(); announce("Workout running again."); }
+            else { pauseWorkout(); announce("Workout paused."); }
+          }}
         >
-          {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
-        </button>
+          {paused ? <Play className="h-5 w-5" aria-hidden="true" /> : <Pause className="h-5 w-5" aria-hidden="true" />}
+          {paused ? "Resume workout" : "Pause workout"}
+        </Button>
       </div>
 
-      {/* Warmup */}
-      {workoutData?.warmup && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
-          <h3 className="font-semibold text-amber-800 text-sm mb-1">🌅 Warmup — {workoutData.warmup.name}</h3>
-          <p className="text-xs text-amber-700">{workoutData.warmup.instructions}</p>
-          {workoutData.warmup.duration_minutes && <p className="text-xs text-amber-600 mt-1 font-medium">{workoutData.warmup.duration_minutes} min</p>}
+      {/* Warm-up */}
+      {(warmup || current === null) ? (
+        <div className={`mb-4 rounded-xl border-2 p-4 ${current === null ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
+          {warmup ? (
+            <>
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                <Sunrise className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+                Warm-up{warmup.name ? `: ${warmup.name}` : ""}
+              </h2>
+              {warmup.duration_minutes ? <p className="mt-1 text-base font-medium text-foreground">About {formatDuration(warmup.duration_minutes * 60)}</p> : null}
+              {warmup.instructions ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{warmup.instructions}</p> : null}
+            </>
+          ) : null}
+          {current === null && total > 0 ? (
+            <Button type="button" className={`min-h-14 h-auto w-full whitespace-normal py-3 text-lg ${warmup ? "mt-3" : ""}`} onClick={() => startFirst(null)}>
+              <Play className="h-5 w-5" aria-hidden="true" />
+              Start first exercise
+            </Button>
+          ) : null}
         </div>
-      )}
+      ) : null}
 
       {/* Exercises */}
-      <div className="space-y-3 mb-4">
+      <div className="space-y-3">
         {exercises.map((ex, idx) => {
-          const completed = completedExercises.has(idx);
-          const skipped = skippedExercises.has(idx);
-          const expanded = expandedExercise === idx;
+          const isCurrent = current === idx;
           return (
-            <div key={idx} ref={(el) => { exerciseCardRefs.current[idx] = el; }} className={`rounded-xl border-2 transition-all ${skipped ? "border-amber-200 bg-amber-50/50 opacity-60" : completed ? "border-emerald-300 bg-emerald-50" : expanded ? "border-primary/50 bg-primary/5" : "border-border bg-card"}`}>
-              <div className="flex items-center gap-3 p-4">
-                <button onClick={() => {
-                  if (idx === expandedExercise) {
-                    setExpandedExercise(null);
-                  } else {
-                    setExpandedExercise(idx);
-                    if (audioMode) speakExercise(idx);
-                  }
-                }} className="flex-shrink-0">
-                  {skipped ? <SkipForward className="w-6 h-6 text-amber-500" /> : completed ? <CheckCircle2 className="w-6 h-6 text-emerald-600" /> : <Circle className="w-6 h-6 text-muted-foreground" />}
-                </button>
-                <div className="flex-1 min-w-0">
-                  <p className={`font-semibold text-sm ${skipped ? "line-through text-amber-600" : completed ? "line-through text-muted-foreground" : "text-foreground"}`}>{ex.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {[
-                      ex.sets ? `${ex.sets} sets` : null,
-                      ex.reps ? `${ex.reps} reps` : ex.duration_seconds ? `${ex.duration_seconds}s` : null,
-                      ex.position || null
-                    ].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-                <button onClick={() => {
-                  if (idx === expandedExercise) {
-                    setExpandedExercise(null);
-                  } else {
-                    setExpandedExercise(idx);
-                    if (audioMode) speakExercise(idx);
-                  }
-                }} className="p-1 text-muted-foreground">
-                    {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </button>
-              </div>
-
-              {expanded && (
-                <div className="px-4 pb-4 space-y-3 border-t border-border/50">
-                  <div className="w-full h-48 rounded-xl overflow-hidden bg-muted flex items-center justify-center mt-3">
-                    {loadingImages[idx] ? (
-                      <div className="flex flex-col items-center gap-2">
-                        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">Generating image...</span>
-                      </div>
-                    ) : exerciseImages[idx] ? (
-                      <img src={exerciseImages[idx]} alt={ex.name} className="w-full h-full object-cover" />
-                    ) : null}
-                  </div>
-
-                  {audioMode && speaking && expandedExercise === idx && (
-                    <div className="flex items-center gap-2 text-primary text-xs font-medium">
-                      <Volume2 className="w-4 h-4 animate-pulse" /> Reading instructions…
-                    </div>
-                  )}
-
-                  {ex.description && <p className="text-sm text-muted-foreground">{ex.description}</p>}
-                  {ex.instructions && (
-                    <div>
-                      <p className="text-xs font-semibold text-foreground uppercase mb-1">Instructions</p>
-                      <p className="text-sm text-muted-foreground whitespace-pre-line">{ex.instructions}</p>
-                    </div>
-                  )}
-                  {ex.muscles_used && ex.muscles_used.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {ex.muscles_used.map(m => <span key={m} className="px-2 py-0.5 bg-secondary rounded-full text-xs">{m}</span>)}
-                    </div>
-                  )}
-                  {ex.safety_notes && (
-                    <div className="flex items-start gap-2 bg-amber-50 p-3 rounded-lg">
-                      <Shield className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                      <p className="text-xs text-amber-700">{ex.safety_notes}</p>
-                    </div>
-                  )}
-
-                  {/* Always-visible exercise controls */}
-                  <div className="flex gap-2 pt-2">
-                    {idx > 0 && (
-                      <Button variant="outline" size="sm" className="flex-1" onClick={() => handleBack(idx)}>
-                        ← Back
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 text-amber-600 border-amber-300 hover:bg-amber-50"
-                      onClick={() => handleSkip(idx)}
-                      title="Skip this exercise — won't count toward your progress"
-                    >
-                      <SkipForward className="w-3.5 h-3.5 mr-1" /> Skip
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => handleNext(idx)}
-                    >
-                      {idx < exercises.length - 1 ? "Done →" : "Finish ✓"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <ExerciseCard
+              key={idx}
+              exercise={ex}
+              index={idx}
+              total={total}
+              status={statuses[idx] || null}
+              isCurrent={isCurrent}
+              expanded={isCurrent && !collapsed}
+              headingRef={(el) => { headingRefs.current[idx] = el; }}
+              cardRef={(el) => { cardRefs.current[idx] = el; }}
+              scrollClass={scrollClass}
+              onHeaderTap={() => handleHeaderTap(idx)}
+              picture={pictures.pictures[exercisePictureKey(ex.name)]}
+              onShowPicture={() => pictures.generate(ex)}
+              onPictureBroken={() => pictures.markBroken(ex)}
+              timer={timer.timer && timer.timer.key === idx ? timer.timer : null}
+              onTimerStart={() => startTimer(idx, null)}
+              onTimerPause={() => pauseTimer(null)}
+              onTimerResume={() => resumeTimer(null)}
+              audioOn={audio.audioMode}
+              onRepeat={() => repeatCurrent(null)}
+              onBack={() => goBack(null)}
+              onSkip={() => markAndAdvance(idx, "skipped", null)}
+              onDone={() => markAndAdvance(idx, "done", null)}
+            />
           );
         })}
       </div>
 
-      {/* Cooldown */}
-      {workoutData?.cooldown && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-          <h3 className="font-semibold text-blue-800 text-sm mb-1">🧊 Cooldown — {workoutData.cooldown.name}</h3>
-          <p className="text-xs text-blue-700">{workoutData.cooldown.instructions}</p>
-          {workoutData.cooldown.duration_minutes && <p className="text-xs text-blue-600 mt-1 font-medium">{workoutData.cooldown.duration_minutes} min</p>}
+      {/* Cool-down and the end of the workout */}
+      {(cooldown || current === "end") ? (
+        <div className={`mt-4 rounded-xl border-2 p-4 ${scrollClass} ${current === "end" ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
+          <h2 ref={endHeadingRef} tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-foreground focus:outline-none">
+            <Flag className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+            {cooldown ? `Cool-down${cooldown.name ? `: ${cooldown.name}` : ""}` : "All exercises are finished"}
+          </h2>
+          {cooldown && cooldown.duration_minutes ? <p className="mt-1 text-base font-medium text-foreground">About {formatDuration(cooldown.duration_minutes * 60)}</p> : null}
+          {cooldown && cooldown.instructions ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{cooldown.instructions}</p> : null}
+          {current === "end" ? (
+            <p className="mt-2 text-base font-medium text-foreground">When you are ready, tap Complete workout below to save it.</p>
+          ) : null}
+          {current === "end" && total > 0 ? (
+            <Button type="button" variant="outline" className="mt-3 min-h-11 h-auto w-full whitespace-normal py-2 text-base" onClick={() => goBack(null)}>
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              Back to the last exercise
+            </Button>
+          ) : null}
         </div>
-      )}
+      ) : null}
 
-      {/* Finish button */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border md:static md:border-0 md:p-0">
-        {feedbackState === "listening" && (
-          <div className="flex items-center justify-center gap-2 mb-3 text-primary text-sm font-medium">
-            <Mic className="w-4 h-4 animate-pulse" />
-            {listeningForFeedback ? "Listening for your feedback…" : "Getting ready…"}
-          </div>
-        )}
-        {feedbackState === "processing" && (
-          <div className="flex items-center justify-center gap-2 mb-3 text-muted-foreground text-sm">
-            <Loader2 className="w-4 h-4 animate-spin" /> Processing your feedback…
-          </div>
-        )}
-        <Button
-          onClick={handleFinish}
-          disabled={finishing || !reachedEnd || feedbackState === "listening" || feedbackState === "processing"}
-          className="w-full h-12 text-base"
-          title={!reachedEnd ? "Complete all exercises to finish" : undefined}
-        >
-          {finishing ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-          {reachedEnd ? (allDone ? "Complete Workout ✓" : `Finish (${completedExercises.size}/${exercises.length} done)`) : `Complete exercises to finish (${completedExercises.size + skippedExercises.size}/${exercises.length})`}
-        </Button>
-      </div>
+      <WorkoutFinishBar
+        canFinish={canFinish}
+        finishing={finishing}
+        error={finishError}
+        doneCount={doneCount}
+        skippedCount={skippedCount}
+        total={total}
+        onFinish={() => handleFinish(null)}
+      />
     </div>
   );
 }
