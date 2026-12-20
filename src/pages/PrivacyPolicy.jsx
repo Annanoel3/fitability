@@ -57,8 +57,11 @@ export default function PrivacyPolicy() {
             information any app host receives, such as your IP address and the type of device or browser you use.
           </li>
           <li>
-            <strong>Feedback.</strong> What you write in the feedback form. It is sent together with your name and your
-            account email address.
+            <strong>Feedback.</strong> What you write in the feedback form. It is saved and linked to your account.
+          </li>
+          <li>
+            <strong>How often you use the AI features.</strong> A daily count for each AI feature (for example workouts
+            built, coach messages, read-aloud). It is used to apply the daily limits.
           </li>
         </LegalList>
       </LegalSection>
@@ -112,7 +115,7 @@ export default function PrivacyPolicy() {
           <li>
             <strong>OneSignal</strong> delivers notifications. It receives your device’s push token, your account email
             address (used as your ID), and the text of each notification. That text can include the name you want to be
-            called and your goals.
+            called.
           </li>
           <li>
             <strong>Google AdMob</strong> shows ads in the Android app. It receives your device’s advertising ID and
@@ -122,10 +125,10 @@ export default function PrivacyPolicy() {
             <strong>Google</strong>, if you choose to sign in with Google.
           </li>
           <li>
-            <strong>Email to the developer.</strong> Your feedback is sent to the developer by email through Base44,
-            with your name and account email address. If you ask the coach for something it cannot do, or tell the coach
-            what you think of the app, the coach also sends a note about it to the developer by email, with your name
-            and account email address.
+            <strong>Email to the developer.</strong> A copy of your feedback is sent to the developer by email through
+            Base44, marked with your account ID. If you ask the coach for something the app cannot do, or tell the coach
+            what you think of the app, the coach passes that on to the developer in the same way and tells you that it
+            did.
           </li>
         </LegalList>
         <p>We do not sell your profile or your health details.</p>
