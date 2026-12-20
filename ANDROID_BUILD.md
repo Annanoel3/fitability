@@ -23,18 +23,11 @@ What that means:
 The PC that builds ADHDone already has what this needs (Node, Android Studio
 with its own JDK, Android SDK 36). Nothing new to install.
 
-1. **Tell the pages which Base44 app they belong to.** In the project folder
-   (next to `package.json`), make a text file named `.env.local` with these two
-   lines:
-
-   ```
-   VITE_BASE44_APP_ID=6a2e01da2bef77611a127149
-   VITE_BASE44_BACKEND_URL=https://base44.app
-   ```
-
-   This file stays on the PC (git ignores it). Without the first line the build
-   prints "VITE_BASE44_APP_ID is not set" and the app cannot reach its data.
-   Leave `VITE_BASE44_FUNCTIONS_VERSION` out of this file: it is only for
+1. **No settings file is needed.** The pages already know which Base44 app
+   they belong to (the app id is written in `src/lib/app-params.js`) and where
+   Base44 is (`https://base44.app`, in `src/lib/phonePlatform.js`). If the
+   build prints "VITE_BASE44_APP_ID is not set", that line is safe to ignore.
+   Never set `VITE_BASE44_FUNCTIONS_VERSION` on the PC: it is only for
    Base44's preview.
 
 2. **Put the signing key in place.** Make `android/key.properties` with the same
@@ -74,11 +67,6 @@ version". ADHDone prints the same line. It is safe to ignore.
 
 ## Still a placeholder: replace before a store build
 
-- **AdMob app id.** `android/app/src/main/res/values/strings.xml` holds Google's
-  public SAMPLE app id in `admob_app_id` so the app can start (a missing id
-  crashes the app when it opens). Replace it with FitAbility's own AdMob app id,
-  the one with a `~` in it, from the app's page in the AdMob console. Until then
-  real ads do not load.
 - **App icon.** The launcher icon is Capacitor's default. Put FitAbility's icon
   in with Android Studio's Image Asset tool, or replace the files it would make:
   `android/app/src/main/res/mipmap-*/ic_launcher*.png`.
@@ -101,6 +89,23 @@ version". ADHDone prints the same line. It is safe to ignore.
   Never add it to an exclude list.
 - `app/proguard-rules.pro`: what the release build must not strip out
   (Capacitor plugins, OneSignal, this app's own classes).
+
+## No-login accounts need one secret in Base44
+
+A new phone starts with no sign-in screen only after a Base44 personal access
+token is saved in this app's secrets under the name `BASE44_PERSONAL_TOKEN`
+(Base44 > Workspace settings > API keys and tokens > Personal access tokens,
+limited to FitAbility, full access). Until it is saved, the app shows the
+ordinary sign-in screen and everything else works. `NO_SIGNUP` details are in
+the comments at the top of `base44/functions/phoneAccount/entry.ts` and
+`src/lib/phoneAccount.js`.
+
+## Ads
+
+`admob_app_id` in `android/app/src/main/res/values/strings.xml` is FitAbility's
+own AdMob app id. The ad unit id is in `src/lib/admob.js`. In AdMob the app is
+not linked to a store yet: link it to the Play listing once the app is live, to
+lift AdMob's "limited ad serving".
 
 App id: `com.mediocreatbest.fitability`. Version 1.0.0 (versionCode 1).
 Android 7.0 and up (minSdk 24), target SDK 36.
