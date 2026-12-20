@@ -304,6 +304,7 @@ export default function VoiceOnboarding({
       chime: gotItChime,
     };
     const cameBack = directionRef.current === "back";
+    directionRef.current = "forward";
     const sayIntro = !introSpokenRef.current;
     introSpokenRef.current = true;
     const outcome = await runVoiceStep(io, {
@@ -324,7 +325,6 @@ export default function VoiceOnboarding({
       propsRef.current.onBack();
       return;
     }
-    directionRef.current = "forward";
     propsRef.current.onAdvance();
   };
 
