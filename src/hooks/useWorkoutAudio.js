@@ -479,6 +479,9 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
   };
 }
 
+// Exported so the engine can be checked on its own, without a screen.
+export { createEngine as createWorkoutAudioEngine };
+
 export function useWorkoutAudio({ userId, onCommand } = {}) {
   const [audioMode, setAudioMode] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
