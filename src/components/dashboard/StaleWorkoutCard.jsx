@@ -1,66 +1,106 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Archive, Trash2, Loader2 } from "lucide-react";
+import { Archive, Trash2, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { announce } from "@/components/shared/announce";
+import { formatDay } from "@/components/shared/dates";
 
+/**
+ * A workout from an earlier day that is still on Home.
+ *  - Archive: one tap. It can be undone from "Archived workouts" lower on Home.
+ *  - Delete: always asks first, because it cannot be undone.
+ */
 export default function StaleWorkoutCard({ workout, onDone }) {
-  const [saving, setSaving] = useState(false);
-  const [action, setAction] = useState(null);
+  const [action, setAction] = useState(null); // "archive" | "delete" | null
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState("");
+  const saving = action !== null;
 
   const handleArchive = async () => {
-    setSaving(true);
     setAction("archive");
+    setError("");
     try {
       await base44.entities.WorkoutPlan.update(workout.id, { archived: true });
-      onDone();
     } catch (e) {
-      setSaving(false);
       setAction(null);
+      setError("This workout was not archived. Check your connection, then tap Archive again.");
+      return;
     }
+    announce(`${workout.title} was moved to Archived workouts. You can move it back from there.`);
+    window.dispatchEvent(new CustomEvent("fitability-workouts-changed"));
+    onDone?.();
   };
 
   const handleDelete = async () => {
-    setSaving(true);
+    setConfirmDelete(false);
     setAction("delete");
+    setError("");
     try {
       await base44.entities.WorkoutPlan.delete(workout.id);
-      onDone();
     } catch (e) {
-      setSaving(false);
       setAction(null);
+      setError("This workout was not deleted. Check your connection, then tap Delete again.");
+      return;
     }
+    announce(`${workout.title} was deleted.`);
+    window.dispatchEvent(new CustomEvent("fitability-workouts-changed"));
+    onDone?.();
   };
 
-  const dateLabel = new Date(workout.date + "T12:00:00").toLocaleDateString("en-US", {
-    weekday: "long", month: "short", day: "numeric"
-  });
+  const dateLabel = formatDay(workout.date, { weekday: "long", month: "short", day: "numeric" });
+  const details = [
+    workout.total_duration_minutes ? `${workout.total_duration_minutes} minutes` : null,
+    workout.difficulty_level || null,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-4">
+    <section
+      aria-label={`Earlier workout: ${workout.title}`}
+      className="simplified-hide bg-muted border border-border rounded-2xl p-5 space-y-4"
+    >
       <div>
-        <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-1">Previous Workout — {dateLabel}</p>
-        <h3 className="font-heading font-bold text-foreground">{workout.title}</h3>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          {workout.total_duration_minutes} min · {workout.difficulty_level}
-          {workout.completed ? " · ✓ Completed" : " · Not completed"}
+        <p className="text-xs font-semibold text-muted-foreground mb-1">
+          Earlier workout{dateLabel ? `, ${dateLabel}` : ""}
+        </p>
+        <h2 className="font-heading font-bold text-foreground">{workout.title}</h2>
+        {details && <p className="text-sm text-muted-foreground mt-0.5">{details}</p>}
+        <p className="flex items-center gap-1.5 text-sm text-foreground mt-1">
+          {workout.completed && <CheckCircle2 className="w-4 h-4 text-primary" aria-hidden="true" />}
+          {workout.completed ? "Finished" : "Not finished"}
         </p>
       </div>
 
       <div className="flex gap-2">
-        <Button onClick={handleArchive} disabled={saving} className="flex-1 gap-2">
-          {saving && action === "archive" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
-          Archive
+        <Button onClick={handleArchive} disabled={saving} className="flex-1 min-h-[2.75rem] gap-2">
+          {action === "archive" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Archive className="w-4 h-4" aria-hidden="true" />}
+          {action === "archive" ? "Archiving…" : "Archive"}
         </Button>
         <Button
           variant="outline"
-          onClick={handleDelete}
+          onClick={() => setConfirmDelete(true)}
           disabled={saving}
-          className="flex-1 gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+          className="flex-1 min-h-[2.75rem] gap-2 bg-background text-destructive dark:text-red-300 border-destructive"
         >
-          {saving && action === "delete" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-          Delete
+          {action === "delete" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+          {action === "delete" ? "Deleting…" : "Delete"}
         </Button>
       </div>
-    </div>
+      <p className="text-xs text-muted-foreground">
+        Archive keeps this workout in Archived workouts lower on this screen. You can move it back or do it again from there.
+      </p>
+
+      {error && <p role="alert" className="text-sm font-medium text-destructive dark:text-red-300">{error}</p>}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Delete this workout?"
+        description={`"${workout.title}" will be deleted for good. This cannot be undone. If you only want it off this screen, choose Archive instead.`}
+        confirmLabel="Yes, delete it"
+        cancelLabel="No, keep it"
+        onConfirm={handleDelete}
+      />
+    </section>
   );
 }
