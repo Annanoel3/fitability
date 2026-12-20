@@ -262,8 +262,19 @@ export default function Onboarding() {
       // (Base44 answers a read with no sign-in with an empty list, not an error). Making a
       // second profile would split the person's answers between two (seen Dec 20, 2026).
       const found = await base44.entities.UserProfile.filter({}, "created_date", 1);
-      if (found[0]) profileIdRef.current = found[0].id;
       createUnsureRef.current = false;
+      if (found[0]) {
+        if (found[0].onboarding_completed === true && payload.onboarding_completed === false) {
+          // Setup is already finished on the server. Half-filled answers from this screen must
+          // not overwrite it or mark it unfinished: go to the home screen, as a fresh load would.
+          clearDraft(userId);
+          window.location.replace("/");
+          return;
+        }
+        profileIdRef.current = found[0].id;
+        // Only a brand-new profile is written as "not completed". Updates leave that field alone.
+        if (payload.onboarding_completed === false) delete payload.onboarding_completed;
+      }
     }
     if (profileIdRef.current) {
       await base44.entities.UserProfile.update(profileIdRef.current, payload);
