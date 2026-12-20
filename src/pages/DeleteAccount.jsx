@@ -3,13 +3,13 @@ import DeleteFlow from "@/components/settings/DeleteFlow";
 
 const DELETED = [
   "Your account: your email address and your sign-in.",
-  "Your profile: your name, age, height, weight, goals, health details, equipment and sight settings.",
+  "Your profile: your name, age, height, weight, goals, health details and equipment.",
   "Your workouts and workout history.",
   "Your pain, mood and energy check-ins.",
   "Your progress logs and symptom logs.",
   "Your saved workouts, the exercises you made yourself and the list of exercises you removed.",
   "The saved copies of the feedback you sent from the app.",
-  "What the coach remembers about you, and the coach chat saved on this device.",
+  "What the coach remembers about you, and everything the app saved on this device: the coach chat, setup answers, display settings and your sign-in.",
 ];
 
 // Removes everything this app saved on this device, including the sign-in token.
