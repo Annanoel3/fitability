@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Send, Bot, Loader2, CheckCircle2, Mic, ArrowDownRight } from "lucide-react";
+import { Send, Bot, Loader2, CheckCircle2, Mic, ArrowDownRight, AlertTriangle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 
@@ -11,35 +11,51 @@ const SUGGESTIONS = [
 "Make today's workout easier please",
 "What exercises can I do for bad knees?"];
 
+const LIMIT_TEXT = "You have reached today's limit for this feature. It resets tomorrow.";
 
-function MessageBubble({ message, isTourCoachMessage }) {
+function MessageBubble({ message }) {
   const isUser = message.role === "user";
-  let content = message.content;
+
+  // Safety replies (stop and get help) are shown as an alert so they cannot be missed.
+  if (!isUser && message.redFlag) {
+    return (
+      <div className="flex justify-start">
+        <div role="alert" className="w-full rounded-xl border-2 border-destructive bg-destructive/10 px-4 py-3">
+          <div className="flex items-center gap-2 font-heading font-bold text-base text-foreground mb-2">
+            <AlertTriangle className="w-5 h-5 flex-shrink-0 text-destructive" aria-hidden="true" />
+            <span>Important safety message</span>
+          </div>
+          <ReactMarkdown className="prose prose-base max-w-none font-medium text-foreground [&>p]:mb-2">
+            {message.content}
+          </ReactMarkdown>
+        </div>
+      </div>);
+  }
 
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"} `}>
       {!isUser &&
-      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mr-2 flex-shrink-0 mt-1">
+      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mr-2 flex-shrink-0 mt-1" aria-hidden="true">
           <Bot className="w-4 h-4 text-primary" />
         </div>
       }
       <div
-        className={`max-w-[80%] px-4 text-sm ${
+        className={`max-w-[80%] px-4 py-2 text-sm rounded-xl ${
         isUser ?
         "bg-primary text-primary-foreground rounded-tr-sm" :
         "bg-card border border-border rounded-tl-sm"}`
         }>
-        
+        <span className="sr-only">{isUser ? "You said: " : "Coach said: "}</span>
         {isUser ?
-        <p>{message.content}</p> :
+        <p className="whitespace-pre-wrap break-words">{message.content}</p> :
 
         <ReactMarkdown className="prose prose-sm max-w-none [&>p]:mb-2 [&>ul]:pl-4 [&>ul]:list-disc [&>ol]:pl-4 [&>ol]:list-decimal">
-            {content}
+            {message.content}
           </ReactMarkdown>
         }
         {message.planUpdated &&
         <div className="flex items-center gap-1.5 mt-2 text-xs text-primary font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Workout plan updated
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Workout plan updated
           </div>
         }
       </div>
@@ -47,43 +63,78 @@ function MessageBubble({ message, isTourCoachMessage }) {
 
 }
 
-const CHAT_STORAGE_KEY = "fitability_chat_messages";
-const CHAT_TIMESTAMP_KEY = "fitability_chat_timestamp";
+// Chat history is kept on this device, one copy per signed-in person.
+// Only the signed-in person's own keys are ever read, written or cleared.
+const LEGACY_SHARED_KEYS = ["fitability_chat_messages", "fitability_chat_timestamp"];
 const CHAT_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
+const chatKey = (userId) => `fitability_chat_messages_${userId}`;
+const chatTimeKey = (userId) => `fitability_chat_timestamp_${userId}`;
 
-function loadPersistedMessages() {
+function loadPersistedMessages(userId) {
   try {
-    const ts = localStorage.getItem(CHAT_TIMESTAMP_KEY);
+    // The old shared copy could belong to anyone who used this device, so it is never shown.
+    // It is removed once, because nobody can open it any more.
+    LEGACY_SHARED_KEYS.forEach((key) => localStorage.removeItem(key));
+
+    const ts = localStorage.getItem(chatTimeKey(userId));
     if (!ts || Date.now() - Number(ts) > CHAT_TTL_MS) {
-      localStorage.removeItem(CHAT_STORAGE_KEY);
-      localStorage.removeItem(CHAT_TIMESTAMP_KEY);
+      localStorage.removeItem(chatKey(userId));
+      localStorage.removeItem(chatTimeKey(userId));
       return { messages: [], wasReset: !!ts }; // wasReset=true only if there WAS a previous session
     }
-    const stored = localStorage.getItem(CHAT_STORAGE_KEY);
-    return { messages: stored ? JSON.parse(stored) : [], wasReset: false };
+    const stored = JSON.parse(localStorage.getItem(chatKey(userId)) || "[]");
+    const messages = Array.isArray(stored) ?
+    stored.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string") :
+    [];
+    return { messages, wasReset: false };
   } catch (e) {
     return { messages: [], wasReset: false };
   }
 }
 
-function persistMessages(msgs) {
+function persistMessages(userId, msgs) {
   try {
-    if (!localStorage.getItem(CHAT_TIMESTAMP_KEY)) {
-      localStorage.setItem(CHAT_TIMESTAMP_KEY, String(Date.now()));
+    if (!localStorage.getItem(chatTimeKey(userId))) {
+      localStorage.setItem(chatTimeKey(userId), String(Date.now()));
     }
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(msgs));
-  } catch (e) {}
+    localStorage.setItem(chatKey(userId), JSON.stringify(msgs));
+  } catch (e) {
+    // The device is out of storage space. The chat still works; it just is not kept after closing.
+  }
+}
+
+// Turns a failed call into a plain message that says what to do next.
+function describeError(e) {
+  const status = e?.status || e?.response?.status;
+  const serverText = e?.data?.error || e?.response?.data?.error;
+  if (status === 401) {
+    return { text: "You are signed out. Please sign in again, then send your message once more.", needsSignIn: true };
+  }
+  if (status === 429) {
+    return { text: typeof serverText === "string" && serverText ? serverText : LIMIT_TEXT };
+  }
+  return { text: "The coach could not answer just now. Please check your connection, then tap Try again.", canRetry: true };
+}
+
+function micErrorText(error) {
+  const text = String(error || "").toLowerCase();
+  if (text.includes("permission")) return "The microphone is turned off for this app. Turn it on in your device settings, or type your message instead.";
+  if (text.includes("no microphone")) return "No microphone was found. You can type your message instead.";
+  return "Voice typing stopped working. Tap the microphone to try again, or type your message instead.";
 }
 
 export default function CoachChat() {
-  const { messages: initialMessages, wasReset: initialWasReset } = loadPersistedMessages();
-  const [messages, setMessages] = useState(initialMessages);
-  const [wasReset] = useState(initialWasReset);
+  const [userId, setUserId] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [wasReset, setWasReset] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [profile, setProfile] = useState(null);
   const [tourStep, setTourStep] = useState(null);
-  const [textareaHeight, setTextareaHeight] = useState(36);
+  const [textareaHeight, setTextareaHeight] = useState(44);
+  const [notice, setNotice] = useState(null); // { text, canRetry?, needsSignIn? }
+  const [retryText, setRetryText] = useState(null);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const hasWelcomed = useRef(false);
@@ -105,7 +156,7 @@ export default function CoachChat() {
         }
         return merged;
       });
-    },
+    }
   });
 
   const handleInputChange = (e) => {
@@ -119,12 +170,12 @@ export default function CoachChat() {
   };
 
   useEffect(() => {
-    if (messages.length > 1) {
+    if (messages.length > 1 || sending) {
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
       }, 0);
     }
-  }, [messages]);
+  }, [messages, sending]);
 
   useEffect(() => {
     // Listen for tour step changes — this is the reliable signal for the current tour step,
@@ -142,26 +193,53 @@ export default function CoachChat() {
     return () => window.removeEventListener("fitability-tour-step-change", handleTourChange);
   }, []);
 
-  // Persist messages to localStorage whenever they change
+  // Keep this person's chat on this device whenever it changes
   useEffect(() => {
-    if (messages.length > 0) persistMessages(messages);
-  }, [messages]);
+    if (userId && messages.length > 0) persistMessages(userId, messages);
+  }, [messages, userId]);
 
   useEffect(() => {
+    let cancelled = false;
     const init = async () => {
-      const profiles = await base44.entities.UserProfile.filter({});
-      if (profiles.length > 0) {
-        setProfile(profiles[0]);
-        // Non-tour welcome: show intro when chat is empty and NOT in the coach tour step.
-        // The tour-step-watching effect below handles the coach tour welcome.
-        const inCoachTour = tourStepRef.current === "coach" || tourStepRef.current === "coach_message";
-        if (!hasWelcomed.current && !inCoachTour && messages.length === 0) {
-          hasWelcomed.current = true;
-          await sendWelcome(profiles[0]);
-        }
+      let me = null;
+      try {
+        me = await base44.auth.me();
+      } catch (e) {
+        me = null;
+      }
+      if (cancelled) return;
+      if (!me?.id) {
+        setNotice({ text: "You are signed out. Please sign in to chat with your coach.", needsSignIn: true });
+        setReady(true);
+        return;
+      }
+      const saved = loadPersistedMessages(me.id);
+      setUserId(me.id);
+      setMessages(saved.messages);
+      setWasReset(saved.wasReset);
+
+      let prof = null;
+      try {
+        const profiles = await base44.entities.UserProfile.filter({ created_by_id: me.id });
+        prof = profiles[0] || null;
+      } catch (e) {
+        setNotice({ text: "We could not load your profile. You can still chat. If the coach does not seem to know you, close this page and open it again." });
+      }
+      if (cancelled) return;
+      setProfile(prof);
+      setReady(true);
+      // Non-tour welcome: show intro when chat is empty and NOT in the coach tour step.
+      // The tour-step-watching effect below handles the coach tour welcome.
+      const inCoachTour = tourStepRef.current === "coach" || tourStepRef.current === "coach_message";
+      if (prof && !hasWelcomed.current && !inCoachTour && saved.messages.length === 0) {
+        hasWelcomed.current = true;
+        await sendWelcome(prof);
       }
     };
     init();
+    return () => { cancelled = true; };
+    // Runs once when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Drives the onboarding coach welcome — must not depend on fragile global timing.
@@ -172,6 +250,7 @@ export default function CoachChat() {
       hasWelcomed.current = true;
       sendWelcome(profile);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourStep, profile]);
 
   // Pre-fill message and disable input during coach message tour step
@@ -188,7 +267,7 @@ export default function CoachChat() {
 
   // Auto-disable send button during coach message step
   const sendButtonDisabled = () => {
-    return !input.trim() || sending || isTourCoachMessage && input !== "Sounds good!";
+    return !ready || !userId || !input.trim() || sending || isTourCoachMessage && input !== "Sounds good!";
   };
 
   const sendWelcome = async (prof) => {
@@ -211,12 +290,11 @@ export default function CoachChat() {
       const res = await base44.functions.invoke("coachChat", {
         messages: [],
         isWelcome: true,
-        profileName: prof.display_name
+        profileName: prof?.display_name
       });
-      const { reply } = res.data;
-      // Remove any "What can I help..." text from the reply
-      const cleanReply = reply.replace(/\s*What can I help you with today\?.*$/i, "").trim();
-      setMessages([{ role: "assistant", content: cleanReply }]);
+      const reply = res?.data?.reply;
+      if (typeof reply !== "string" || !reply) throw new Error("No welcome text");
+      setMessages([{ role: "assistant", content: reply.trim() }]);
       // If in coach tour step, advance to coach_message step
       if (tourStepRef.current === "coach") {
         setTimeout(() => {
@@ -224,33 +302,56 @@ export default function CoachChat() {
         }, 300);
       }
     } catch (e) {
-      setMessages([{ role: "assistant", content: `Hi ${prof?.display_name || "there"}! I'm your FitAbility Coach. I'm here to help adjust your workouts, answer questions, and keep you moving safely.` }]);
+      const info = describeError(e);
+      if (info.needsSignIn) {
+        setNotice(info);
+      } else {
+        // The welcome is only a greeting, so a plain one is shown and the chat stays usable.
+        setMessages([{ role: "assistant", content: `Hi ${prof?.display_name || "there"}! I'm your FitAbility Coach. You can tell me how your workouts feel, and ask me questions about exercises.` }]);
+      }
     } finally {
       setSending(false);
     }
   };
 
-  const sendMessage = async (text) => {
-    const userText = text || input.trim();
-    if (!userText || sending) return;
-    setInput("");
+  // `isRetry` sends the last message again without adding it to the chat a second time.
+  const sendMessage = async (text, isRetry = false) => {
+    const userText = (typeof text === "string" ? text : input).trim();
+    if (!userText || sending || !userId) return;
+    setNotice(null);
+    setRetryText(null);
 
-    const userMsg = { role: "user", content: userText };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
+    let history = messages;
+    if (!isRetry) {
+      setInput("");
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+      history = [...messages, { role: "user", content: userText }];
+      setMessages(history);
+    }
     setSending(true);
 
     try {
       const res = await base44.functions.invoke("coachChat", {
-        messages: newMessages.map((m) => ({ role: m.role, content: m.content }))
+        messages: history.map((m) => ({ role: m.role, content: m.content }))
       });
-      const { reply, planUpdated, updatedMemory } = res.data;
-      // Persist updated coach memory back to user profile
-      if (updatedMemory && profile?.id) {
-        await base44.entities.UserProfile.update(profile.id, { coach_memory: updatedMemory });
-        setProfile((prev) => ({ ...prev, coach_memory: updatedMemory }));
+      const data = res?.data || {};
+      if (typeof data.reply !== "string" || !data.reply) throw new Error("No reply text");
+      setMessages((prev) => [...prev, {
+        role: "assistant",
+        content: data.reply,
+        planUpdated: !!data.planUpdated,
+        ...(data.redFlag ? { redFlag: data.redFlag } : {})
+      }]);
+
+      // Save the coach's short notes back to the profile, so future workouts can use them.
+      if (data.updatedMemory && profile?.id) {
+        try {
+          await base44.entities.UserProfile.update(profile.id, { coach_memory: data.updatedMemory });
+          setProfile((prev) => prev ? { ...prev, coach_memory: data.updatedMemory } : prev);
+        } catch (e) {
+          setNotice({ text: "Your coach answered, but the coach's notes could not be saved this time. They will be saved with your next message." });
+        }
       }
-      setMessages((prev) => [...prev, { role: "assistant", content: reply, planUpdated }]);
 
       // Advance tour after coach replies — fire action so OnboardingTour handles the step change
       if (isTourCoachMessage && userText.toLowerCase().includes("sounds good")) {
@@ -259,10 +360,9 @@ export default function CoachChat() {
         }, 4000);
       }
     } catch (e) {
-      setMessages((prev) => [...prev, {
-        role: "assistant",
-        content: "Sorry, I'm having trouble right now. Please try again in a moment."
-      }]);
+      const info = describeError(e);
+      setNotice(info);
+      if (info.canRetry) setRetryText(userText);
     } finally {
       setSending(false);
     }
@@ -271,7 +371,15 @@ export default function CoachChat() {
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      if (!sendButtonDisabled()) sendMessage();
+    }
+  };
+
+  const signIn = () => {
+    try {
+      base44.auth.redirectToLogin(window.location.href);
+    } catch (e) {
+      setNotice({ text: "We could not open the sign-in page. Please close the app, open it again, and sign in." });
     }
   };
 
@@ -279,35 +387,43 @@ export default function CoachChat() {
     <div className="fixed top-16 bottom-16 left-0 right-0 z-30 flex flex-col">
       {/* Coach Header */}
       <div className="flex-shrink-0 flex items-center gap-3 border-b border-border bg-card px-4 py-3">
-        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center" aria-hidden="true">
           <Bot className="w-5 h-5 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-heading font-semibold text-sm">FitAbility Coach</div>
-          <div className="text-xs text-muted-foreground">Chat resets weekly · your preferences are always remembered</div>
+          <h1 className="font-heading font-semibold text-sm">FitAbility Coach</h1>
+          <p className="text-xs text-muted-foreground">Chat resets weekly · your preferences are always remembered</p>
         </div>
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto min-h-0 px-4 py-4 bg-background" style={{ paddingBottom: `${textareaHeight + 16}px` }}>
-        {messages.length === 0 &&
+      {/* Messages: new messages are announced politely to screen readers */}
+      <div
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+        aria-label="Conversation with your coach"
+        className="flex-1 overflow-y-auto min-h-0 px-4 py-4 bg-background"
+        style={{ paddingBottom: `${textareaHeight + 16}px` }}>
+        {ready && messages.length === 0 && !sending &&
         <div className="flex flex-col items-center justify-center h-full text-center gap-4 py-8">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center" aria-hidden="true">
               <Bot className="w-8 h-8 text-primary" />
             </div>
             <div>
               <p className="font-heading font-semibold text-foreground">Hi, I'm your FitAbility Coach!</p>
               <p className="text-sm text-muted-foreground mt-1 max-w-xs">
-                Tell me how your workouts are going — I can adjust your plan, suggest modifications, or answer any fitness questions.
+                Tell me how your workouts are going. I can keep it in mind for your future workouts and answer your exercise questions.
               </p>
             </div>
             <div className="flex flex-col gap-2 w-full max-w-xs mt-2">
               {SUGGESTIONS.map((s) =>
             <button
+              type="button"
               key={s}
               onClick={() => sendMessage(s)}
-              className="text-left text-sm px-4 py-2.5 rounded-xl border border-border hover:border-primary/40 hover:bg-secondary transition-all">
-              
+              disabled={!userId || sending}
+              className="text-left text-sm px-4 py-2.5 min-h-[2.75rem] rounded-xl border border-border hover:border-primary/40 hover:bg-secondary transition-all disabled:opacity-50">
+
                   {s}
                 </button>
             )}
@@ -317,16 +433,22 @@ export default function CoachChat() {
 
         {wasReset && (
           <div className="mb-3 mt-1 text-center text-xs text-muted-foreground bg-muted/60 rounded-xl px-3 py-2">
-            🔄 Your weekly chat history was cleared — but your coach still remembers your preferences and history.
+            <span aria-hidden="true">🔄 </span>Your weekly chat history was cleared — but your coach still remembers your preferences and history.
           </div>
         )}
 
         <div className="flex flex-col gap-3">
           {messages.map((msg, i) =>
-          <MessageBubble key={i} message={msg} isTourCoachMessage={isTourCoachMessage} />
+          <MessageBubble key={i} message={msg} />
           )}
         </div>
 
+        {(sending || !ready) &&
+        <div role="status" className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <span>{ready ? "Your coach is writing…" : "Opening your chat…"}</span>
+          </div>
+        }
 
         <div ref={messagesEndRef} />
       </div>
@@ -346,33 +468,73 @@ export default function CoachChat() {
         `}</style>
       }
 
+      {/* Problems and what to do next */}
+      {notice &&
+      <div role="alert" className="flex-shrink-0 border-t border-border bg-card px-4 py-3 text-sm">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5 text-destructive" aria-hidden="true" />
+            <p className="flex-1 text-foreground">{notice.text}</p>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {notice.canRetry && retryText &&
+          <Button type="button" variant="outline" className="min-h-[2.75rem]" disabled={sending} onClick={() => sendMessage(retryText, true)}>
+                Try again
+              </Button>
+          }
+            {notice.needsSignIn &&
+          <Button type="button" className="min-h-[2.75rem]" onClick={signIn}>
+                Sign in
+              </Button>
+          }
+            <Button type="button" variant="ghost" className="min-h-[2.75rem]" onClick={() => setNotice(null)}>
+              Close this message
+            </Button>
+          </div>
+        </div>
+      }
 
+      {/* Voice typing status: everything heard is shown as text in the message box */}
+      {mic.supported && !isTourCoachMessage && (mic.listening || mic.error) &&
+      <div className="flex-shrink-0 bg-card px-4 pt-2 text-sm">
+          {mic.listening &&
+        <p role="status" className="text-foreground">
+              Listening. Say your message and it will appear in the box as text. Tap the microphone again to stop.
+            </p>
+        }
+          {!mic.listening && mic.error &&
+        <p role="alert" className="text-foreground">{micErrorText(mic.error)}</p>
+        }
+        </div>
+      }
 
       {/* Input */}
       <div className={`flex-shrink-0 border-t border-border bg-card px-4 py-2 ${isTourCoachMessage ? "pointer-events-none" : ""}`}>
         <div className="flex gap-2 items-center">
+          <label htmlFor="coach-message" className="sr-only">Message to your coach</label>
           <textarea
+            id="coach-message"
             ref={textareaRef}
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder="Tell me how your workout is going…"
             className={`flex-1 rounded-xl px-3 py-2 my-2 border border-input bg-transparent resize-none overflow-hidden ${isTourCoachMessage ? "text-foreground" : ""}`}
-            disabled={sending || isTourCoachMessage}
+            disabled={sending || isTourCoachMessage || !userId}
             data-tour-coach-input
-            style={{ minHeight: '2.25rem', fontFamily: 'inherit', fontSize: 'inherit' }} />
+            style={{ minHeight: '2.75rem', fontFamily: 'inherit', fontSize: 'inherit' }} />
 
           {mic.supported && !isTourCoachMessage && (
             <Button
               type="button"
               onClick={mic.toggle}
-              disabled={sending}
+              disabled={sending || !userId}
               size="icon"
               variant={mic.listening ? "destructive" : "outline"}
-              className="rounded-xl my-2 flex-shrink-0"
-              title={mic.listening ? "Stop" : "Speak"}
+              className="rounded-xl my-2 flex-shrink-0 h-11 w-11"
+              aria-label={mic.listening ? "Stop voice typing" : "Start voice typing"}
+              aria-pressed={mic.listening}
             >
-              <Mic className="w-4 h-4" />
+              <Mic className="w-4 h-4" aria-hidden="true" />
             </Button>
           )}
 
@@ -400,20 +562,22 @@ export default function CoachChat() {
           )}
           <div className="relative flex-shrink-0">
             {isTourCoachMessage && (
-              <div className="tour-send-arrow absolute z-[100] pointer-events-none" style={{ right: "3rem", bottom: "3.0625rem" }}>
+              <div className="tour-send-arrow absolute z-[100] pointer-events-none" style={{ right: "3rem", bottom: "3.0625rem" }} aria-hidden="true">
                 <ArrowDownRight className="w-12 h-12 text-[#c4b5fd] drop-shadow-[0_0_12px_rgba(196,181,253,0.7)]" />
               </div>
             )}
             <Button
+              type="button"
               onClick={() => sendMessage()}
               data-tour-send-btn={isTourCoachMessage ? "true" : undefined}
               disabled={sendButtonDisabled()}
               size="icon"
-              className="rounded-xl my-2 flex-shrink-0"
+              className="rounded-xl my-2 flex-shrink-0 h-11 w-11"
               style={isTourCoachMessage ? { pointerEvents: "auto" } : {}}
+              aria-label="Send message"
               data-tour-coach-send={isTourCoachMessage ? "true" : undefined}>
 
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
