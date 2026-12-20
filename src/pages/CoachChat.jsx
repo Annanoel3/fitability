@@ -6,10 +6,12 @@ import ReactMarkdown from "react-markdown";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { scrollBehavior } from "@/lib/motion";
 
+// Things the coach can really do: it keeps what you say in mind for future workouts and answers
+// questions. It cannot change today's workout (see base44/functions/coachChat), so no suggestion asks for that.
 const SUGGESTIONS = [
-"Today's workout feels too hard for me",
-"My shoulder is hurting, can we adjust?",
-"Make today's workout easier please",
+"Today's workout felt too hard for me",
+"My shoulder hurts today. What should I do?",
+"Please make my next workouts easier",
 "What exercises can I do for bad knees?"];
 
 const LIMIT_TEXT = "You have reached today's limit for this feature. It resets tomorrow.";
