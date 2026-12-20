@@ -7,6 +7,7 @@ import {
   Settings, Menu, X, LogOut, Bot, Sun, Moon } from
 "lucide-react";
 import OnboardingTour from "@/components/onboarding/OnboardingTour";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const NAV_ITEMS = [
 { path: "/", label: "Home", icon: Home },
@@ -44,6 +45,8 @@ export default function AppLayout() {
   const [showTour, setShowTour] = useState(false);
   const { dark, toggle } = useTheme();
   const bottomNavRef = useRef(null);
+  const mainRef = useRef(null);
+  const firstPageRef = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +107,18 @@ export default function AppLayout() {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  // When the page changes, move focus from the navigation button that was tapped to the new
+  // page, so a screen reader or keyboard starts at the top of it and not back in the menu.
+  // A page that already moved focus to its own heading keeps it, and the guided tour keeps its own focus.
+  useEffect(() => {
+    if (firstPageRef.current) { firstPageRef.current = false; return; }
+    const step = window.fitabilityTourStep;
+    if (step && step !== "done") return;
+    const main = mainRef.current;
+    if (!main || main.contains(document.activeElement)) return;
+    try { main.focus({ preventScroll: true }); } catch { /* focus is optional */ }
+  }, [location.pathname]);
+
   const handleLogout = () => {
     // Lets the push-notification identity sign out too (see OneSignalInit).
     window.dispatchEvent(new Event("fitability-logout"));
@@ -112,6 +127,8 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {/* Every new page opens scrolled to its top. */}
+      <ScrollToTop />
       {/* Top bar */}
       <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -216,7 +233,7 @@ export default function AppLayout() {
       </header>
 
       {/* Main content. The bottom padding leaves room for the bottom navigation on every page. */}
-      <main className="flex-1" style={{ paddingBottom: `calc(var(${BOTTOM_NAV_HEIGHT_VAR}, 0px) + 1rem)` }}>
+      <main ref={mainRef} tabIndex={-1} className="flex-1 outline-none" style={{ paddingBottom: `calc(var(${BOTTOM_NAV_HEIGHT_VAR}, 0px) + 1rem)` }}>
         <div className="max-w-6xl mx-auto px-4 md:pb-6 py-2">
           <Outlet />
         </div>
