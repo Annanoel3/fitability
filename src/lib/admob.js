@@ -44,11 +44,11 @@ function getAdMob() {
 }
 
 function readNumber(key) {
-  try { return parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { return 0; }
+  try { return parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch { return 0; }
 }
 
 function writeNumber(key, value) {
-  try { localStorage.setItem(key, String(value)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(key, String(value)); } catch { /* ignore */ }
 }
 
 function watchActivity() {
@@ -67,7 +67,7 @@ export async function initAdMob() {
   watchActivity();
   try {
     await getAdMob().initialize({ initializeForTesting: false });
-  } catch (e) {
+  } catch {
     console.error('[AdMob] initialize failed');
   }
 }
@@ -124,7 +124,7 @@ export async function showInterstitialAd() {
     adShownThisOpen = true;
     writeNumber(LAST_AD_OPEN_KEY, readNumber(OPEN_COUNT_KEY));
     return true;
-  } catch (e) {
+  } catch {
     console.error('[AdMob] interstitial failed');
     return false;
   } finally {
@@ -157,7 +157,7 @@ export async function maybeShowAdOnOpen() {
     const { base44 } = await import('@/api/base44Client');
     const profiles = await base44.entities.UserProfile.filter({});
     if (!profiles[0]?.onboarding_completed) return;
-  } catch (e) { return; }
+  } catch { return; }
 
   // Never right at the open: wait, then wait for a still moment.
   await wait(AD_DELAY_MS);

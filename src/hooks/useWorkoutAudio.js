@@ -58,7 +58,7 @@ export function canListenWhileSpeaking() {
   if (!LISTEN_WHILE_COACH_SPEAKS) return false;
   try {
     return typeof window !== "undefined" && window.Capacitor?.getPlatform?.() === "android";
-  } catch (e) { return false; }
+  } catch { return false; }
 }
 
 function errorStatus(error) {
@@ -147,7 +147,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
         if (startTimer) clearTimeout(startTimer);
         el.onended = null; el.onerror = null; el.ontimeupdate = null; el.onplaying = null;
         if (cancelPlayback === cancel) cancelPlayback = null;
-        if (result !== "played") { try { el.pause(); } catch (e) { /* ignore */ } }
+        if (result !== "played") { try { el.pause(); } catch { /* ignore */ } }
         resolve(result);
       };
       const cancel = () => finish("interrupted");
@@ -168,7 +168,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
         el.playbackRate = PLAYBACK_RATE;
         const p = el.play();
         if (p && typeof p.catch === "function") p.catch(() => finish("failed"));
-      } catch (e) { finish("failed"); }
+      } catch { finish("failed"); }
     });
   }
 
@@ -176,7 +176,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
   function interrupt() {
     speakId += 1;
     if (cancelPlayback) cancelPlayback();
-    if (audioEl) { try { audioEl.pause(); } catch (e) { /* ignore */ } }
+    if (audioEl) { try { audioEl.pause(); } catch { /* ignore */ } }
   }
 
   function stopAudio() {
@@ -245,7 +245,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
           const fresh = await fetchUrl(texts[i]);
           if (!isCurrent()) return "interrupted";
           played = await playBlock(fresh.url, myId, onProgress);
-        } catch (e) { played = isCurrent() ? "failed" : "interrupted"; }
+        } catch { played = isCurrent() ? "failed" : "interrupted"; }
       }
       if (!isCurrent() || played === "interrupted") return "interrupted";
       if (played === "failed") { result = "failed"; break; }
@@ -279,7 +279,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     listenMode = "off";
     if (r) {
       r.onstart = null; r.onresult = null; r.onerror = null; r.onend = null;
-      try { r.abort(); } catch (e) { /* ignore */ }
+      try { r.abort(); } catch { /* ignore */ }
     }
     set(ui.setListening, false);
   }
@@ -306,7 +306,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     const now = Date.now();
     if (lastCommand.id === match.id && now - lastCommand.at < 1500) return;
     lastCommand = { id: match.id, at: now };
-    try { emitCommand(match.id, transcript); } catch (e) { /* the page handles its own errors */ }
+    try { emitCommand(match.id, transcript); } catch { /* the page handles its own errors */ }
   }
 
   function startRecognition() {
@@ -322,7 +322,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     rec.onresult = (event) => {
       if (recognition !== rec) return;
       let heard = "";
-      try { heard = String(event.results[0][0].transcript || "").trim(); } catch (e) { heard = ""; }
+      try { heard = String(event.results[0][0].transcript || "").trim(); } catch { heard = ""; }
       if (heard) handleTranscript(heard, mode);
     };
     rec.onerror = (e) => {
@@ -356,7 +356,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     try {
       const p = rec.start();
       if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (e) {
+    } catch {
       recognition = null;
       listenMode = "off";
     }
@@ -382,7 +382,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
         if (maxTimer) clearTimeout(maxTimer);
         if (feedbackStop === finish) feedbackStop = null;
         rec.onstart = null; rec.onresult = null; rec.onerror = null; rec.onend = null;
-        try { rec.abort(); } catch (e) { /* ignore */ }
+        try { rec.abort(); } catch { /* ignore */ }
         set(ui.setFeedbackListening, false);
         const heard = parts.join(" ").trim();
         syncListening(300); // go back to listening for commands (if voice commands are still on)
@@ -393,7 +393,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
       pauseTimer = setTimeout(finish, 12000); // nothing said at all
       rec.onstart = () => set(ui.setFeedbackListening, true);
       rec.onresult = (event) => {
-        try { parts.push(String(event.results[0][0].transcript || "").trim()); } catch (e) { /* ignore */ }
+        try { parts.push(String(event.results[0][0].transcript || "").trim()); } catch { /* ignore */ }
         if (pauseTimer) clearTimeout(pauseTimer);
         pauseTimer = setTimeout(finish, 6000);
       };
@@ -405,7 +405,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
       try {
         const p = rec.start();
         if (p && typeof p.catch === "function") p.catch(() => {});
-      } catch (e) { finish(); }
+      } catch { finish(); }
     });
   }
 
@@ -467,7 +467,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     stopFeedbackListening();
     stopRecognition();
     if (audioEl) {
-      try { audioEl.removeAttribute("src"); audioEl.load(); } catch (e) { /* ignore */ }
+      try { audioEl.removeAttribute("src"); audioEl.load(); } catch { /* ignore */ }
     }
   }
 
@@ -491,7 +491,7 @@ export function useWorkoutAudio({ userId, onCommand } = {}) {
   const [voiceError, setVoiceError] = useState(null);
   const [lastHeard, setLastHeard] = useState("");
   const [voiceSupported] = useState(() => {
-    try { return isSpeechSupported(); } catch (e) { return false; }
+    try { return isSpeechSupported(); } catch { return false; }
   });
 
   const userIdRef = useRef(userId);

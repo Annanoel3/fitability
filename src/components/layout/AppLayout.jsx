@@ -51,7 +51,7 @@ export default function AppLayout() {
       let profiles = [];
       try {
         profiles = await base44.entities.UserProfile.filter({});
-      } catch (e) {
+      } catch {
         // The profile could not be read (for example no internet). Stay on the page: each page shows its own message.
         return;
       }

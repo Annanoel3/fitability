@@ -33,7 +33,7 @@ export function ttsCacheKey(userId, voice, text) {
 }
 
 function storage() {
-  try { return typeof window !== "undefined" ? window.localStorage : null; } catch (e) { return null; }
+  try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; }
 }
 
 function ownKeys(store, userId) {
@@ -55,7 +55,7 @@ function pruneOwn(store, userId, keep) {
   });
   if (entries.length <= keep) return;
   entries.sort((a, b) => a.at - b.at);
-  entries.slice(0, entries.length - keep).forEach((e) => { try { store.removeItem(e.k); } catch (err) { /* ignore */ } });
+  entries.slice(0, entries.length - keep).forEach((e) => { try { store.removeItem(e.k); } catch { /* ignore */ } });
 }
 
 export function getCachedTts(userId, voice, text) {
@@ -72,7 +72,7 @@ export function getCachedTts(userId, voice, text) {
     if (!/^https?:\/\//i.test(url)) return null;
     memory.set(memKey, url);
     return url;
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 export function setCachedTts(userId, voice, text, url) {
@@ -86,9 +86,9 @@ export function setCachedTts(userId, voice, text, url) {
   try {
     store.setItem(key, value);
     pruneOwn(store, userId, MAX_ENTRIES_PER_USER);
-  } catch (e) {
+  } catch {
     // Storage is full: make room using only this person's own old entries, then try once more.
-    try { pruneOwn(store, userId, Math.floor(MAX_ENTRIES_PER_USER / 2)); store.setItem(key, value); } catch (err) { /* keep in memory only */ }
+    try { pruneOwn(store, userId, Math.floor(MAX_ENTRIES_PER_USER / 2)); store.setItem(key, value); } catch { /* keep in memory only */ }
   }
 }
 
@@ -98,5 +98,5 @@ export function removeCachedTts(userId, voice, text) {
   if (!key) return;
   const store = storage();
   if (!store) return;
-  try { store.removeItem(key); } catch (e) { /* ignore */ }
+  try { store.removeItem(key); } catch { /* ignore */ }
 }

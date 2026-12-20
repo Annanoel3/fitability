@@ -47,7 +47,7 @@ export function useSpeechToText({ onResult } = {}) {
 
     rec.onresult = (event) => {
       let transcript = "";
-      try { transcript = event.results[0][0].transcript; } catch (e) { transcript = ""; }
+      try { transcript = event.results[0][0].transcript; } catch { transcript = ""; }
       if (transcript && onResultRef.current) {
         onResultRef.current(transcript.trim());
       }
@@ -91,7 +91,7 @@ export function useSpeechToText({ onResult } = {}) {
     try {
       rec.start();
       markMic(true);
-    } catch (e) {
+    } catch {
       recognitionRef.current = null;
       shouldListenRef.current = false;
       markMic(false);
@@ -110,7 +110,7 @@ export function useSpeechToText({ onResult } = {}) {
       rec.onresult = null;
       rec.onerror = null;
       rec.onend = null;
-      try { rec.abort(); } catch (e) { /* ignore */ }
+      try { rec.abort(); } catch { /* ignore */ }
     }
     markMic(false);
     if (mountedRef.current) setListening(false);

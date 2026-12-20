@@ -51,12 +51,12 @@ export function useExercisePictures() {
       const rows = await withTimeout(base44.entities.ExerciseImage.filter({ exercise_name_key: key }, "-created_date", 5), 12000);
       const hit = (Array.isArray(rows) ? rows : []).find((row) => validUrl(row && row.image_url));
       if (hit) url = hit.image_url;
-    } catch (e) { failed = true; }
+    } catch { failed = true; }
     if (!url && ex.exercise_id) {
       try {
         const record = await withTimeout(base44.entities.Exercise.get(ex.exercise_id), 12000);
         url = validUrl(record && record.diagram_url);
-      } catch (e) { /* the library exercise may be gone: that is fine */ }
+      } catch { /* the library exercise may be gone: that is fine */ }
     }
     if (failed && !url) lookupFailedRef.current.add(key);
     else lookupFailedRef.current.delete(key);

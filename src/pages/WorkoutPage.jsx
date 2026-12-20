@@ -44,7 +44,7 @@ function readProgress(workoutId, total) {
     const elapsed = Number.isFinite(p.elapsedSeconds) && p.elapsedSeconds > 0 ? Math.floor(p.elapsedSeconds) : 0;
     if (Object.keys(statuses).length === 0 && current === null) return null;
     return { statuses, current, elapsed };
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -191,7 +191,7 @@ export default function WorkoutPage() {
       } else if (!isRestart && w.id) {
         setSavedProgress(readProgress(w.id, count));
       }
-    } catch (e) {
+    } catch {
       if (mountedRef.current) setLoadError("This workout could not be opened. Check your internet connection, then tap Try again.");
     } finally {
       if (mountedRef.current && !leaving) setLoading(false);
@@ -229,7 +229,7 @@ export default function WorkoutPage() {
         atEnd: current === "end",
         elapsedSeconds,
       }));
-    } catch (e) { /* storage full or switched off: the workout still works */ }
+    } catch { /* storage full or switched off: the workout still works */ }
   }, [statuses, current, elapsedSeconds, started, phase, progressKey]);
 
   // When the exercise changes, move focus to its heading (a screen reader reads it) and bring it into view.
@@ -241,8 +241,8 @@ export default function WorkoutPage() {
       if (typeof current === "number") { heading = headingRefs.current[current]; block = cardRefs.current[current] || heading; }
       else if (current === "end") { heading = endHeadingRef.current; block = heading; }
       if (!heading) return;
-      try { heading.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-      try { (block || heading).scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { /* ignore */ }
+      try { heading.focus({ preventScroll: true }); } catch { /* ignore */ }
+      try { (block || heading).scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ }
     }, 80);
     return () => clearTimeout(t);
   }, [current, started, phase]);
@@ -434,7 +434,7 @@ export default function WorkoutPage() {
         completed_date: new Date().toISOString(),
         exercises_completed: doneCount, // skipped exercises are never counted as completed
       }), 20000);
-    } catch (e) {
+    } catch {
       finishGuardRef.current = false;
       if (!mountedRef.current) return;
       setFinishing(false);
@@ -445,7 +445,7 @@ export default function WorkoutPage() {
     }
     finishGuardRef.current = false;
     if (!mountedRef.current) return;
-    try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+    try { if (progressKey) localStorage.removeItem(progressKey); } catch { /* ignore */ }
     setFinalCounts(counts);
     setFinishing(false);
     setLastCommand(null);
@@ -470,7 +470,7 @@ export default function WorkoutPage() {
     try {
       await withTimeout(base44.entities.WorkoutPlan.update(workout.id, { archived: true }), 20000);
       if (mountedRef.current) navigate("/", { replace: true });
-    } catch (e) {
+    } catch {
       if (!mountedRef.current) return;
       setBusyAction(null);
       setActionError({ kind: "archive", message: "This workout could not be moved to your archive. Check your internet connection, then tap Try again." });
@@ -485,9 +485,9 @@ export default function WorkoutPage() {
     audio.stopAudio();
     try {
       await withTimeout(base44.entities.WorkoutPlan.delete(workout.id), 20000);
-      try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+      try { if (progressKey) localStorage.removeItem(progressKey); } catch { /* ignore */ }
       if (mountedRef.current) navigate("/", { replace: true });
-    } catch (e) {
+    } catch {
       if (!mountedRef.current) return;
       setBusyAction(null);
       setActionError({ kind: "delete", message: "This workout could not be deleted. Check your internet connection, then tap Try again." });
@@ -504,7 +504,7 @@ export default function WorkoutPage() {
       setElapsedSeconds(savedProgress.elapsed);
       target = savedProgress.current;
     } else {
-      try { if (progressKey) localStorage.removeItem(progressKey); } catch (e) { /* ignore */ }
+      try { if (progressKey) localStorage.removeItem(progressKey); } catch { /* ignore */ }
       setSavedProgress(null);
       setStatuses({});
       setCurrent(null);

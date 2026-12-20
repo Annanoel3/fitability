@@ -46,7 +46,7 @@ export function watchMediaPlayback() {
   watching = true;
   const originalPlay = proto.play;
   proto.play = function play() {
-    try { track(this); } catch (e) { /* ignore */ }
+    try { track(this); } catch { /* ignore */ }
     return originalPlay.apply(this, arguments);
   };
 }
@@ -58,6 +58,6 @@ export function isAudioPlaying() {
   if (playingElements.size > 0) return true;
   try {
     if (typeof window !== "undefined" && window.speechSynthesis && window.speechSynthesis.speaking) return true;
-  } catch (e) { /* ignore */ }
+  } catch { /* ignore */ }
   return false;
 }

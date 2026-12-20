@@ -92,7 +92,7 @@ function normalizeExercise(ex, index) {
 export function parseWorkoutData(raw) {
   let data = raw;
   if (typeof raw === "string") {
-    try { data = JSON.parse(raw || "{}"); } catch (e) { data = {}; }
+    try { data = JSON.parse(raw || "{}"); } catch { data = {}; }
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
   const list = Array.isArray(data.exercises) ? data.exercises : [];

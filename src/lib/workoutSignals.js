@@ -32,7 +32,7 @@ export function playBeeps(count, frequency) {
       osc.start(startAt);
       osc.stop(startAt + 0.2);
     }
-  } catch (e) { /* sound is optional */ }
+  } catch { /* sound is optional */ }
 }
 
 /** Vibrate the phone when the device supports it. Returns true if it was asked to vibrate. */
@@ -41,6 +41,6 @@ export function vibrate(pattern) {
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       return navigator.vibrate(pattern || 200) !== false;
     }
-  } catch (e) { /* vibration is optional */ }
+  } catch { /* vibration is optional */ }
   return false;
 }

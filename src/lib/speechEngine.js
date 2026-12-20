@@ -9,7 +9,7 @@ const MIN_SPEECH_FRAMES = 3;
 
 function getVR() {
   try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceRecorder) || null; }
-  catch (e) { return null; }
+  catch { return null; }
 }
 
 export function isSpeechSupported() {
@@ -109,9 +109,9 @@ export function createSpeechRecognizer(clipMs) {
         let granted = (await vr.hasAudioRecordingPermission()).value;
         if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
         if (!granted) { emitError("not-allowed"); emitEnd(); return; }
-      } catch (e) { emitError("not-allowed"); emitEnd(); return; }
+      } catch { emitError("not-allowed"); emitEnd(); return; }
       if (aborted) { emitEnd(); return; }
-      try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
+      try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch {}
 
       let prev16 = new Float32Array(0);
       let lastText = ""; let lastAt = 0;
@@ -120,17 +120,17 @@ export function createSpeechRecognizer(clipMs) {
 
       while (!aborted) {
         try { await vr.startRecording(); _recorderOwner = shim; startFailures = 0; }
-        catch (e) {
+        catch {
           startFailures++;
           // The recorder would not start many times in a row: report it instead of retrying forever.
           if (startFailures >= 15) { emitError("audio-capture"); break; }
           // Clear a recorder that was left running, unless another live recognizer owns it.
-          if (_recorderOwner === null || _recorderOwner === shim) { try { await vr.stopRecording(); } catch (e2) {} }
+          if (_recorderOwner === null || _recorderOwner === shim) { try { await vr.stopRecording(); } catch {} }
           await wait(200); continue;
         }
         markMic(true);
         if (aborted) { safeStop(); break; }
-        if (!started) { started = true; if (shim.onstart) { try { shim.onstart(); } catch (e) {} } }
+        if (!started) { started = true; if (shim.onstart) { try { shim.onstart(); } catch {} } }
 
         await wait(clipMs || CLIP_MS);
         if (aborted) { safeStop(); break; }
@@ -138,7 +138,7 @@ export function createSpeechRecognizer(clipMs) {
         let val = null;
         if (_recorderOwner === shim) _recorderOwner = null;
         try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
-        catch (e) { await wait(150); continue; }
+        catch { await wait(150); continue; }
         if (aborted) break;
 
         const b64 = val && val.recordDataBase64;
@@ -146,7 +146,7 @@ export function createSpeechRecognizer(clipMs) {
 
         let cur16 = null;
         try { const dec = await decodeToMono(b64ToBytes(b64)); cur16 = downsample(dec.data, dec.sampleRate); }
-        catch (e) { prev16 = new Float32Array(0); continue; }
+        catch { prev16 = new Float32Array(0); continue; }
         if (aborted) break;
 
         if (hasSpeech(cur16, TARGET_SR)) {
@@ -168,7 +168,7 @@ export function createSpeechRecognizer(clipMs) {
             const norm = text.toLowerCase().replace(/[^a-z ]/g, "").trim();
             if (!(norm === lastText && now - lastAt < 2500)) {
               lastText = norm; lastAt = now;
-              if (shim.onresult) { try { shim.onresult({ results: [[{ transcript: text }]] }); } catch (e) {} }
+              if (shim.onresult) { try { shim.onresult({ results: [[{ transcript: text }]] }); } catch {} }
             }
           }
           prev16 = new Float32Array(0);
@@ -185,13 +185,13 @@ export function createSpeechRecognizer(clipMs) {
     if (on && !micMarked) { micMarked = true; micStarted(); }
     else if (!on && micMarked) { micMarked = false; micStopped(); }
   }
-  function emitError(code) { if (shim.onerror) { try { shim.onerror({ error: code }); } catch (e) {} } }
-  function emitEnd() { markMic(false); if (finished) return; finished = true; if (shim.onend) { try { shim.onend(); } catch (e) {} } }
+  function emitError(code) { if (shim.onerror) { try { shim.onerror({ error: code }); } catch {} } }
+  function emitEnd() { markMic(false); if (finished) return; finished = true; if (shim.onend) { try { shim.onend(); } catch {} } }
   // Stop the recorder only if this recognizer is the one that started it.
   function safeStop() {
     if (_recorderOwner !== shim) return;
     _recorderOwner = null;
-    try { if (vr) vr.stopRecording().catch(function () {}); } catch (e) {}
+    try { if (vr) vr.stopRecording().catch(function () {}); } catch {}
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -205,21 +205,21 @@ export async function recordAndTranscribe(windowMs) {
     let granted = (await vr.hasAudioRecordingPermission()).value;
     if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
     if (!granted) return "";
-    try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
+    try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch {}
     await vr.startRecording();
     micStarted();
     let val = null;
     try {
       await new Promise((r) => setTimeout(r, windowMs || 7000));
-      try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; } catch (e) { return ""; }
+      try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; } catch { return ""; }
     } finally { micStopped(); }
     const b64 = val && val.recordDataBase64;
     if (!b64) return "";
     let pcm = null;
-    try { const dec = await decodeToMono(b64ToBytes(b64)); pcm = downsample(dec.data, dec.sampleRate); } catch (e) { return ""; }
+    try { const dec = await decodeToMono(b64ToBytes(b64)); pcm = downsample(dec.data, dec.sampleRate); } catch { return ""; }
     if (!hasSpeech(pcm, TARGET_SR)) return "";
-    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch (e) { return ""; }
-  } catch (e) { return ""; }
+    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch { return ""; }
+  } catch { return ""; }
 }
 
 export function listenForAnswer(timeoutMs, clipMs) {
@@ -233,15 +233,15 @@ export function listenForAnswer(timeoutMs, clipMs) {
       rec.onresult = null;
       rec.onend = null;
       rec.onerror = null;
-      try { rec.abort(); } catch (e) {}
+      try { rec.abort(); } catch {}
       resolve(t || "");
     };
     rec.onresult = (e) => {
-      try { finish(e.results[0][0].transcript); } catch (err) { finish(""); }
+      try { finish(e.results[0][0].transcript); } catch { finish(""); }
     };
     rec.onerror = () => {};
     rec.onend = () => { finish(""); };
-    try { rec.start(); } catch (e) { finish(""); }
+    try { rec.start(); } catch { finish(""); }
     setTimeout(() => finish(""), timeoutMs || 15000);
   });
 }
@@ -260,17 +260,17 @@ export function listenUntilPause(timeoutMs, clipMs, pauseMs) {
       rec.onresult = null;
       rec.onend = null;
       rec.onerror = null;
-      try { rec.abort(); } catch (e) {}
+      try { rec.abort(); } catch {}
       resolve(parts.join(" ").trim());
     };
     rec.onresult = (e) => {
-      try { parts.push(e.results[0][0].transcript); } catch (err) {}
+      try { parts.push(e.results[0][0].transcript); } catch {}
       if (pauseTimer) clearTimeout(pauseTimer);
       pauseTimer = setTimeout(finish, pauseMs || 2500);
     };
     rec.onerror = () => {};
     rec.onend = () => { finish(); };
-    try { rec.start(); } catch (e) { finish(); }
+    try { rec.start(); } catch { finish(); }
     setTimeout(finish, timeoutMs || 20000);
   });
 }
@@ -298,8 +298,8 @@ export async function captureOnce(maxMs, minMs) {
     let granted = (await vr.hasAudioRecordingPermission()).value;
     if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
     if (!granted) return "";
-    try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch (e) {}
-    try { await vr.startRecording(); } catch (e) { return ""; }
+    try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch {}
+    try { await vr.startRecording(); } catch { return ""; }
     micStarted();
     let val = null;
     try {
@@ -313,7 +313,7 @@ export async function captureOnce(maxMs, minMs) {
       // If another session took over (it already stopped the recorder), bail out
       if (_activeSession !== session) return "";
       try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
-      catch (e) { return ""; }
+      catch { return ""; }
     } finally { micStopped(); }
     // Clear the active session if it's still us
     if (_activeSession === session) _activeSession = null;
@@ -321,10 +321,10 @@ export async function captureOnce(maxMs, minMs) {
     if (!b64) return "";
     let pcm = null;
     try { const dec = await decodeToMono(b64ToBytes(b64)); pcm = downsample(dec.data, dec.sampleRate); }
-    catch (e) { return ""; }
+    catch { return ""; }
     if (!hasSpeech(pcm, TARGET_SR)) return "";
-    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch (e) { return ""; }
-  } catch (e) { return ""; }
+    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch { return ""; }
+  } catch { return ""; }
   finally {
     // Always let go of the session when this capture ends, however it ends.
     if (_activeSession === session) _activeSession = null;

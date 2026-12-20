@@ -43,21 +43,21 @@ function externalIdFor(user) {
 }
 
 function readStored(key) {
-  try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+  try { return localStorage.getItem(key) || ''; } catch { return ''; }
 }
 
 function writeStored(key, value) {
   try {
     if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
-  } catch (e) { /* ignore */ }
+  } catch { /* ignore */ }
 }
 
 function readAsked(externalId) {
   try {
     const parsed = JSON.parse(readStored(ASKED_PREFIX + externalId) || '{}');
     return { count: Number(parsed.count) || 0, at: Number(parsed.at) || 0, answer: parsed.answer || '' };
-  } catch (e) {
+  } catch {
     return { count: 0, at: 0, answer: '' };
   }
 }
@@ -82,9 +82,9 @@ let webInitDone = false;
 async function logoutPushIdentity() {
   if (isRunningInCapacitor()) {
     const bridge = getNotifyBridge();
-    if (bridge) { try { await bridge.logout(); } catch (e) { /* ignore */ } }
+    if (bridge) { try { await bridge.logout(); } catch { /* ignore */ } }
   } else if (window.OneSignal) {
-    try { window.OneSignal.push(function () { window.OneSignal.logout(); }); } catch (e) { /* ignore */ }
+    try { window.OneSignal.push(function () { window.OneSignal.logout(); }); } catch { /* ignore */ }
   }
   writeStored(IDENTITY_KEY, '');
 }
@@ -96,7 +96,7 @@ async function loginPushIdentity(externalId) {
     try {
       await bridge.login({ externalId });
       writeStored(IDENTITY_KEY, externalId);
-    } catch (e) { /* tried again on the next open */ }
+    } catch { /* tried again on the next open */ }
   } else {
     try {
       window.OneSignal = window.OneSignal || [];
@@ -108,7 +108,7 @@ async function loginPushIdentity(externalId) {
         window.OneSignal.login(externalId);
       });
       writeStored(IDENTITY_KEY, externalId);
-    } catch (e) { /* ignore */ }
+    } catch { /* ignore */ }
   }
 }
 
@@ -182,7 +182,7 @@ export default function OneSignalInit({ user }) {
     const bridge = getNotifyBridge();
     try {
       if (bridge) await bridge.requestPermission(); // the phone's own question appears now
-    } catch (e) { /* the person can still allow notifications in the phone's settings */ }
+    } catch { /* the person can still allow notifications in the phone's settings */ }
     if (mountedRef.current) { setAsking(false); setShowPrompt(false); }
   };
 

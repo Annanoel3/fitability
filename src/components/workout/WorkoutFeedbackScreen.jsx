@@ -57,7 +57,7 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
         user_rating: savedRating,
         user_feedback: textRef.current,
       }), 20000);
-    } catch (e) {
+    } catch {
       savingRef.current = false;
       if (!mountedRef.current) return;
       setSaving(false);
@@ -130,7 +130,7 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
         const parsed = (res && res.data) || {};
         spokenRating = Math.min(5, Math.max(1, Math.round(Number(parsed.rating) || 3)));
         if (typeof parsed.summary === "string" && parsed.summary.trim()) summary = parsed.summary.trim();
-      } catch (e) {
+      } catch {
         // The exact words are kept as the note; the person can still change the stars.
       }
       if (cancelled) return;
