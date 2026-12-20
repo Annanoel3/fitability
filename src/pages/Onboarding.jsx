@@ -76,6 +76,7 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(""); // "" | "next" | "save" | "startover"
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
+  const [spokenHint, setSpokenHint] = useState(""); // read out when Continue is tapped too early
 
   const dataRef = useRef(data);
   const stepIndexRef = useRef(0);
@@ -434,7 +435,9 @@ export default function Onboarding() {
   const handleMainButton = () => {
     if (busy) return;
     if (problem) {
-      setNotice(problem); // announced, so it is clear why nothing happened
+      // The hint is already on screen. Announce it too, so it is clear why nothing happened.
+      setSpokenHint("");
+      setTimeout(() => { if (mountedRef.current) setSpokenHint(problem); }, 50);
       return;
     }
     if (isLastStep) {
@@ -631,6 +634,7 @@ export default function Onboarding() {
       <div className="fixed bottom-0 left-0 right-0 z-10 bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3">
         <div className="max-w-2xl mx-auto">
           <p role="status" aria-live="polite" className="text-xs text-center text-foreground px-2 empty:hidden mb-2">{notice}</p>
+          <p role="status" aria-live="assertive" className="sr-only">{problem ? spokenHint : ""}</p>
           {saveError && (
             <p role="alert" className="text-sm text-center text-destructive font-medium px-2 mb-2">{saveError}</p>
           )}
