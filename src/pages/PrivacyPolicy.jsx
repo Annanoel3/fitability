@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             <strong>How often you use the AI features.</strong> A daily count for each AI feature (for example workouts
-            built, coach messages, read-aloud). It is used to apply the daily limits.
+            built, coach messages, voice commands). It is used to apply the daily limits.
           </li>
         </LegalList>
       </LegalSection>
@@ -77,7 +77,7 @@ export default function PrivacyPolicy() {
           <li>To build workouts that fit your body, your goals and how you feel today, and to leave out exercises that do not fit your conditions.</li>
           <li>To show your progress.</li>
           <li>To let the coach answer you and remember your preferences.</li>
-          <li>To read instructions aloud and to understand what you say, if you use the voice features.</li>
+          <li>To understand what you say, if you use the voice features. Reading aloud uses your phone’s own voice, so that text stays on your phone.</li>
           <li>To send notifications, if you allowed them.</li>
           <li>To show ads in the Android app. Ads pay for the app.</li>
           <li>To read and answer your feedback, and to keep the app working.</li>
@@ -109,14 +109,13 @@ export default function PrivacyPolicy() {
                 When you speak to the app, your voice recording is sent to OpenAI to be turned into text. If you speak
                 your feedback after a workout, that text is also sent to OpenAI to work out a star rating.
               </li>
-              <li>When the app reads aloud, the text is sent to OpenAI to make the audio.</li>
               <li>Exercise names and descriptions are sent to OpenAI to make exercise pictures.</li>
             </LegalList>
             OpenAI handles this information under its own terms and privacy policy.
           </li>
           <li>
-            <strong>Supabase</strong> stores two kinds of files for us: the audio made for reading aloud, and the
-            exercise pictures. These files are not labeled with your name or your account.
+            <strong>Supabase</strong> stores the exercise pictures for us, and audio that earlier versions of the app
+            made for reading aloud. These files are not labeled with your name or your account.
           </li>
           <li>
             <strong>OneSignal</strong> delivers notifications. It receives your device’s push token, your account email
@@ -158,7 +157,7 @@ export default function PrivacyPolicy() {
           your data in the app does not delete it from their systems.
         </p>
         <p>
-          The audio files and exercise pictures stored with Supabase are not linked to your account, so deleting your
+          The exercise pictures and audio files stored with Supabase are not linked to your account, so deleting your
           account does not remove them.
         </p>
         <p>

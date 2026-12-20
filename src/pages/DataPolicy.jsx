@@ -12,12 +12,12 @@ const SERVICES = [
   {
     name: "OpenAI",
     role: "Artificial intelligence (AI)",
-    receives: "The profile and health details used to build a workout, what you type or say about your health during setup, your coach messages, voice recordings you make (to turn them into text), text that is read aloud (to make the audio), and exercise names and descriptions (to make pictures).",
+    receives: "The profile and health details used to build a workout, what you type or say about your health during setup, your coach messages, voice recordings you make (to turn them into text), and exercise names and descriptions (to make pictures).",
   },
   {
     name: "Supabase",
     role: "File storage",
-    receives: "The audio files made for reading aloud and the exercise pictures. These files are not labeled with your name or your account.",
+    receives: "The exercise pictures, and audio files that earlier versions of the app made for reading aloud. These files are not labeled with your name or your account.",
   },
   {
     name: "OneSignal",
@@ -80,8 +80,8 @@ export default function DataPolicy() {
       <LegalSection title="4. Voice">
         <p>
           The voice features are optional. When you speak to the app, the recording is sent to OpenAI to be turned into
-          text. The app does not save the recording. When the app reads aloud, the audio is made by OpenAI and the audio
-          file is stored with Supabase.
+          text. The app does not save the recording. When the app reads aloud, it uses your phone’s own voice, so the text
+          that is read aloud stays on your phone.
         </p>
       </LegalSection>
 
@@ -112,7 +112,7 @@ export default function DataPolicy() {
             does not delete it from their systems.
           </li>
           <li>
-            The audio files and exercise pictures stored with Supabase are not linked to your account, so deleting your
+            The exercise pictures and audio files stored with Supabase are not linked to your account, so deleting your
             account does not remove them.
           </li>
         </LegalList>
