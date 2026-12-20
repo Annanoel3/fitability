@@ -300,7 +300,7 @@ export function buildUserTags(profile) {
   const pieces = collectText(p);
   const legLoss = { left: false, right: false };
   const armLoss = { left: false, right: false };
-  const LIMB_GONE = /\b(amput\w*|prosthe\w*|missing|lost (my|the|it)|no longer have)\b/i;
+  const LIMB_GONE = /\b(amput\w*|prosthe\w*|(missing|lost) (my |the |this )?(legs?|foot|feet|arms?|hands?|limbs?))\b/i;
   const LIMB_PARALYSED = /\bparaly[sz]\w*\b/i;
 
   pieces.forEach(({ zone, text }) => {
