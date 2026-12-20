@@ -35,6 +35,12 @@ function norm(name) {
   return String(name || "").toLowerCase().replace(/^[a-z]{1,8}:\s*/, "").replace(/\s+/g, " ").trim();
 }
 
+// Two library versions of one movement ("Heel Slide", "AR: Heel Slides (Knee Pain)") share a key.
+function moveKey(name) {
+  return norm(name).replace(/\(.*?\)/g, "").replace(/\b(\w{3,})s\b/g, "$1").replace(/\s+/g, " ").trim();
+}
+const isLong = (ex) => Number(ex.default_duration_seconds) >= 300 && !Number(ex.default_reps);
+
 export function buildContext(profile, extra = {}) {
   const tags = buildUserTags(profile);
   return {
@@ -115,22 +121,20 @@ function pickVaried(sorted, count, categories) {
   const out = [];
   const seen = new Set();
   const perCat = {};
+  let longOnes = 0;
   const capPerCat = Math.max(2, Math.ceil(count / Math.max(1, categories.length)) + 1);
-  for (const ex of sorted) {
-    if (out.length >= count) break;
-    const key = norm(ex.name).replace(/\(.*?\)/g, "").trim();
-    if (seen.has(key)) continue;
-    if ((perCat[ex.category] || 0) >= capPerCat) continue;
-    seen.add(key); perCat[ex.category] = (perCat[ex.category] || 0) + 1;
-    out.push(ex);
-  }
-  for (const ex of sorted) {
-    if (out.length >= count) break;
-    const key = norm(ex.name).replace(/\(.*?\)/g, "").trim();
-    if (seen.has(key)) continue;
+  const take = (ex, strict) => {
+    const key = moveKey(ex.name);
+    if (seen.has(key)) return;
+    if (isLong(ex) && longOnes >= 1) return; // one long steady exercise (a walk, a ride) is enough
+    if (strict && (perCat[ex.category] || 0) >= capPerCat) return;
     seen.add(key);
+    perCat[ex.category] = (perCat[ex.category] || 0) + 1;
+    if (isLong(ex)) longOnes += 1;
     out.push(ex);
-  }
+  };
+  for (const ex of sorted) { if (out.length >= count) break; take(ex, true); }
+  for (const ex of sorted) { if (out.length >= count) break; take(ex, false); }
   return out;
 }
 
@@ -367,16 +371,18 @@ export function buildFromAiAnswer(answer, offered, pools, ctx, prefs) {
     const idx = Math.round(Number(pk?.n)) - 1;
     const ex = offered[idx];
     if (!ex || seen.has(ex.id)) return;
-    const move = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    const move = moveKey(ex.name);
     if (seenMove.has(move)) return;
+    if (isLong(ex) && picks.some((p) => isLong(p.ex))) return;
     if (!exerciseAllowed(ex, ctx, { forWorkout: true })) return; // belt and braces
     seen.add(ex.id); seenMove.add(move);
     picks.push({ ex, ask: pk });
   });
   for (const ex of pools.main) {
     if (picks.length >= want) break;
-    const move = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    const move = moveKey(ex.name);
     if (seen.has(ex.id) || seenMove.has(move)) continue;
+    if (isLong(ex) && picks.some((p) => isLong(p.ex))) continue;
     seen.add(ex.id); seenMove.add(move);
     picks.push({ ex, ask: null });
   }
