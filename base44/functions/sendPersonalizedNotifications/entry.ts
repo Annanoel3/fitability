@@ -1,211 +1,128 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+// sendPersonalizedNotifications: sends each person at most one gentle push notification a day,
+// at about 9 AM in their own time zone. Run every hour by the workflow
+// "Send Personalized Notifications Daily".
+// Who may call: admins only (the workflow runs as an admin). No daily limit: it makes no AI calls.
+// Request: nothing. Answer: { success, version, checked, sent, not_delivered }.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { failureAnswer, getSignedInUser, isAdmin, jsonAnswer, signedOutAnswer } from '../../shared/guard.ts';
+import { chooseNotification } from './schedule.ts';
 
-Deno.serve(async (req) => {
+const PAGE_SIZE = 200;
+const TIME_BUDGET_MS = 4 * 60 * 1000;
+
+// The same id the app registers with OneSignal when someone signs in.
+function externalIdFor(userId, email) {
+  if (typeof email === 'string' && email.includes('@')) return email;
+  return `${userId}@fitability.app`;
+}
+
+async function inBatches(items, size, work) {
+  const results = [];
+  for (let i = 0; i < items.length; i += size) {
+    const settled = await Promise.allSettled(items.slice(i, i + size).map(work));
+    results.push(...settled);
+  }
+  return results;
+}
+
+async function loadEmails(base44, userIds) {
+  const emails = {};
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return emails;
+  try {
+    const found = await base44.asServiceRole.entities.User.filter({ id: { $in: ids } }, '-created_date', ids.length);
+    for (const user of Array.isArray(found) ? found : []) {
+      if (user && user.id && ids.includes(user.id)) emails[user.id] = user.email;
+    }
+  } catch (_error) {
+    // Fall through to one lookup per person.
+  }
+  const missing = ids.filter((id) => !(id in emails));
+  await inBatches(missing, 6, async (id) => {
+    const user = await base44.asServiceRole.entities.User.get(id);
+    if (user && user.id === id) emails[id] = user.email;
+  });
+  return emails;
+}
+
+// True when OneSignal accepted the notification for at least one device.
+async function sendPush(appId, apiKey, externalId, message, kind) {
+  const response = await fetch('https://onesignal.com/api/v1/notifications', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      Authorization: `Basic ${apiKey}`,
+    },
+    body: JSON.stringify({
+      app_id: appId,
+      include_external_ids: [externalId],
+      headings: { en: 'FitAbility' },
+      contents: { en: message },
+      data: { notification_type: kind },
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
+    console.error(`[sendPersonalizedNotifications] push service answered with status ${response.status}`);
+    return false;
+  }
+  const result = await response.json().catch(() => ({}));
+  return !!(result && result.id);
+}
+
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const user = await getSignedInUser(base44);
+    if (!user) return signedOutAnswer();
+    if (!isAdmin(user)) return jsonAnswer({ error: 'Only an admin can run this.' }, 403);
 
-    // Verify admin (optional — remove if calling from automation)
-    if (user.role !== 'admin') {
-      return Response.json({ error: 'Admin only' }, { status: 403 });
-    }
+    const appId = secrets.get('ONESIGNAL_APP_ID');
+    const apiKey = secrets.get('ONESIGNAL_REST_API_KEY');
+    if (!appId || !apiKey) return jsonAnswer({ error: 'Notifications are not set up.' }, 500);
 
-    const onesignalAppId = Deno.env.get("ONESIGNAL_APP_ID");
-    const onesignalApiKey = Deno.env.get("ONESIGNAL_REST_API_KEY");
-    
-    if (!onesignalAppId || !onesignalApiKey) {
-      return Response.json({ error: 'OneSignal credentials missing' }, { status: 500 });
-    }
-
-    // Fetch all users with profiles
-    const allUsers = await base44.asServiceRole.entities.User.list('-created_date', 1000);
-    const allProfiles = await base44.asServiceRole.entities.UserProfile.list('-created_date', 1000);
-
+    const started = Date.now();
     const now = new Date();
-    const notificationsSent = { inactive_3d: 0, inactive_5d: 0, inactive_weekly: 0, coach_weekly: 0 };
+    const sent = { coach: 0, gentle_1: 0, gentle_2: 0, gentle_3: 0 };
+    let checked = 0;
+    let notDelivered = 0;
+    let finished = false;
 
-    for (const profile of allProfiles) {
-      const userEmail = allUsers.find(u => u.id === profile.created_by_id)?.email;
-      if (!userEmail) continue;
+    for (let skip = 0; Date.now() - started < TIME_BUDGET_MS; skip += PAGE_SIZE) {
+      const page = await base44.asServiceRole.entities.UserProfile.list('-created_date', PAGE_SIZE, skip);
+      const profiles = Array.isArray(page) ? page : [];
+      if (profiles.length === 0) { finished = true; break; }
+      checked += profiles.length;
 
-      // Check if it's a good time to send notifications for this user (9 AM in their timezone)
-      const userTz = profile.timezone || "America/Chicago";
-      if (!isNotificationTime(now, userTz)) {
-        continue; // Skip this user if it's not 9 AM in their timezone
+      const due = [];
+      for (const profile of profiles) {
+        if (!profile || !profile.id || !profile.created_by_id) continue;
+        const pick = chooseNotification(profile, now);
+        if (pick) due.push({ profile, pick });
       }
 
-      const lastActivity = profile.last_activity_date ? new Date(profile.last_activity_date) : null;
-      const daysSinceActivity = lastActivity ? Math.floor((now - lastActivity) / (1000 * 60 * 60 * 24)) : 999;
-
-      // INACTIVE USER LOGIC
-      if (daysSinceActivity >= 3) {
-        // 3-day inactivity notification
-        if (daysSinceActivity >= 3 && daysSinceActivity < 5) {
-          const last3dNotif = profile.last_inactivity_notification_3d ? new Date(profile.last_inactivity_notification_3d) : null;
-          const daysSinceLast3d = last3dNotif ? Math.floor((now - last3dNotif) / (1000 * 60 * 60 * 24)) : 999;
-
-          if (daysSinceLast3d > 7) {
-            // Send 3-day notification
-            const message = buildInactivityMessage(profile, 3);
-            await sendOneSignalNotification(onesignalAppId, onesignalApiKey, userEmail, message, "3-day inactivity");
-            
-            // Update last sent time
-            await base44.asServiceRole.entities.UserProfile.update(profile.id, {
-              last_inactivity_notification_3d: now.toISOString()
-            });
-            notificationsSent.inactive_3d++;
-          }
-        }
-        // 5-day inactivity notification
-        else if (daysSinceActivity >= 5) {
-          const last5dNotif = profile.last_inactivity_notification_5d ? new Date(profile.last_inactivity_notification_5d) : null;
-          const daysSinceLast5d = last5dNotif ? Math.floor((now - last5dNotif) / (1000 * 60 * 60 * 24)) : 999;
-
-          if (daysSinceLast5d > 7) {
-            // Send 5-day notification
-            const message = buildInactivityMessage(profile, 5);
-            await sendOneSignalNotification(onesignalAppId, onesignalApiKey, userEmail, message, "5-day inactivity");
-            
-            await base44.asServiceRole.entities.UserProfile.update(profile.id, {
-              last_inactivity_notification_5d: now.toISOString()
-            });
-            notificationsSent.inactive_5d++;
-          }
-          // Weekly inactivity notification (for 5+ day inactive)
-          else {
-            const lastWeeklyNotif = profile.last_inactivity_notification_weekly ? new Date(profile.last_inactivity_notification_weekly) : null;
-            const daysSinceLastWeekly = lastWeeklyNotif ? Math.floor((now - lastWeeklyNotif) / (1000 * 60 * 60 * 24)) : 999;
-
-            if (daysSinceLastWeekly > 7) {
-              const message = buildInactivityMessage(profile, 7);
-              await sendOneSignalNotification(onesignalAppId, onesignalApiKey, userEmail, message, "weekly inactivity");
-              
-              await base44.asServiceRole.entities.UserProfile.update(profile.id, {
-                last_inactivity_notification_weekly: now.toISOString()
-              });
-              notificationsSent.inactive_weekly++;
-            }
-          }
+      if (due.length > 0) {
+        const emails = await loadEmails(base44, due.map((item) => item.profile.created_by_id));
+        const outcomes = await inBatches(due, 6, async ({ profile, pick }) => {
+          const externalId = externalIdFor(profile.created_by_id, emails[profile.created_by_id]);
+          const delivered = await sendPush(appId, apiKey, externalId, pick.message, pick.kind);
+          if (!delivered) return null;
+          await base44.asServiceRole.entities.UserProfile.update(profile.id, { [pick.field]: now.toISOString() });
+          return pick.kind;
+        });
+        for (const outcome of outcomes) {
+          if (outcome.status === 'fulfilled' && outcome.value) sent[outcome.value]++;
+          else notDelivered++;
         }
       }
-      // ACTIVE USER LOGIC (opened app within 2–3 days)
-      else if (daysSinceActivity <= 3 && daysSinceActivity >= 0) {
-        const lastCoachNotif = profile.last_coach_reminder_notification ? new Date(profile.last_coach_reminder_notification) : null;
-        const daysSinceLastCoachNotif = lastCoachNotif ? Math.floor((now - lastCoachNotif) / (1000 * 60 * 60 * 24)) : 999;
 
-        if (daysSinceLastCoachNotif > 7) {
-          const message = buildCoachReminderMessage(profile);
-          await sendOneSignalNotification(onesignalAppId, onesignalApiKey, userEmail, message, "coach reminder");
-          
-          await base44.asServiceRole.entities.UserProfile.update(profile.id, {
-            last_coach_reminder_notification: now.toISOString()
-          });
-          notificationsSent.coach_weekly++;
-        }
-      }
+      if (profiles.length < PAGE_SIZE) { finished = true; break; }
     }
 
-    return Response.json({ 
-      success: true,
-      message: "Notification batch sent",
-      sent: notificationsSent
-    });
+    return jsonAnswer({ success: true, version: 2, finished, checked, sent, not_delivered: notDelivered });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
-  }
-});
-
-function buildInactivityMessage(profile, daysSinceActive) {
-  const displayName = profile.display_name || "there";
-  const goals = (profile.goals || []).slice(0, 2).join(" and ");
-  const abilities = Object.entries(profile.current_abilities || {})
-    .filter(([_, v]) => v)
-    .map(([k, _]) => k.replace(/_/g, " "))
-    .slice(0, 2);
-
-  let message = `Hey ${displayName}! 💪`;
-  
-  if (daysSinceActive === 3) {
-    message += ` We miss you!\n\nEven a short session works for your abilities. `;
-    if (goals) message += `Your goal is to ${goals}. `;
-    message += `Get back in and let's keep the momentum going!`;
-  } else if (daysSinceActive === 5) {
-    message += ` It's been 5 days!\n\nYour body doesn't need to be perfect—it just needs movement. `;
-    if (abilities.length > 0) {
-      message += `You can ${abilities.join(", ")}—that's your starting point. `;
-    }
-    message += `Open the app and grab a workout tailored for you.`;
-  } else {
-    message += ` 1 week without moving!\n\nWe get it—life happens. But your adaptive exercises are waiting. `;
-    if (abilities.length > 0) {
-      message += `Start small with what you CAN do. `;
-    }
-    message += `Your body will thank you!`;
-  }
-
-  return message;
-}
-
-function buildCoachReminderMessage(profile) {
-  const displayName = profile.display_name || "there";
-  const mode = profile.fitness_mode || "Standard";
-  
-  let message = `Hey ${displayName}! 👋\n\nDoing great with consistency! `;
-  
-  if (mode === "Wheelchair") {
-    message += `Your coach can help fine-tune wheelchair exercises or just chat about how you're feeling. `;
-  } else if (mode === "Chair") {
-    message += `Your coach is ready to tweak seated exercises or discuss your progress. `;
-  } else {
-    message += `Your coach can adjust your workouts or chat about your fitness journey. `;
-  }
-  
-  message += `Pop into Coach Chat anytime! 🚀`;
-  
-  return message;
-}
-
-function isNotificationTime(nowUTC, timezone) {
-  try {
-    // Get the user's local time in their timezone
-    const localTime = new Date(nowUTC.toLocaleString('en-US', { timeZone: timezone }));
-    const hour = localTime.getHours();
-    
-    // Send notifications between 9 AM and 10 AM user local time
-    return hour === 9;
-  } catch (e) {
-    // If timezone is invalid, default to true (send it)
-    console.warn(`Invalid timezone "${timezone}": ${e.message}`);
-    return true;
-  }
-}
-
-async function sendOneSignalNotification(appId, apiKey, userEmail, message, type) {
-  const payload = {
-    app_id: appId,
-    include_external_ids: [userEmail],
-    headings: { en: "FitAbility" },
-    contents: { en: message },
-    priority: 10,
-    data: { notification_type: type },
-    send_after: new Date().toISOString() // Ensure UTC timestamp
-  };
-
-  try {
-    const resp = await fetch("https://onesignal.com/api/v1/notifications", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Authorization": `Basic ${apiKey}`
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (!resp.ok) {
-      console.error(`OneSignal error for ${userEmail}:`, await resp.text());
-    }
-  } catch (e) {
-    console.error(`Failed to send OneSignal notification:`, e.message);
+    return failureAnswer('sendPersonalizedNotifications', error);
   }
 }
