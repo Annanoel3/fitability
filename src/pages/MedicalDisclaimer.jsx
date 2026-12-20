@@ -1,45 +1,75 @@
 import React from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import LegalPage, { LegalSection, LegalList, LegalEmail, LEGAL_COMPANY } from "@/components/shared/LegalPage";
 
 export default function MedicalDisclaimer() {
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
-      <Link to="/settings" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft className="w-4 h-4" /> Back to Settings
-      </Link>
-      <h1 className="text-3xl font-heading font-bold mb-6">Medical Disclaimer</h1>
-      
-      <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-6 mb-6 flex items-start gap-3">
-        <AlertTriangle className="w-8 h-8 text-amber-600 flex-shrink-0" />
-        <div>
-          <h2 className="text-lg font-bold text-amber-900">Important Safety Notice</h2>
-          <p className="text-amber-800 mt-2">FitAbility is <strong>NOT</strong> a medical device, medical service, physical therapy service, or replacement for professional healthcare.</p>
+    <LegalPage title="Medical Disclaimer">
+
+      <div className="bg-card border-2 border-destructive rounded-2xl p-5 flex items-start gap-3">
+        <AlertTriangle className="w-7 h-7 text-destructive dark:text-red-300 flex-shrink-0" aria-hidden="true" />
+        <div className="space-y-2">
+          <p className="text-base font-bold text-foreground">FitAbility is not medical advice.</p>
+          <p>
+            FitAbility is a fitness app. It is not a doctor, a physical therapist, a medical device or an emergency
+            service, and it does not replace any of them.
+          </p>
         </div>
       </div>
 
-      <div className="prose prose-sm max-w-none text-muted-foreground space-y-4">
-        <h2 className="text-lg font-semibold text-foreground">What FitAbility Is</h2>
-        <p>FitAbility is an AI-powered fitness recommendation tool designed to suggest adaptive exercises for individuals with varying physical abilities. It uses artificial intelligence to generate exercise suggestions based on user-provided information.</p>
-        
-        <h2 className="text-lg font-semibold text-foreground">What FitAbility Is NOT</h2>
-        <ul className="list-disc pl-6 space-y-1">
-          <li>Not medical advice</li>
-          <li>Not physical therapy</li>
-          <li>Not a replacement for physician guidance</li>
-          <li>Not a diagnostic tool</li>
-          <li>Not an emergency medical service</li>
-        </ul>
+      <LegalSection title="Talk to your doctor before you start">
+        <p>
+          Before you start exercising with FitAbility, talk to your doctor or physical therapist. This matters most if
+          you have a disability, a long-term health condition, a recent injury or surgery, or if you are pregnant. Ask
+          them which kinds of movement are safe for you, and follow their advice over anything the app suggests.
+        </p>
+      </LegalSection>
 
-        <h2 className="text-lg font-semibold text-foreground">Consult Your Healthcare Provider</h2>
-        <p>Before starting any exercise program, especially if you have a disability, chronic condition, or recent injury, you <strong>must</strong> consult with your healthcare provider, physical therapist, or physician. They can provide personalized medical guidance that this application cannot.</p>
+      <LegalSection title="Stop and get help if you have any of these">
+        <p>Stop exercising right away and get medical help if you have:</p>
+        <LegalList>
+          <li>Chest pain</li>
+          <li>Severe breathlessness</li>
+          <li>Fainting</li>
+          <li>Sudden weakness or numbness</li>
+          <li>Severe dizziness</li>
+          <li>A sudden, severe headache</li>
+        </LegalList>
+        <p className="font-semibold">
+          If you think it is an emergency, call your local emergency number (911 in the United States).
+        </p>
+        <p>Also stop and rest if an exercise causes sharp or new pain. Tell your doctor about it.</p>
+      </LegalSection>
 
-        <h2 className="text-lg font-semibold text-foreground">When to Stop</h2>
-        <p>Stop exercising immediately and seek medical attention if you experience: chest pain, severe dizziness, difficulty breathing, loss of consciousness, sudden severe pain, numbness or weakness, or any other concerning symptoms.</p>
+      <LegalSection title="What FitAbility does">
+        <p>
+          FitAbility uses artificial intelligence (AI) to suggest workouts, based only on what you tell it about your
+          body, your health and how you feel. The app checks each workout against the limits in your profile, but it
+          cannot examine you and it cannot know everything about your health.
+        </p>
+      </LegalSection>
 
-        <h2 className="text-lg font-semibold text-foreground">AI Limitations</h2>
-        <p>While we use advanced AI with multiple safety validations, no AI system is perfect. Exercise recommendations may not account for every possible medical condition or interaction. Always use your own judgment and consult professionals when in doubt.</p>
-      </div>
-    </div>
+      <LegalSection title="The AI can be wrong">
+        <p>
+          A workout, an exercise description, a picture or a coach answer may be wrong or may not suit you. If an
+          exercise does not feel right for your body, skip it. You decide what you do, and you exercise at your own
+          risk.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="The app does not diagnose or treat">
+        <LegalList>
+          <li>It does not diagnose any condition.</li>
+          <li>It does not treat any condition.</li>
+          <li>It does not tell you to start, stop or change any medicine or treatment.</li>
+          <li>The pain and mood check-ins are for building your workout. Nobody watches them for emergencies.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Contact">
+        <p>{LEGAL_COMPANY}: <LegalEmail /></p>
+      </LegalSection>
+
+    </LegalPage>
   );
 }
