@@ -1,169 +1,57 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine";
-import { ABILITIES_CHECKLIST_GRADED, ABILITIES_CHECKLIST_GRADED_SEATED } from "@/lib/constants";
-import { Mic } from "lucide-react";
+import { Mic, Keyboard } from "lucide-react";
+import { withTimeout } from "@/components/onboarding/onboardingData";
+import {
+  buildParts,
+  resolveAnswer,
+  parseCommand,
+  parseConfirm,
+  forSpeech,
+} from "@/components/onboarding/voiceScript";
 
+// Voice onboarding: every question is spoken AND shown as text, the answer that was
+// understood is read back, and it can be corrected by voice ("no", "go back", "repeat").
+// The questions and the way answers become data live in voiceScript.js.
+
+const VOICE_KEY = "fitability_voice_mode";
 const _ttsCache = {};
 
-const BODY_ZONES = "head, neck, left_shoulder, right_shoulder, chest, upper_back, abdomen, lower_back, left_arm, right_arm, left_forearm, right_forearm, left_wrist, right_wrist, left_hip, right_hip, left_thigh, right_thigh, left_knee, right_knee, left_calf, right_calf, left_foot, right_foot";
+const INTRO =
+  "I will ask each question out loud. After the beep, say your answer. When you finish talking, tap anywhere on the screen, or just wait. " +
+  "You can say “repeat” to hear a question again, or “go back” to change your last answer.";
+const NOT_HEARD_OFFER =
+  "I still did not hear an answer. Say “skip” to leave this question, say “type” to answer on the screen instead, or say your answer now.";
+const NOT_UNDERSTOOD_OFFER =
+  "I still could not understand the answer. Say “skip” to leave this question, say “type” to answer on the screen instead, or say your answer again.";
+const STOPPED_LISTENING =
+  "I did not hear anything, so I stopped listening. Tap anywhere on the screen to try this question again. " +
+  "If this keeps happening, check that the app is allowed to use the microphone.";
 
-function setIfPresent(p, keys, onChange) {
-  const u = {};
-  keys.forEach((k) => { if (p[k] !== undefined && p[k] !== null && p[k] !== "") u[k] = p[k]; });
-  if (Object.keys(u).length) onChange(u);
+const PHASE_LABELS = {
+  speaking: "Speaking…",
+  listening: "Listening… Tap anywhere on the screen when you are done talking.",
+  thinking: "Working on your answer…",
+  paused: "Paused.",
+  idle: "",
+};
+
+function readStoredMode() {
+  try {
+    return localStorage.getItem(VOICE_KEY);
+  } catch {
+    return null;
+  }
 }
 
-const fmtAbilities = (arr) => arr.map((i) => i.id + " (" + i.options.join("/") + ")").join("; ");
-
-const VOICE_STEPS = {
-  0: { parts: () => [
-    {
-      question: "Are you a veteran? You can just say yes, or no.",
-      clipMs: 1500,
-      mapLocal: (t) => {
-        const s = (t || "").toLowerCase();
-        const no = s.includes("no") || s.includes("nope") || s.includes("nah");
-        const yes = s.includes("yes") || s.includes("yeah") || s.includes("yep") || s.includes("yup") || s.includes("served");
-        if (yes && !no) return { is_veteran: true };
-        if (no && !yes) return { is_veteran: false };
-        return null;
-      },
-      instruction: "The user is asked if they are a military veteran. Return JSON with is_veteran true or false.",
-      schema: { type: "object", properties: { is_veteran: { type: "boolean" } }, required: ["is_veteran"] },
-      apply: (p, onChange) => onChange({ is_veteran: !!p.is_veteran }),
-    },
-    {
-      condition: (d) => d.is_veteran === true,
-      question: "Are you part of any veteran organization?",
-      clipMs: 2000,
-      instruction: "The user is asked if they are part of a veteran organization. Return JSON with organizations, an array of organization names the user mentions. If they say no or none, return an empty array. The user said: ",
-      schema: { type: "object", properties: { organizations: { type: "array", items: { type: "string" } } }, required: ["organizations"] },
-      apply: (p, onChange) => onChange({ veteran_details: { organizations: Array.isArray(p.organizations) ? p.organizations : [] } }),
-    },
-  ] },
-  1: { parts: [
-    {
-      question: "First, what is your name, and how old are you?",
-      clipMs: 3500,
-      instruction: "Extract the user first name and age. Return JSON with display_name (first name string) and age (number).",
-      schema: { type: "object", properties: { display_name: { type: "string" }, age: { type: "number" } }, required: ["display_name"] },
-      apply: (p, onChange) => setIfPresent(p, ["display_name", "age"], onChange),
-    },
-    {
-      question: "Got it. Now, what is your sex, your height, and your weight?",
-      clipMs: 4000,
-      instruction: "Extract JSON with sex (one of Male, Female, Non-binary, Prefer not to say), height_ft (number of feet), height_in (number of remaining inches), weight_lbs (number of pounds). Omit any the user did not give.",
-      schema: { type: "object", properties: { sex: { type: "string" }, height_ft: { type: "number" }, height_in: { type: "number" }, weight_lbs: { type: "number" } }, required: [] },
-      apply: (p, onChange) => setIfPresent(p, ["sex", "height_ft", "height_in", "weight_lbs"], onChange),
-    },
-  ] },
-  2: { parts: [{
-    question: "What are your main fitness goals? For example, improve balance, build strength, reduce pain, or improve mobility. You can name a few.",
-    clipMs: 3500,
-    instruction: "The user describes their fitness goals in their own words. Return JSON { goals: [strings] } listing EVERY goal they mention, not just the first. For each goal, if it matches one of these preset options use the EXACT preset text with the same capitalization: Lose weight, Improve mobility, Reduce pain, Improve balance, Build strength, Increase stamina, Improve flexibility, Walk farther, Stand longer, Wheelchair fitness, Improve independence, Fall prevention, Better heart health, Better daily functioning. If a goal does not match any preset, include it word for word as the user said it. Never drop a goal.",
-    schema: { type: "object", properties: { goals: { type: "array", items: { type: "string" } } }, required: ["goals"] },
-    apply: (p, onChange) => onChange({ goals: Array.isArray(p.goals) ? p.goals : [] }),
-  }] },
-  3: { parts: [{
-    question: "How active are you day to day? For example: mostly seated, wheelchair user, limited walking, light activity, moderate activity, or active.",
-    clipMs: 2500,
-    instruction: "Map the user activity level to exactly one of: Bedridden, Mostly seated, Wheelchair user, Limited walking, Light activity, Moderate activity, Active. Return JSON { activity_level: string }.",
-    schema: { type: "object", properties: { activity_level: { type: "string" } }, required: ["activity_level"] },
-    apply: (p, onChange) => onChange({ activity_level: p.activity_level }),
-  }] },
-  4: { parts: [{
-    question: "Tell me about any pain, injuries, or other things that limit you day to day. For example, back or joint pain, trouble with balance, trouble seeing or low vision, or trouble hearing. Tell me how they affect you, or just say I have none.",
-    clipMs: 6000,
-    buildPrompt: (t) => "You are extracting body areas from a user's spoken description of their pain, injuries, and limitations. " +
-      "Here are the available body zone IDs: " + BODY_ZONES + ". " +
-      "Map what the user says to the CLOSEST matching zone IDs — do NOT require exact wording. For example: 'lower back' or 'lumbar' maps to lower_back; 'shoulder blade' or 'upper back' maps to upper_back; 'hamstring' or 'thigh' maps to left_thigh and/or right_thigh (use both if side is not specified); 'kneecap' or 'patella' maps to left_knee and/or right_knee; 'calf' or 'shin' maps to left_calf and/or right_calf; 'ankle' or 'foot' maps to left_foot and/or right_foot; 'rotator cuff' or 'deltoid' maps to left_shoulder and/or right_shoulder; 'bicep' or 'tricep' maps to left_arm and/or right_arm; 'wrist' maps to left_wrist and/or right_wrist; 'hip' or 'glute' maps to left_hip and/or right_hip. " +
-      "If the user mentions a side (left/right), use only that side's zone. If no side is mentioned, include BOTH left and right zones. " +
-      "For each mapped zone, include a short description of what the user said about it in zone_descriptions. " +
-      "Also extract any non-physical or sensory limitations (low vision, blindness, trouble seeing, hearing loss, dizziness, etc.) into other_limitations. " +
-      "IMPORTANT: Do NOT silently drop anything. If the user mentions a body area, condition, or symptom that does not cleanly map to a zone ID, put it in the notes array as a plain-language string. " +
-      "If they clearly have nothing at all, set no_body_areas true and leave all arrays/objects empty. " +
-      "Return JSON { marked_zones: [zone_ids], zone_descriptions: { zoneId: shortDescription }, no_body_areas: boolean, other_limitations: [strings], notes: [strings] }. " +
-      "The user said: " + t,
-    schema: { type: "object", properties: { marked_zones: { type: "array", items: { type: "string" } }, zone_descriptions: { type: "object" }, no_body_areas: { type: "boolean" }, other_limitations: { type: "array", items: { type: "string" } }, notes: { type: "array", items: { type: "string" } } }, required: ["marked_zones"] },
-    apply: (p, onChange) => {
-      const zoneDescs = p.zone_descriptions || {};
-      const notes = Array.isArray(p.notes) ? p.notes.filter(n => n && n.trim()) : [];
-      if (notes.length) {
-        const existing = (zoneDescs["_extra"] || "").trim();
-        zoneDescs["_extra"] = existing ? existing + " " + notes.join("; ") : notes.join("; ");
-      }
-      onChange({
-        marked_zones: Array.isArray(p.marked_zones) ? p.marked_zones : [],
-        zone_descriptions: zoneDescs,
-        no_body_areas: !!p.no_body_areas,
-        disabilities: Array.isArray(p.other_limitations) ? p.other_limitations : [],
-      });
-    },
-  }] },
-  5: { type: "auto", question: "Got it." },
-  6: { parts: [{
-    question: "Do you have any health conditions I should know about? For example, a history of falls, a heart condition, osteoporosis, dizziness, a recent surgery, or pregnancy. Or say none.",
-    clipMs: 4500,
-    instruction: "Return JSON { risk_factors: [strings], no_risk_factors: boolean, risk_factor_details: string }. List EVERY condition the user mentions, not just the first. For each, if it matches one of these use the EXACT text: History of falls, Recent surgery (last 6 months), Osteoporosis, Heart condition, Dizziness/Vertigo, Seizure disorder, Blood clot history, Pacemaker/defibrillator, Oxygen dependent, Dialysis, Active cancer treatment, Pregnant, Recent hospitalization. If a condition does not match any of these, still record it in risk_factor_details in the user's own words. Put any extra detail in risk_factor_details too. If they clearly say none, set no_risk_factors true and risk_factors empty.",
-    schema: { type: "object", properties: { risk_factors: { type: "array", items: { type: "string" } }, no_risk_factors: { type: "boolean" }, risk_factor_details: { type: "string" } }, required: ["risk_factors"] },
-    apply: (p, onChange) => onChange({ risk_factors: Array.isArray(p.risk_factors) ? p.risk_factors : [], no_risk_factors: !!p.no_risk_factors, risk_factor_details: p.risk_factor_details || "" }),
-  }] },
-  7: { parts: (data) => {
-      const seated = ["Bedridden", "Mostly seated", "Wheelchair user"].includes(data.activity_level);
-      const checklist = seated ? ABILITIES_CHECKLIST_GRADED_SEATED : ABILITIES_CHECKLIST_GRADED;
-      const hasConditions =
-        (data.disabilities || []).length > 0 ||
-        (data.body_limitations || []).length > 0 ||
-        Object.keys(data.pain_areas || {}).length > 0 ||
-        (data.marked_zones || []).length > 0;
-
-      const parts = [];
-
-      // Part 1: overall fitness (+ condition severity if applicable)
-      if (hasConditions) {
-        parts.push({
-          question: "Let's go through your current abilities. First, how would you describe your overall fitness right now — just starting out, light, medium, strong, or athletic? And how much do your conditions or pain affect your daily activities — not at all, a little, moderately, or severely?",
-          clipMs: 4000,
-          instruction: "Return JSON with self_reported_fitness (one of exactly: Just starting out, Light, Medium, Strong, Athletic) and condition_severity (one of exactly: Not at all, A little, Moderately, Severely). The user said: ",
-          schema: { type: "object", properties: { self_reported_fitness: { type: "string" }, condition_severity: { type: "string" } }, required: ["self_reported_fitness", "condition_severity"] },
-          apply: (p, onChange) => { const u = {}; if (p.self_reported_fitness) u.self_reported_fitness = p.self_reported_fitness; if (p.condition_severity) u.condition_severity = p.condition_severity; onChange(u); },
-        });
-      } else {
-        parts.push({
-          question: "Let's go through your current abilities. First, how would you describe your overall fitness right now — just starting out, light, medium, strong, or athletic?",
-          clipMs: 3000,
-          instruction: "Return JSON with self_reported_fitness (one of exactly: Just starting out, Light, Medium, Strong, Athletic). The user said: ",
-          schema: { type: "object", properties: { self_reported_fitness: { type: "string" } }, required: ["self_reported_fitness"] },
-          apply: (p, onChange) => { if (p.self_reported_fitness) onChange({ self_reported_fitness: p.self_reported_fitness }); },
-        });
-      }
-
-      // One part per graded ability question — asked individually
-      checklist.forEach(({ id, question, options }) => {
-        parts.push({
-          question: question + " Just say one of: " + options.join(", ") + ".",
-          clipMs: 3000,
-          instruction: 'The user is answering this question: "' + question + '" The only valid answers are: ' + options.join(", ") + '. Return JSON with a single key "' + id + '" set to the EXACT option string that best matches what the user said. The user said: ',
-          schema: { type: "object", properties: { [id]: { type: "string", enum: options } }, required: [id] },
-          apply: (p, onChange) => { if (p[id]) onChange({ current_abilities: { [id]: p[id] } }); },
-        });
-      });
-
-      return parts;
-    },
-  },
-  8: {
-    finalMessage: "All set. You can change any of your answers anytime in Settings.",
-    parts: [{
-      question: "Last one. What equipment do you have? For example: resistance bands, dumbbells, an exercise mat, a cane or walker, a wheelchair, or none.",
-      clipMs: 3500,
-      instruction: "Return JSON { equipment: [ids] } listing EVERY item the user mentions, not just the first. For each item, if it matches one of these ids use the EXACT id: none, resistance_bands, dumbbells, mat, cane_walker, wheelchair. If an item does not match any id, include it as a short lowercase label in the user's own words. Never drop an item.",
-      schema: { type: "object", properties: { equipment: { type: "array", items: { type: "string" } } }, required: ["equipment"] },
-      apply: (p, onChange) => onChange({ equipment: Array.isArray(p.equipment) ? p.equipment : [] }),
-    }],
-  },
-};
+function storeMode(mode) {
+  try {
+    localStorage.setItem(VOICE_KEY, mode);
+  } catch {
+    // Storage is not available. The choice still holds for this visit.
+  }
+}
 
 function beep(freq, when, dur) {
   try {
@@ -181,273 +69,652 @@ function beep(freq, when, dur) {
     g.connect(ctx.destination);
     o.start(t0);
     o.stop(t0 + dur + 0.02);
-  } catch (e) {}
+  } catch {
+    // No sound output. The listening state is also shown on screen.
+  }
 }
 function listenChime() { beep(660, 0, 0.14); }
 function gotItChime() { beep(880, 0, 0.1); beep(1150, 0.11, 0.12); }
 function stopChime() { beep(520, 0, 0.16); }
 
-export default function VoiceOnboarding({ step, data, onChange, onAdvance, autoVoice }) {
-  const [voiceMode, setVoiceMode] = useState(() => {
-    try { return localStorage.getItem("fitability_voice_mode") === "talk"; } catch (e) { return false; }
-  });
-  const [decided, setDecided] = useState(() => {
-    try { return !!localStorage.getItem("fitability_voice_mode"); } catch (e) { return false; }
-  });
+export default function VoiceOnboarding({
+  stepKey,
+  isFirstStep,
+  isLastStep,
+  getData,
+  onChange,
+  onAdvance,
+  onBack,
+  onVoiceModeChange,
+  saveError,
+  onRetrySave,
+}) {
+  const supported = isSpeechSupported();
+  const [voiceMode, setVoiceMode] = useState(() => readStoredMode() === "talk");
+  const [decided, setDecided] = useState(() => !!readStoredMode());
   const [showPrompt, setShowPrompt] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const [listening, setListening] = useState(false);
-  const ranStepRef = useRef(-1);
-  const promptedRef = useRef(false);
-  const introSpokenRef = useRef(false);
-  const holdTimerRef = useRef(null);
+  const [phase, setPhase] = useState("idle");
+  const [spoken, setSpoken] = useState(""); // the last line said out loud, shown as text
+  const [heard, setHeard] = useState("");
+  const [shown, setShown] = useState(null); // the answer choices for the current question
+  const [hint, setHint] = useState("");
+  const [paused, setPaused] = useState(null); // { message, kind }
+  const [soundProblem, setSoundProblem] = useState(false);
   const [holding, setHolding] = useState(false);
-  const [hintPulse, setHintPulse] = useState(true);
-  useEffect(() => {
-    setHintPulse(true);
-    const t = setTimeout(() => setHintPulse(false), 9000);
-    return () => clearTimeout(t);
-  }, [voiceMode]);
+  const [runNonce, setRunNonce] = useState(0);
 
-  const audioRef = useRef(null);
+  const propsRef = useRef({});
+  propsRef.current = { stepKey, isFirstStep, isLastStep, getData, onChange, onAdvance, onBack, onRetrySave };
+  const voiceModeRef = useRef(voiceMode);
+  const mountedRef = useRef(true);
+  const tokenRef = useRef(0);
   const speakIdRef = useRef(0);
-  const cancelledRef = useRef(false);
+  const audioRef = useRef(null);
   const speakResolveRef = useRef(null);
+  const pauseResolveRef = useRef(null);
+  const introSpokenRef = useRef(false);
+  const directionRef = useRef("forward");
+  const holdTimerRef = useRef(null);
+  const holdFiredRef = useRef(false);
+  const promptedRef = useRef(false);
+  const promptYesRef = useRef(null);
 
-  const stopAudio = () => {
-    speakIdRef.current++;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const alive = (token) => mountedRef.current && voiceModeRef.current && token === tokenRef.current;
+
+  /* ───────────── speaking ───────────── */
+
+  const stopAudio = useCallback(() => {
+    speakIdRef.current += 1;
     if (audioRef.current) {
-      try { audioRef.current.pause(); } catch (e) {}
+      try { audioRef.current.pause(); } catch { /* already stopped */ }
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
       audioRef.current = null;
     }
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch { /* no built-in voice */ }
     if (speakResolveRef.current) {
-      const r = speakResolveRef.current;
+      const resolve = speakResolveRef.current;
       speakResolveRef.current = null;
-      r();
+      resolve();
+    }
+  }, []);
+
+  const playUrl = (url) =>
+    new Promise((resolve) => {
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      let finished = false;
+      const done = (ok) => {
+        if (finished) return;
+        finished = true;
+        if (audioRef.current === audio) audioRef.current = null;
+        speakResolveRef.current = null;
+        resolve(ok);
+      };
+      speakResolveRef.current = () => done(true);
+      audio.onended = () => done(true);
+      audio.onerror = () => done(false);
+      audio.play().catch(() => done(false));
+    });
+
+  // Backup voice built into the device, used when the app's own voice cannot be loaded or played.
+  const deviceSpeak = (line) =>
+    new Promise((resolve) => {
+      const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+      if (!synth || typeof window.SpeechSynthesisUtterance !== "function") {
+        resolve(false);
+        return;
+      }
+      let finished = false;
+      let timer = null;
+      const done = (ok) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        speakResolveRef.current = null;
+        resolve(ok);
+      };
+      timer = setTimeout(() => done(true), 4000 + line.length * 90);
+      speakResolveRef.current = () => done(true);
+      try {
+        const utterance = new window.SpeechSynthesisUtterance(line);
+        utterance.onend = () => done(true);
+        utterance.onerror = () => done(false);
+        synth.speak(utterance);
+      } catch {
+        done(false);
+      }
+    });
+
+  const speak = async (text) => {
+    const line = forSpeech(text);
+    const myId = ++speakIdRef.current;
+    let url = _ttsCache[line];
+    if (!url) {
+      try {
+        const res = await withTimeout(base44.functions.invoke("openaiTTS", { text: line, voice: "nova" }), 20000);
+        url = res && res.data && res.data.url;
+        if (url) _ttsCache[line] = url;
+      } catch (e) {
+        console.error("The voice for a question could not be loaded:", e);
+      }
+    }
+    if (speakIdRef.current !== myId) return;
+    let played = false;
+    if (url) played = await playUrl(url);
+    if (!played && speakIdRef.current === myId) played = await deviceSpeak(line);
+    if (!played && speakIdRef.current === myId && mountedRef.current) setSoundProblem(true);
+  };
+
+  // Says a line out loud and shows the same words on screen.
+  const say = async (text, token) => {
+    if (!alive(token)) return;
+    setSpoken(text);
+    setPhase("speaking");
+    await speak(text);
+  };
+
+  /* ───────────── listening ───────────── */
+
+  const hear = async (maxMs, token) => {
+    if (!alive(token)) return "";
+    setPhase("listening");
+    listenChime();
+    let transcript = "";
+    try {
+      transcript = await captureOnce(maxMs, 900);
+    } catch (e) {
+      console.error("Listening failed:", e);
+      transcript = "";
+    }
+    stopChime();
+    if (alive(token)) setPhase("thinking");
+    return String(transcript || "").trim();
+  };
+
+  const finishRecording = () => {
+    try { stopCapture(); } catch { /* nothing was recording */ }
+  };
+
+  const askAi = async (prompt, schema) => {
+    try {
+      const res = await withTimeout(base44.functions.invoke("openaiChat", { prompt, response_json_schema: schema }), 20000);
+      const data = res && res.data;
+      return data && typeof data === "object" && !data.error ? data : null;
+    } catch (e) {
+      console.error("A spoken answer could not be read by the AI (using word rules instead):", e);
+      return null;
     }
   };
 
-  const speak = async (text) => {
-    const myId = ++speakIdRef.current;
-    try {
-      let url = _ttsCache[text];
-      if (!url) {
-        const res = await base44.functions.invoke("openaiTTS", { text, voice: "nova" });
-        url = res && res.data && res.data.url;
-        if (url) _ttsCache[text] = url;
+  /* ───────────── pausing ───────────── */
+
+  const resolvePause = useCallback((result) => {
+    const resolve = pauseResolveRef.current;
+    pauseResolveRef.current = null;
+    if (mountedRef.current) setPaused(null);
+    if (resolve) resolve(result);
+  }, []);
+
+  // Stops and waits for a tap. Resolves "retry", "skip", "type" or "cancelled".
+  const pause = (message, kind, token) =>
+    new Promise((resolve) => {
+      if (!alive(token)) {
+        resolve("cancelled");
+        return;
       }
-      if (!url) return;
-      if (cancelledRef.current || speakIdRef.current !== myId) return;
-      await new Promise((resolve) => {
-        speakResolveRef.current = resolve;
-        const a = new Audio(url);
-        audioRef.current = a;
-        const done = () => { speakResolveRef.current = null; if (audioRef.current === a) audioRef.current = null; resolve(); };
-        a.onended = done;
-        a.onerror = done;
-        a.play().catch(() => done());
-      });
-    } catch (e) {}
+      pauseResolveRef.current = resolve;
+      setSpoken(message);
+      setPaused({ message, kind });
+      setPhase("paused");
+    });
+
+  /* ───────────── one question ───────────── */
+
+  // Reads the understood answer back. Silence keeps it; "no" asks the question again.
+  const confirmAnswer = async (summary, token) => {
+    let line = `I heard: ${summary}. Say “no” to change it, or stay quiet to keep it.`;
+    for (let round = 0; round < 3; round++) {
+      await say(line, token);
+      if (!alive(token)) return "cancelled";
+      const reply = await hear(4500, token);
+      if (!alive(token)) return "cancelled";
+      const verdict = parseConfirm(reply);
+      if (verdict === "yes" || verdict === "no" || verdict === "back") return verdict;
+      if (verdict === "unclear") line = "Say “yes” to keep it, or “no” to change it.";
+    }
+    return "yes";
   };
 
-  const teardown = () => {
-    cancelledRef.current = true;
-    stopAudio();
-    try { stopCapture(); } catch (e) {}
-    setListening(false);
-    setBusy(false);
-    setStatus("");
+  // After two misses: offer to skip or to type. Returns a command, or { text } with a new answer.
+  const offerSkipOrType = async (part, offerLine, token) => {
+    for (let round = 0; round < 2; round++) {
+      await say(offerLine, token);
+      if (!alive(token)) return "cancelled";
+      const reply = await hear(part.listenMs || 8000, token);
+      if (!alive(token)) return "cancelled";
+      if (!reply) continue;
+      const command = parseCommand(reply);
+      if (command === "repeat") return "retry";
+      if (command) return command;
+      return { text: reply };
+    }
+    await say(STOPPED_LISTENING, token);
+    if (!alive(token)) return "cancelled";
+    return pause(STOPPED_LISTENING, "question", token);
   };
 
-  const acceptVoice = () => {
-    try { localStorage.setItem("fitability_voice_mode", "talk"); } catch (e) {}
-    cancelledRef.current = false;
-    ranStepRef.current = -1;
-    setShowPrompt(false);
-    setDecided(true);
-    setVoiceMode(true);
+  // Asks one question until it has an answer. Returns "ok", "skip", "back", "type" or "cancelled".
+  const askPart = async (part, token) => {
+    let lead = "";
+    let misses = 0;
+    let unclear = 0;
+    let carried = null;
+    for (;;) {
+      if (!alive(token)) return "cancelled";
+      let text = carried;
+      carried = null;
+      if (text === null) {
+        setShown(part.shown || null);
+        setHint(part.hint || "");
+        setHeard("");
+        await say(lead + part.question, token);
+        if (!alive(token)) return "cancelled";
+        text = await hear(part.listenMs || 8000, token);
+        if (!alive(token)) return "cancelled";
+      }
+      lead = "";
+
+      if (!text) {
+        // Not heard: ask again. After two misses, offer to skip or type.
+        misses += 1;
+        if (misses < 2) {
+          lead = "Sorry, I did not hear you. ";
+          continue;
+        }
+        misses = 0;
+        const offer = await offerSkipOrType(part, NOT_HEARD_OFFER, token);
+        if (typeof offer === "string") {
+          if (offer === "retry") continue;
+          return offer;
+        }
+        carried = offer.text;
+        continue;
+      }
+
+      const command = parseCommand(text);
+      if (command === "repeat") continue;
+      if (command) return command;
+
+      setHeard(text);
+      const value = await resolveAnswer(part, text, propsRef.current.getData(), askAi);
+      if (!alive(token)) return "cancelled";
+      if (value === undefined) {
+        unclear += 1;
+        if (unclear < 2) {
+          lead = "Sorry, I did not understand that. ";
+          continue;
+        }
+        unclear = 0;
+        const offer = await offerSkipOrType(part, NOT_UNDERSTOOD_OFFER, token);
+        if (typeof offer === "string") {
+          if (offer === "retry") continue;
+          return offer;
+        }
+        carried = offer.text;
+        continue;
+      }
+
+      const verdict = await confirmAnswer(part.readBack(value, propsRef.current.getData()), token);
+      if (verdict === "cancelled" || verdict === "back") return verdict;
+      if (verdict === "no") {
+        lead = "Okay, let's try that again. ";
+        continue;
+      }
+
+      propsRef.current.onChange(part.apply(value, propsRef.current.getData()));
+      const afterLine = part.after ? part.after(value) : "";
+      if (afterLine) {
+        await say(afterLine, token);
+        if (!alive(token)) return "cancelled";
+      }
+      return "ok";
+    }
   };
-  const declineVoice = () => {
-    try { localStorage.setItem("fitability_voice_mode", "tap"); } catch (e) {}
-    teardown();
-    setShowPrompt(false);
-    setDecided(true);
+
+  /* ───────────── one step ───────────── */
+
+  const switchToTyping = useCallback(() => {
+    storeMode("tap");
+    voiceModeRef.current = false;
     setVoiceMode(false);
+    setShowPrompt(false);
+    setDecided(true);
     setHolding(false);
+  }, []);
+
+  const startVoice = useCallback(() => {
+    storeMode("talk");
+    setShowPrompt(false);
+    setDecided(true);
+    voiceModeRef.current = true;
+    setVoiceMode(true);
+  }, []);
+
+  const runStep = async (token) => {
+    const key = propsRef.current.stepKey;
+    if (!introSpokenRef.current) {
+      introSpokenRef.current = true;
+      await say(INTRO, token);
+      if (!alive(token)) return;
+    }
+
+    if (key === "limitations") {
+      // The spoken body question already collected a description for each area.
+      if (directionRef.current === "back") propsRef.current.onBack();
+      else propsRef.current.onAdvance();
+      return;
+    }
+
+    const done = [];
+    if (directionRef.current === "back") {
+      // "Go back" from the next step lands on this step's last question.
+      const before = buildParts(key, propsRef.current.getData());
+      before.slice(0, -1).forEach((p) => done.push(p.id));
+    }
+    directionRef.current = "forward";
+
+    for (;;) {
+      const parts = buildParts(key, propsRef.current.getData());
+      const part = parts.find((p) => !done.includes(p.id));
+      if (!part) break;
+      const result = await askPart(part, token);
+      if (result === "cancelled") return;
+      if (result === "type") {
+        await say("Okay. Voice questions are off. You can answer on the screen now.", token);
+        if (alive(token)) switchToTyping();
+        return;
+      }
+      if (result === "back") {
+        if (done.length) {
+          done.pop();
+          continue;
+        }
+        if (!propsRef.current.isFirstStep) {
+          directionRef.current = "back";
+          propsRef.current.onBack();
+          return;
+        }
+        await say("This is the first question.", token);
+        if (!alive(token)) return;
+        continue;
+      }
+      if (result === "skip") {
+        await say("Okay, skipped.", token);
+        if (!alive(token)) return;
+      }
+      done.push(part.id);
+    }
+
+    setShown(null);
+    setHint("");
+    setHeard("");
+    if (propsRef.current.isLastStep) {
+      await say("That was the last question. Saving your answers now. You can change them later in Settings.", token);
+      if (!alive(token)) return;
+    } else {
+      gotItChime();
+    }
+    setPhase("idle");
+    propsRef.current.onAdvance();
   };
 
-  const finishRecording = () => { if (listening) { try { stopCapture(); } catch (e) {} setListening(false); } };
+  // Start the questions for the current step. Changing step, turning voice off or
+  // leaving the page cancels whatever was being said or recorded.
+  useEffect(() => {
+    if (!voiceMode || !supported) return undefined;
+    const token = ++tokenRef.current;
+    runStep(token).catch(async (e) => {
+      console.error("Voice onboarding stopped:", e);
+      if (!alive(token)) return;
+      const result = await pause(
+        "Something went wrong with the voice questions. Tap anywhere on the screen to try again.",
+        "question",
+        token
+      );
+      if (result === "type") switchToTyping();
+      else if (result !== "cancelled" && mountedRef.current) setRunNonce((n) => n + 1);
+    });
+    return () => {
+      tokenRef.current += 1;
+      stopAudio();
+      try { stopCapture(); } catch { /* nothing was recording */ }
+      resolvePause("cancelled");
+      setPhase("idle");
+    };
+  }, [voiceMode, stepKey, supported, runNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A failed save is spoken too, and one tap anywhere tries again.
+  useEffect(() => {
+    if (!voiceMode || !supported || !saveError) return undefined;
+    const token = tokenRef.current;
+    let cancelled = false;
+    (async () => {
+      await say(saveError.replace("tap Try again", "tap anywhere on the screen to try again"), token);
+      if (cancelled || !alive(token)) return;
+      const result = await pause("Your answers could not be saved yet. Tap anywhere on the screen to try again.", "save", token);
+      if (result === "retry" && !cancelled) propsRef.current.onRetrySave();
+    })();
+    return () => { cancelled = true; };
+  }, [saveError, voiceMode, supported]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (onVoiceModeChange) onVoiceModeChange(voiceMode && supported);
+  }, [voiceMode, supported]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ───────────── turning voice on and off ───────────── */
+
+  // Offer voice once, on the first question of a first-time onboarding.
+  useEffect(() => {
+    if (!supported || promptedRef.current || decided) return;
+    if (!(isFirstStep && stepKey === "veteran")) return;
+    promptedRef.current = true;
+    setShowPrompt(true);
+  }, [supported, decided, isFirstStep, stepKey]);
+
+  useEffect(() => {
+    if (showPrompt) promptYesRef.current?.focus();
+  }, [showPrompt]);
+
+  useEffect(() => () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+  }, []);
+
+  const toggleMode = () => {
+    if (voiceModeRef.current) switchToTyping();
+    else startVoice();
+  };
+
+  // A plain tap switches. Holding for 3 seconds still works as a shortcut.
   const startHold = () => {
+    holdFiredRef.current = false;
     setHolding(true);
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = setTimeout(() => { setHolding(false); if (voiceMode) { declineVoice(); } else { acceptVoice(); } }, 3000);
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
+      holdFiredRef.current = true;
+      setHolding(false);
+      toggleMode();
+    }, 3000);
   };
   const cancelHold = () => {
     setHolding(false);
-    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
-  };
-
-  useEffect(() => {
-    if (!isSpeechSupported()) return;
-    if (promptedRef.current || decided || step !== 0) return;
-    promptedRef.current = true;
-    setShowPrompt(true);
-  }, [step, decided]);
-
-  useEffect(() => {
-    if (autoVoice && !decided) { setDecided(true); setVoiceMode(true); }
-  }, [autoVoice, decided]);
-
-  const runStep = async () => {
-    const cfg = VOICE_STEPS[step];
-    if (!cfg) return;
-    setBusy(true);
-    try {
-      if (!introSpokenRef.current) {
-        introSpokenRef.current = true;
-        await speak("I'll ask each question out loud. Answer by speaking. When you are done talking, tap anywhere on the screen.");
-      }
-      if (cancelledRef.current) { setBusy(false); return; }
-      if (cfg.type === "auto") {
-        if (cfg.question) { setStatus("Speaking..."); await speak(cfg.question); }
-        if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-        setStatus(""); setBusy(false);
-        if (onAdvance) onAdvance();
-        return;
-      }
-      if (cfg.type === "manual") {
-        setStatus("Speaking...");
-        await speak(cfg.question);
-        if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-        setStatus("Listening...");
-        listenChime();
-        setListening(true);
-        const t = await captureOnce(20000);
-        setListening(false);
-        stopChime();
-        if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-        const low = (t || "").toLowerCase();
-        setStatus("");
-        setBusy(false);
-        if (low.includes("next") || low.includes("continue") || low.includes("done")) { if (onAdvance) onAdvance(); }
-        else { ranStepRef.current = -1; }
-        return;
-      }
-
-      let localData = { ...data };
-      const wrappedOnChange = (updates) => {
-        if (updates.current_abilities) {
-          updates = { ...updates, current_abilities: { ...(localData.current_abilities || {}), ...updates.current_abilities } };
-        }
-        if (updates.veteran_details) {
-          updates = { ...updates, veteran_details: { ...(localData.veteran_details || {}), ...updates.veteran_details } };
-        }
-        localData = { ...localData, ...updates };
-        onChange(updates);
-      };
-      const parts = typeof cfg.parts === "function" ? cfg.parts(localData) : (cfg.parts || []);
-      for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        if (part.condition && !part.condition(localData)) continue;
-        let transcript = "";
-        for (let attempt = 0; attempt < 2 && !transcript; attempt++) {
-          setStatus("Speaking...");
-          const q = typeof part.question === "function" ? part.question(localData) : part.question;
-          await speak(attempt === 0 ? q : "Sorry, I did not catch that. " + q);
-          if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-          setStatus("Listening...");
-          listenChime();
-          setListening(true);
-          transcript = await captureOnce(25000);
-          setListening(false);
-          stopChime();
-          if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-        }
-        if (!transcript) continue;
-        setStatus("Heard: " + transcript);
-        let parsed = part.mapLocal ? part.mapLocal(transcript) : null;
-        if (!parsed) {
-          try {
-            const prompt = part.buildPrompt ? part.buildPrompt(transcript, localData) : (part.instruction + " The user said: " + transcript);
-            const res = await base44.functions.invoke("openaiChat", { prompt, response_json_schema: part.schema });
-            parsed = res && res.data ? res.data : null;
-          } catch (e) {}
-        }
-        if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-        if (parsed) part.apply(parsed, wrappedOnChange);
-      }
-
-      if (cfg.finalMessage) { await speak(cfg.finalMessage); }
-      else { gotItChime(); }
-      if (cancelledRef.current) { setBusy(false); setStatus(""); return; }
-      setStatus("");
-      setBusy(false);
-      if (onAdvance) onAdvance();
-    } catch (e) {
-      setStatus("");
-      setBusy(false);
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
     }
   };
-
-  useEffect(() => {
-    if (voiceMode && VOICE_STEPS[step] && !busy && ranStepRef.current !== step) {
-      ranStepRef.current = step;
-      runStep();
+  const handleToggleClick = () => {
+    if (holdFiredRef.current) {
+      // The hold already switched. Do not switch back on release.
+      holdFiredRef.current = false;
+      return;
     }
-  }, [voiceMode, step, busy]);
+    toggleMode();
+  };
+  const holdHandlers = {
+    onPointerDown: startHold,
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+    onClick: handleToggleClick,
+  };
 
-  useEffect(() => {
-    if (!voiceMode) teardown();
-  }, [voiceMode]);
-
-  useEffect(() => {
-    return () => teardown();
-  }, []);
-
-  if (!isSpeechSupported()) return null;
+  if (!supported) return null;
 
   return (
     <>
       {showPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="hf-title" className="bg-card rounded-2xl p-6 max-w-sm w-full text-center shadow-xl border border-border">
-            <Mic className="w-10 h-10 mx-auto text-primary mb-3" />
-            <h2 id="hf-title" className="text-lg font-bold mb-2 text-foreground">Set up hands-free?</h2>
-            <p className="text-sm text-muted-foreground mb-5">I can read each question out loud and you answer by speaking — no typing. You can switch to tapping anytime.</p>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hf-title"
+            aria-describedby="hf-text"
+            className="bg-card rounded-2xl p-6 max-w-sm w-full text-center shadow-xl border border-border"
+          >
+            <Mic className="w-10 h-10 mx-auto text-primary mb-3" aria-hidden="true" />
+            <h2 id="hf-title" className="text-lg font-bold mb-2 text-foreground">Answer by voice?</h2>
+            <p id="hf-text" className="text-sm text-muted-foreground mb-5">
+              I can read each question out loud and you answer by speaking. Every question is also shown as text. You can switch to typing at any time.
+            </p>
             <div className="flex gap-3">
-              <button onClick={acceptVoice} className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-semibold">Yes, let us talk</button>
-              <button onClick={declineVoice} className="flex-1 py-3 rounded-xl border border-border font-semibold text-foreground">No, I will tap</button>
+              <button
+                ref={promptYesRef}
+                type="button"
+                onClick={startVoice}
+                className="flex-1 min-h-11 py-3 rounded-xl bg-primary text-primary-foreground font-semibold"
+              >
+                Yes, use my voice
+              </button>
+              <button
+                type="button"
+                onClick={switchToTyping}
+                className="flex-1 min-h-11 py-3 rounded-xl border border-border font-semibold text-foreground"
+              >
+                No, I will tap
+              </button>
             </div>
           </div>
         </div>
       )}
+
       {!voiceMode && (
-        <div className="mb-4 flex items-center gap-3">
-          <button type="button" onPointerDown={startHold} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} className={"inline-flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium border select-none transition-shadow " + (holding ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border") + (hintPulse ? " animate-pulse ring-2 ring-primary/60" : "")}>
-            <Mic className="w-4 h-4" />
-            {holding ? "Keep holding…" : "Hold to enter audio assist"}
+        <div className="mb-4">
+          <button
+            type="button"
+            {...holdHandlers}
+            className={
+              "inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-medium border select-none " +
+              (holding ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border")
+            }
+          >
+            <Mic className="w-4 h-4" aria-hidden="true" />
+            {holding ? "Keep holding…" : "Answer by voice instead"}
           </button>
         </div>
       )}
+
       {voiceMode && (
         <>
-          {listening && (
-            <div onClick={finishRecording} role="button" aria-label="Tap anywhere on the screen when you are done talking" className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/80 p-6 text-center cursor-pointer">
-              <Mic className="w-20 h-20 text-primary animate-pulse" />
-              <p className="mt-6 text-xl font-bold text-foreground">Listening…</p>
-              <p className="mt-2 text-base text-muted-foreground">Tap anywhere on the screen when you're done talking</p>
+          <section aria-label="Voice questions" className="mb-5 rounded-2xl border-2 border-primary/40 bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Mic className="w-4 h-4 text-primary" aria-hidden="true" /> Voice questions are on
+              </p>
+              <button
+                type="button"
+                {...holdHandlers}
+                className={
+                  "inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-full text-sm font-medium border select-none " +
+                  (holding ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border")
+                }
+              >
+                <Keyboard className="w-4 h-4" aria-hidden="true" />
+                {holding ? "Keep holding…" : "Switch to typing"}
+              </button>
+            </div>
+            <p role="status" aria-live="polite" className="text-sm font-semibold text-primary min-h-5">
+              {PHASE_LABELS[phase] || ""}
+            </p>
+            {spoken && <p className="text-base text-foreground leading-relaxed">{spoken}</p>}
+            {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+            {shown && shown.length > 0 && (
+              <ul aria-label="Answers you can say" className="flex flex-wrap gap-2">
+                {shown.map((option) => (
+                  <li key={option} className="px-3 py-1 rounded-full border border-border text-sm text-foreground">{option}</li>
+                ))}
+              </ul>
+            )}
+            {heard && <p className="text-sm text-foreground">You said: “{heard}”</p>}
+            {soundProblem && (
+              <p role="alert" className="text-sm text-destructive">
+                The voice could not play. Each question is shown here as text. Check that your sound is on, or tap “Switch to typing”.
+              </p>
+            )}
+          </section>
+
+          {phase === "listening" && (
+            <button
+              type="button"
+              onClick={finishRecording}
+              className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/95 p-6 text-center"
+            >
+              <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
+              <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
+              {spoken && <span className="mt-3 text-base text-foreground">{spoken}</span>}
+              <span className="mt-4 text-base text-muted-foreground">Tap anywhere on the screen when you are done talking.</span>
+            </button>
+          )}
+
+          {paused && (
+            <div className="fixed inset-0 z-40 flex flex-col bg-background/95">
+              <button
+                type="button"
+                onClick={() => resolvePause("retry")}
+                className="flex-1 flex flex-col items-center justify-center p-6 text-center"
+              >
+                <span className="text-xl font-bold text-foreground">Paused</span>
+                <span className="mt-3 text-base text-foreground">{paused.message}</span>
+                <span className="mt-4 text-base font-semibold text-primary">Tap here to try again</span>
+              </button>
+              {paused.kind !== "save" && (
+                <div className="p-4 grid grid-cols-2 gap-3 border-t border-border">
+                  <button
+                    type="button"
+                    onClick={() => resolvePause("skip")}
+                    className="min-h-11 rounded-xl border border-border font-semibold text-sm text-foreground"
+                  >
+                    Skip this question
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resolvePause("type")}
+                    className="min-h-11 rounded-xl border border-border font-semibold text-sm text-foreground"
+                  >
+                    Type instead
+                  </button>
+                </div>
+              )}
             </div>
           )}
-          <div className="fixed top-3 right-3 z-50 flex items-center gap-2">
-            {status ? <span className="text-xs text-muted-foreground bg-card/90 px-2 py-1 rounded-full border border-border">{status}</span> : null}
-            <button type="button" onClick={() => { if (listening) finishRecording(); }} onPointerDown={startHold} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} className={"inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium border select-none transition-shadow " + (holding ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border") + (hintPulse ? " animate-pulse ring-2 ring-primary/60" : "")}>
-              <Mic className="w-4 h-4" />
-              {holding ? "Keep holding…" : "Hold to switch to typing"}
-            </button>
-          </div>
         </>
       )}
     </>
