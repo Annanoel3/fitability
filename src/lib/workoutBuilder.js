@@ -1,0 +1,386 @@
+// Builds a workout ONLY from exercises in the checked library.
+//
+// 1. The library is filtered with the person's limits (src/lib/exerciseTags.js).
+// 2. The exercises that fit best are numbered and offered to the AI, which only chooses which
+//    ones, in what order, and how many sets and reps. It cannot add exercises or change the
+//    wording: every name, step and safety note comes from the library record.
+// 3. If the AI call fails or returns something unusable, the same list is used to build a
+//    workout without it, so the person always gets one.
+
+import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
+import { exerciseAllowed, audienceKeysFor, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
+
+const TYPE_CATEGORIES = {
+  strength: ["Strength"],
+  cardio: ["Cardio"],
+  flexibility: ["Flexibility", "Recovery"],
+  balance: ["Balance"],
+};
+const MAIN_CATEGORIES = ["Strength", "Cardio", "Balance", "Flexibility", "Recovery"];
+const WARMUP_CATEGORIES = ["Warmup", "Breathing", "Flexibility"];
+const COOLDOWN_CATEGORIES = ["Cooldown", "Breathing", "Flexibility", "Recovery"];
+
+// Hardest level offered for each intensity the person picks.
+const INTENSITY = {
+  gentle: { maxRank: 1, count: 4, label: "Gentle" },
+  easy: { maxRank: 2, count: 5, label: "Easy" },
+  moderate: { maxRank: 3, count: 5, label: "Moderate" },
+  challenging: { maxRank: 4, count: 6, label: "Challenging" },
+};
+
+const LOW_ENERGY = /\b(low|exhausted|tired|bad|drained|very low)\b/i;
+const HARD_DAY = /\b(pain|rough|bad|struggling|sore|low)\b/i;
+
+function norm(name) {
+  return String(name || "").toLowerCase().replace(/^[a-z]{1,8}:\s*/, "").replace(/\s+/g, " ").trim();
+}
+
+export function buildContext(profile, extra = {}) {
+  const tags = buildUserTags(profile);
+  return {
+    ...tags,
+    conditions: audienceKeysFor(tags.conditions, tags.restriction),
+    profileConditions: tags.conditions,
+    equipment: userEquipment(profile, tags.conditions),
+    hiddenIds: extra.hiddenIds || new Set(),
+    floor: getDifficultyFloor(profile, tags.restriction),
+  };
+}
+
+function wantedCategories(prefs) {
+  const types = Array.isArray(prefs?.workoutTypes) ? prefs.workoutTypes : [];
+  if (types.length === 0 || types.includes("mixed")) return MAIN_CATEGORIES;
+  const set = new Set();
+  types.forEach((t) => (TYPE_CATEGORIES[t] || []).forEach((c) => set.add(c)));
+  return set.size ? [...set] : MAIN_CATEGORIES;
+}
+
+function intensityFor(prefs, checkin, ctx) {
+  const key = INTENSITY[prefs?.intensity] ? prefs.intensity : "easy";
+  let { maxRank, count } = INTENSITY[key];
+  const lowEnergy = LOW_ENERGY.test(String(checkin?.energy || ""));
+  const hardDay = HARD_DAY.test(String(checkin?.mood || ""));
+  if (lowEnergy || hardDay) { maxRank = Math.max(1, maxRank - 1); count = Math.max(3, count - 1); }
+  if (ctx.noPush) maxRank = Math.min(maxRank, 3);
+  return { key, maxRank, count, label: INTENSITY[key].label, easedForToday: lowEnergy || hardDay };
+}
+
+const GOAL_HINTS = {
+  "Build strength": { cat: ["Strength"] },
+  "Lose weight": { cat: ["Cardio"] },
+  "Increase stamina": { cat: ["Cardio"] },
+  "Better heart health": { cat: ["Cardio"], tag: ["heart_safe"] },
+  "Improve mobility": { cat: ["Flexibility"], tag: ["joint_mobility"] },
+  "Improve flexibility": { cat: ["Flexibility"], tag: ["joint_mobility"] },
+  "Improve balance": { cat: ["Balance"], tag: ["balance_training"] },
+  "Fall prevention": { cat: ["Balance"], tag: ["fall_prevention"] },
+  "Reduce pain": { tag: ["chronic_pain", "joint_mobility"] },
+  "Walk farther": { tag: ["lower_body_focus", "fall_prevention"] },
+  "Stand longer": { tag: ["lower_body_focus"] },
+  "Wheelchair fitness": { tag: ["wheelchair_user", "upper_body_focus"] },
+  "Improve independence": { tag: ["fall_prevention", "lower_body_focus", "upper_body_focus"] },
+  "Better daily functioning": { tag: ["fall_prevention", "general_fitness"] },
+};
+
+function scoreExercise(ex, ctx, goals, level, recent) {
+  let s = 0;
+  const suit = Array.isArray(ex.suitable_for_tags) ? ex.suitable_for_tags : [];
+  s += Math.min(6, suit.filter((t) => ctx.capability.has(t)).length * 2);
+  goals.forEach((g) => {
+    const h = GOAL_HINTS[g];
+    if (!h) return;
+    if (h.cat && h.cat.includes(ex.category)) s += 2;
+    if (h.tag && h.tag.some((t) => suit.includes(t))) s += 2;
+  });
+  const rank = DIFFICULTY_RANK[ex.difficulty] || 1;
+  const target = Math.min(level.maxRank, Math.max(1, Math.round(ctx.floor)));
+  s += 3 - Math.min(3, Math.abs(rank - target) * 1.5);
+  if (!recent.has(norm(ex.name))) s += 2;
+  if (!(ex.equipment_tags || []).some((e) => e !== "chair" && e !== "wall")) s += 1;
+  if ((ex.audience || []).length > 0) s += 1; // a version written for this person's group
+  if (ex.is_custom) s += 1;
+  return s;
+}
+
+// Keeps one exercise per movement (many library versions share a movement) and a mix of categories.
+function pickVaried(sorted, count, categories) {
+  const out = [];
+  const seen = new Set();
+  const perCat = {};
+  const capPerCat = Math.max(2, Math.ceil(count / Math.max(1, categories.length)) + 1);
+  for (const ex of sorted) {
+    if (out.length >= count) break;
+    const key = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    if (seen.has(key)) continue;
+    if ((perCat[ex.category] || 0) >= capPerCat) continue;
+    seen.add(key); perCat[ex.category] = (perCat[ex.category] || 0) + 1;
+    out.push(ex);
+  }
+  for (const ex of sorted) {
+    if (out.length >= count) break;
+    const key = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(ex);
+  }
+  return out;
+}
+
+export function selectPools(library, ctx, prefs, checkin, recentNames, goals) {
+  const level = intensityFor(prefs, checkin, ctx);
+  const recent = new Set((recentNames || []).map(norm));
+  const allowed = (library || []).filter((ex) => exerciseAllowed(ex, ctx, { forWorkout: true }));
+  const withinLevel = (ex) => (DIFFICULTY_RANK[ex.difficulty] || 1) <= level.maxRank;
+  const cats = wantedCategories(prefs);
+  const byScore = (list) => list
+    .map((ex) => ({ ex, s: scoreExercise(ex, ctx, goals || [], level, recent) }))
+    .sort((a, b) => b.s - a.s || String(a.ex.name).localeCompare(String(b.ex.name)))
+    .map((x) => x.ex);
+
+  let main = allowed.filter((ex) => cats.includes(ex.category) && withinLevel(ex));
+  let widened = false;
+  if (main.length < 3) { main = allowed.filter((ex) => MAIN_CATEGORIES.includes(ex.category) && withinLevel(ex)); widened = true; }
+  if (main.length < 3) main = allowed.filter((ex) => MAIN_CATEGORIES.includes(ex.category));
+  main = byScore(main);
+
+  const gentle = (ex) => (DIFFICULTY_RANK[ex.difficulty] || 1) <= 2;
+  const warm = byScore(allowed.filter((ex) => WARMUP_CATEGORIES.includes(ex.category) && gentle(ex)
+    && (ex.category !== "Flexibility" || (ex.suitable_for_tags || []).includes("joint_mobility"))));
+  const cool = byScore(allowed.filter((ex) => COOLDOWN_CATEGORIES.includes(ex.category) && gentle(ex)));
+  return { level, main, warm, cool, widened, categories: cats, allowedCount: allowed.length };
+}
+
+// ───────── numbers: sets, reps, time ─────────
+
+function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+function dose(ex, ask, ctx, level) {
+  const defSets = Number(ex.default_sets) || 2;
+  const defReps = Number(ex.default_reps) || 0;
+  const defSecs = Number(ex.default_duration_seconds) || 0;
+  const timed = defSecs > 0 && !defReps;
+  const veryLow = ctx.restriction.has("very_low_mobility") || ctx.restriction.has("bedridden");
+
+  let maxSets = veryLow ? 2 : 4;
+  if (ctx.noPush) maxSets = Math.min(maxSets, Math.max(1, defSets));
+  let sets = Number(ask?.sets) > 0 ? Math.round(Number(ask.sets)) : defSets;
+  if (!(Number(ask?.sets) > 0)) {
+    if (level.key === "gentle" || level.easedForToday) sets = Math.max(1, defSets - 1);
+    if (level.key === "challenging" && !ctx.noPush) sets = defSets + 1;
+  }
+  sets = clamp(sets, 1, maxSets);
+
+  if (timed) {
+    const long = ex.category === "Cardio" && defSecs >= 300;
+    const maxSecs = ctx.noPush ? defSecs : (long ? Math.min(1800, defSecs * 2) : Math.min(120, Math.max(defSecs * 2, 30)));
+    const minSecs = long ? 120 : Math.min(10, defSecs);
+    let secs = Number(ask?.duration_seconds) > 0 ? Math.round(Number(ask.duration_seconds)) : defSecs;
+    if (!(Number(ask?.duration_seconds) > 0) && (level.key === "gentle" || level.easedForToday)) secs = Math.round(defSecs * 0.7);
+    return { sets: long ? 1 : sets, reps: null, duration_seconds: clamp(secs, minSecs, maxSecs) };
+  }
+  const base = defReps || 10;
+  const maxReps = ctx.noPush ? base : Math.min(30, Math.max(base * 2, 12));
+  let reps = Number(ask?.reps) > 0 ? Math.round(Number(ask.reps)) : base;
+  if (!(Number(ask?.reps) > 0) && (level.key === "gentle" || level.easedForToday)) reps = Math.max(3, Math.round(base * 0.7));
+  return { sets, reps: clamp(reps, Math.min(3, base), maxReps), duration_seconds: null };
+}
+
+function toItem(ex, ask, ctx, level) {
+  const d = dose(ex, ask, ctx, level);
+  return {
+    exercise_id: ex.id,
+    name: ex.name,
+    description: ex.description || "",
+    instructions: ex.instructions || "",
+    modifications: ex.modifications || "",
+    safety_notes: ex.safety_notes || "",
+    position: ex.position || "",
+    category: ex.category || "",
+    difficulty: ex.difficulty || "",
+    muscles_used: Array.isArray(ex.muscles_used) ? ex.muscles_used : [],
+    equipment: (ex.equipment_tags || []).map((e) => EQUIPMENT_LABELS[e] || String(e).replace(/_/g, " ")),
+    diagram_url: ex.diagram_url || "",
+    added_by_you: ex.is_custom === true,
+    ...d,
+  };
+}
+
+function section(ex, fallbackName, fallbackText) {
+  if (!ex) return { name: fallbackName, duration_minutes: 3, instructions: fallbackText };
+  const safety = ex.safety_notes ? "\n" + ex.safety_notes : "";
+  return {
+    exercise_id: ex.id,
+    name: ex.name,
+    duration_minutes: 3,
+    instructions: (ex.instructions || fallbackText) + "\nDo this gently for about 3 minutes. Rest whenever you need to." + safety,
+  };
+}
+
+function estimateMinutes(items) {
+  let secs = 360; // warm-up and cool-down
+  items.forEach((it) => {
+    const work = it.duration_seconds ? it.duration_seconds : (it.reps || 10) * 4;
+    secs += (it.sets || 1) * (work + 30);
+  });
+  return Math.max(5, Math.round(secs / 60));
+}
+
+const TITLES = {
+  strength: "Strength session", cardio: "Heart and stamina session", flexibility: "Stretch and mobility session",
+  balance: "Balance session", mixed: "Mixed session",
+};
+
+function defaultTitle(prefs, level) {
+  const types = Array.isArray(prefs?.workoutTypes) ? prefs.workoutTypes : [];
+  const t = types.length === 1 ? types[0] : "mixed";
+  return level.label + " " + (TITLES[t] || TITLES.mixed).toLowerCase();
+}
+
+// Easier exercises first, and no two in a row from the same category where that can be avoided.
+function orderForFlow(list) {
+  const sorted = [...list].sort((a, b) => (DIFFICULTY_RANK[a.difficulty] || 1) - (DIFFICULTY_RANK[b.difficulty] || 1));
+  const out = [];
+  while (sorted.length) {
+    const last = out[out.length - 1];
+    let i = sorted.findIndex((e) => !last || e.category !== last.category);
+    if (i < 0) i = 0;
+    out.push(sorted.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+function assemble({ picks, pools, ctx, prefs, title, description, usedAi }) {
+  const { level, warm, cool } = pools;
+  const used = new Set(picks.map((p) => p.ex.id));
+  const warmEx = warm.find((e) => !used.has(e.id));
+  if (warmEx) used.add(warmEx.id);
+  const coolEx = cool.find((e) => !used.has(e.id));
+  const items = picks.map((p) => toItem(p.ex, p.ask, ctx, level));
+  const notes = ["Every exercise comes from the checked library and fits the limits in your profile."];
+  if (level.easedForToday) notes.push("Today's session is lighter because of your check-in.");
+  if (pools.widened) notes.push("There were not enough exercises of the type you chose that fit your profile, so other types were added.");
+  return {
+    title: (title || "").trim() || defaultTitle(prefs, level),
+    description: (description || "").trim() || "Go at your own pace. Stop if anything hurts.",
+    total_duration_minutes: estimateMinutes(items),
+    difficulty_level: level.label,
+    warmup: section(warmEx, "Gentle warm-up", "Breathe slowly. Move your arms, legs or shoulders gently in whatever way is comfortable for you."),
+    exercises: items,
+    cooldown: section(coolEx, "Cool-down", "Sit or lie comfortably. Breathe slowly in through your nose and out through your mouth."),
+    safety_review: notes.join(" "),
+    built_with_ai: usedAi === true,
+  };
+}
+
+// A workout built without the AI.
+export function buildWithoutAi(pools, ctx, prefs) {
+  const picks = orderForFlow(pickVaried(pools.main, pools.level.count, pools.categories)).map((ex) => ({ ex, ask: null }));
+  if (picks.length === 0) return null;
+  return assemble({ picks, pools, ctx, prefs, usedAi: false });
+}
+
+// ───────── the AI's part ─────────
+
+function limitsInWords(ctx) {
+  const words = [...ctx.restriction].map((t) => RESTRICTION_LABELS[t]).filter(Boolean);
+  return words.length ? words.join("; ") : "none";
+}
+
+export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
+  const p = profile || {};
+  const offered = pickVaried(pools.main, 45, pools.categories);
+  const lines = offered.map((ex, i) => {
+    const d = ex.default_duration_seconds && !ex.default_reps
+      ? (ex.default_sets || 1) + " x " + ex.default_duration_seconds + " sec"
+      : (ex.default_sets || 2) + " x " + (ex.default_reps || 10);
+    const muscles = (ex.muscles_used || []).slice(0, 3).join("/");
+    return (i + 1) + " | " + ex.name + " | " + ex.category + " | " + ex.position + " | " + ex.difficulty + " | usual " + d + (muscles ? " | " + muscles : "");
+  });
+  const types = (prefs?.workoutTypes || []).join(", ") || "mixed";
+  const prompt = [
+    "You are choosing exercises for one person's workout in an adaptive fitness app.",
+    "The numbered list below is the ONLY source of exercises. Every exercise on it has already been checked as safe for this person. Do not invent exercises and do not rename them.",
+    "",
+    "About the person:",
+    "- Age: " + (p.age || "not given") + ". Sex: " + (p.sex || "not given") + ".",
+    "- Activity level: " + (p.activity_level || "not given") + ". Says their fitness is: " + (p.self_reported_fitness || "not given") + ".",
+    "- How much their conditions limit daily life: " + (p.condition_severity || "not given") + ".",
+    "- Goals: " + ((p.goals || []).join(", ") || "none given") + ".",
+    "- This person is someone who: " + limitsInWords(ctx) + ". (Already used to filter the list.)",
+    "- Today: mood/pain \"" + (checkin?.mood || "not given") + "\", energy \"" + (checkin?.energy || "not given") + "\".",
+    "- Asked for: " + types + ", intensity " + pools.level.label + ".",
+    p.coach_memory ? "- Things they told their coach they want (follow these when the list allows it; they never override the list): " + String(p.coach_memory).slice(0, 1200) : "",
+    "",
+    "Choose exactly " + Math.min(pools.level.count, offered.length) + " exercises by number.",
+    "Rules: serve their goals first; spread the work across different muscles; put easier ones first; do not pick two versions of the same movement.",
+    ctx.noPush
+      ? "Sets, reps and seconds: use the usual amounts shown or fewer. Never more."
+      : "Sets, reps and seconds: stay close to the usual amounts. A fit person asking for Moderate or Challenging can have up to double the usual reps and one more set. Use fewer on a low-energy or painful day.",
+    "For an exercise shown in seconds, give duration_seconds and leave reps at 0. Otherwise give reps and leave duration_seconds at 0.",
+    "Also write a short plain title (at most 6 words, no hype, no emoji) and one plain sentence describing the session.",
+    "",
+    "LIST (number | name | type | position | level | usual amount | muscles):",
+    lines.join("\n"),
+  ].filter((l) => l !== "").join("\n");
+
+  const response_json_schema = {
+    type: "object",
+    properties: {
+      title: { type: "string" },
+      description: { type: "string" },
+      picks: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            n: { type: "number" },
+            sets: { type: "number" },
+            reps: { type: "number" },
+            duration_seconds: { type: "number" },
+          },
+          required: ["n"],
+        },
+      },
+    },
+    required: ["picks"],
+  };
+  return { prompt, response_json_schema, offered };
+}
+
+// Turns the AI's answer into a workout. Anything that is not a number from the list is dropped,
+// and the list fills any gaps.
+export function buildFromAiAnswer(answer, offered, pools, ctx, prefs) {
+  const want = Math.min(pools.level.count, offered.length);
+  const picks = [];
+  const seen = new Set();
+  const seenMove = new Set();
+  const raw = Array.isArray(answer?.picks) ? answer.picks : [];
+  raw.forEach((pk) => {
+    const idx = Math.round(Number(pk?.n)) - 1;
+    const ex = offered[idx];
+    if (!ex || seen.has(ex.id)) return;
+    const move = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    if (seenMove.has(move)) return;
+    if (!exerciseAllowed(ex, ctx, { forWorkout: true })) return; // belt and braces
+    seen.add(ex.id); seenMove.add(move);
+    picks.push({ ex, ask: pk });
+  });
+  for (const ex of pools.main) {
+    if (picks.length >= want) break;
+    const move = norm(ex.name).replace(/\(.*?\)/g, "").trim();
+    if (seen.has(ex.id) || seenMove.has(move)) continue;
+    seen.add(ex.id); seenMove.add(move);
+    picks.push({ ex, ask: null });
+  }
+  if (picks.length === 0) return null;
+  const clean = (s, max) => String(s || "").replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF]/gu, "").replace(/\s+/g, " ").trim().slice(0, max);
+  return assemble({
+    picks: picks.slice(0, Math.max(want, 3)),
+    pools, ctx, prefs,
+    title: clean(answer?.title, 60),
+    description: clean(answer?.description, 200),
+    usedAi: raw.length > 0,
+  });
+}
+
+export { difficultyAllowed };
