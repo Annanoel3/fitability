@@ -61,7 +61,8 @@ export default async function (req) {
     const { type, extension } = audioType(mimeType);
     const form = new FormData();
     form.append('file', new File([bytes], safeFilename(filename, extension), { type }));
-    form.append('model', 'whisper-1');
+    // GPT Transcribe replaces whisper-1, which OpenAI shuts down on Feb 26, 2027 (owner's choice, Dec 20, 2026).
+    form.append('model', 'gpt-transcribe');
     const result = await openaiForm('/audio/transcriptions', form, 90000);
     return jsonAnswer({ text: (result && typeof result.text === 'string') ? result.text : '' });
   } catch (error) {
