@@ -7,7 +7,8 @@ const DELETED = [
   "Your workouts and workout history.",
   "Your pain, mood and energy check-ins.",
   "Your progress logs and symptom logs.",
-  "Your saved workouts and the list of exercises you removed.",
+  "Your saved workouts, the exercises you made yourself and the list of exercises you removed.",
+  "The feedback you sent from the app.",
   "What the coach remembers about you, and the coach chat saved on this device.",
 ];
 
