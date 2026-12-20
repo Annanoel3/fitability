@@ -15,7 +15,7 @@
 // nerves and balance: Vestibular Disorders Association, NHS (falls, balance), Parkinson's
 //   Foundation, American Heart Association and University of Michigan (stroke), MS Society UK,
 //   Mayo Clinic (MS), MSKTC (brain injury, spinal cord injury), Epilepsy Action
-// fatigue and muscle conditions: CDC and NICE NG206/NG193 (ME/CFS, chronic pain), NHS
+// fatigue and muscle conditions: CDC (ME/CFS), NICE NG193 (chronic pain), NHS
 //   (fibromyalgia), Muscular Dystrophy UK, Muscular Dystrophy Association
 // limbs and wheelchairs: Amputee Coalition, NCHPAD, Christopher Reeve Foundation, Paralyzed
 //   Veterans of America guideline
