@@ -299,7 +299,7 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, 
             <div id={textId} className="text-muted-foreground leading-relaxed space-y-2">{children}</div>
             <div className="space-y-2 pt-1">
               {primaryLabel && (
-                <Button className="tour-primary w-full h-11 gap-2" onClick={onPrimary}>
+                <Button type="button" className="tour-primary w-full h-11 gap-2" onClick={onPrimary}>
                   {primaryLabel} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
               )}
@@ -350,7 +350,7 @@ function TourBar({ tourStep, hint, onNext, onSkip }) {
           >
             Skip tour
           </button>
-          <Button className="tour-primary h-11 gap-2" onClick={onNext}>
+          <Button type="button" className="tour-primary h-11 gap-2" onClick={onNext}>
             Next <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>

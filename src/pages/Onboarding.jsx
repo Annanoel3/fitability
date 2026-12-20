@@ -486,7 +486,7 @@ export default function Onboarding() {
           <p className="text-muted-foreground text-sm">
             Check your internet connection, then tap Try again. Nothing has been changed.
           </p>
-          <Button className="w-full h-11" onClick={load}>Try again</Button>
+          <Button type="button" className="w-full h-11" onClick={load}>Try again</Button>
         </div>
       </div>
     );
@@ -507,13 +507,13 @@ export default function Onboarding() {
               <p className="text-muted-foreground text-sm">
                 You were on step {savedStep + 1} of {STEP_KEYS.length}, <strong>{STEP_META[STEP_KEYS[savedStep]]?.label}</strong>. Do you want to pick up where you left off?
               </p>
-              <Button
+              <Button type="button"
                 className="w-full gap-2 h-11"
                 onClick={() => { setStep(savedStep); setPhase("steps"); }}
               >
                 Continue where I left off <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Button>
-              <Button
+              <Button type="button"
                 variant="ghost"
                 className="w-full h-11 text-muted-foreground text-sm"
                 onClick={() => { setStartOverError(""); setConfirmStartOver(true); }}
@@ -528,7 +528,7 @@ export default function Onboarding() {
                 This deletes the answers you have given so far. You cannot get them back.
               </p>
               {startOverError && <p role="alert" className="text-sm text-destructive">{startOverError}</p>}
-              <Button
+              <Button type="button"
                 variant="outline"
                 className="w-full h-11"
                 autoFocus
@@ -537,7 +537,7 @@ export default function Onboarding() {
               >
                 No, keep my answers
               </Button>
-              <Button
+              <Button type="button"
                 variant="destructive"
                 className="w-full h-11"
                 disabled={busy === "startover"}
@@ -585,7 +585,7 @@ export default function Onboarding() {
                 </span>
               )}
               {editMode && (
-                <Button variant="outline" className="h-11" onClick={cancelEdit} disabled={busy === "save"}>
+                <Button type="button" variant="outline" className="h-11" onClick={cancelEdit} disabled={busy === "save"}>
                   Cancel
                 </Button>
               )}
@@ -648,7 +648,7 @@ export default function Onboarding() {
             {singleStep ? (
               <span />
             ) : (
-              <Button
+              <Button type="button"
                 variant="ghost"
                 onClick={goBack}
                 disabled={step === 0 || !!busy}
@@ -658,7 +658,7 @@ export default function Onboarding() {
               </Button>
             )}
 
-            <Button
+            <Button type="button"
               onClick={handleMainButton}
               aria-disabled={!!problem || !!busy}
               aria-describedby={problem && !saveError ? "onboarding-next-hint" : undefined}
