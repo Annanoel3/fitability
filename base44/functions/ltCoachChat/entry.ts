@@ -1,3 +1,4 @@
+// TEMPORARY TEST COPY of coachChat (launch check, Dec 20, 2026). Safe to delete.
 // coachChat: the in-app coach conversation.
 // Who may call: any signed-in user. Limit: 60 messages a day per user (admins skip it).
 // Request: { messages: [{ role: "user" | "assistant", content }], workoutPlanId?, isWelcome?, profileName? }.
