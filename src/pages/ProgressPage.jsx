@@ -1,25 +1,43 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Loader2, TrendingUp, Dumbbell, Calendar, Activity, Check } from "lucide-react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2, TrendingUp, Dumbbell, Calendar, Activity, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import NumberStepper from "@/components/shared/NumberStepper";
+import ProgressCharts from "@/components/shared/ProgressCharts";
+import { announce } from "@/components/shared/announce";
+import { daysAgoLocal, formatDay, todayLocal, workoutDay } from "@/components/shared/dates";
 
-const MOOD_EMOJIS = ["😞", "😕", "😐", "🙂", "😄"];
+const MOODS = [
+  { emoji: "😞", label: "Very low" },
+  { emoji: "😕", label: "Low" },
+  { emoji: "😐", label: "Okay" },
+  { emoji: "🙂", label: "Good" },
+  { emoji: "😄", label: "Great" },
+];
+
+// Where a daily check-in's energy word sits on the 0 to 10 scale used by the chart.
+const ENERGY_SCORE = { High: 9, Medium: 6, Low: 3, Exhausted: 1 };
+
+const isNumber = (n) => typeof n === "number" && !Number.isNaN(n);
+const average = (list) => (list.length ? Math.round((list.reduce((s, n) => s + n, 0) / list.length) * 10) / 10 : null);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const oldestFirst = (a, b) => String(a.created_date || a.date || "").localeCompare(String(b.created_date || b.date || ""));
 
 export default function ProgressPage() {
   const [painLogs, setPainLogs] = useState([]);
   const [workouts, setWorkouts] = useState([]);
   const [progressLogs, setProgressLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showLogForm, setShowLogForm] = useState(false);
   const [logData, setLogData] = useState({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [savedNote, setSavedNote] = useState("");
   const [tourStep, setTourStep] = useState(null);
   const [demoCaption, setDemoCaption] = useState("");
   const [demoPressing, setDemoPressing] = useState(false);
@@ -36,9 +54,31 @@ export default function ProgressPage() {
     save: useRef(null),
   };
 
+  // Loads everything the page shows. Answers true when it worked.
+  const loadData = useCallback(async () => {
+    setLoadError(false);
+    try {
+      const [pain, work, prog] = await Promise.all([
+        base44.entities.PainLog.filter({}, "-date", 200),
+        // Every finished workout, archived ones too: archiving must not remove credit.
+        base44.entities.WorkoutPlan.filter({ completed: true }, "-date", 500),
+        base44.entities.ProgressLog.filter({}, "-date", 200),
+      ]);
+      setPainLogs(pain);
+      setWorkouts(work);
+      setProgressLogs(prog);
+      return true;
+    } catch (e) {
+      setLoadError(true);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   useEffect(() => {
     const handleTourChange = (e) => {
@@ -86,28 +126,38 @@ export default function ProgressPage() {
     return () => demoTimersRef.current.forEach(clearTimeout);
   }, [showLogForm, tourStep]);
 
-  const loadData = async () => {
-    const [pain, work, prog] = await Promise.all([
-      base44.entities.PainLog.filter({}, "-date", 30),
-      base44.entities.WorkoutPlan.filter({}, "-date", 30),
-      base44.entities.ProgressLog.filter({}, "-date", 30)
-    ]);
-    setPainLogs(pain);
-    setWorkouts(work);
-    setProgressLogs(prog);
-    setLoading(false);
+  const openOrCloseForm = () => {
+    setSaveError("");
+    setSavedNote("");
+    setShowLogForm(v => !v);
   };
 
   const saveProgress = async () => {
+    if (saving) return;
+    const notes = (logData.notes || "").trim();
+    const hasAnswer = isNumber(logData.activity_pct) || isNumber(logData.energy_level)
+      || isNumber(logData.overall_pain) || isNumber(logData.mood_score) || notes.length > 0;
+    if (!hasAnswer) {
+      setSaveError("Nothing to save yet. Answer at least one question, then tap Save.");
+      return;
+    }
     setSaving(true);
-    await base44.entities.ProgressLog.create({
-      date: new Date().toISOString().split("T")[0],
-      ...logData
-    });
-    await loadData();
+    setSaveError("");
+    try {
+      const entry = { ...logData, date: todayLocal() }; // local day, never the UTC day
+      if (notes) entry.notes = notes; else delete entry.notes;
+      await base44.entities.ProgressLog.create(entry);
+    } catch (e) {
+      setSaving(false);
+      setSaveError("Your progress was not saved. Check your connection, then tap Save again. Your answers are still here.");
+      return;
+    }
     setShowLogForm(false);
     setLogData({});
     setSaving(false);
+    setSavedNote("Your progress for today was saved.");
+    announce("Your progress for today was saved.");
+    await loadData();
 
     // Advance tour after saving
     if (tourStep === "progress_log") {
@@ -119,37 +169,84 @@ export default function ProgressPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="flex flex-col items-center justify-center gap-3 min-h-[60vh]" role="status">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Loading your progress…</p>
       </div>
     );
   }
 
-  const completedWorkouts = workouts.filter(w => w.completed);
-  const totalMinutes = completedWorkouts.reduce((sum, w) => sum + (w.total_duration_minutes || 0), 0);
+  // ── Numbers ─────────────────────────────────────────────────────────────
+  const finished = workouts.filter(w => w.completed);
+  const totalMinutes = finished.reduce((sum, w) => sum + (Number(w.total_duration_minutes) || 0), 0);
+  const loggedDays = new Set(
+    [...painLogs, ...progressLogs].map(l => String(l.date || "").slice(0, 10)).filter(Boolean)
+  ).size;
 
-  const painChartData = [...painLogs]
-    .sort((a, b) => new Date(a.date) - new Date(b.date))
-    .slice(-14)
-    .map(l => ({
-      date: new Date(l.date).toLocaleDateString("en", { month: "short", day: "numeric" }),
-      pain: l.overall_pain || 0,
-      fatigue: l.fatigue_level || 0
-    }));
-
-  const workoutChartData = [];
+  // Last 7 local days, oldest first. A workout counts for the day it was finished.
   const last7 = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
-    const dayWorkouts = workouts.filter(w => w.date === dateStr && w.completed);
+    const day = daysAgoLocal(i);
+    const dayWorkouts = finished.filter(w => workoutDay(w) === day);
     last7.push({
-      date: d.toLocaleDateString("en", { weekday: "short" }),
+      day,
+      label: formatDay(day, { weekday: "short" }),
+      fullLabel: i === 0 ? `Today, ${formatDay(day, { month: "short", day: "numeric" })}` : formatDay(day),
       count: dayWorkouts.length,
-      minutes: dayWorkouts.reduce((s, w) => s + (w.total_duration_minutes || 0), 0)
+      minutes: dayWorkouts.reduce((s, w) => s + (Number(w.total_duration_minutes) || 0), 0),
     });
   }
+  const weekCount = last7.reduce((s, d) => s + d.count, 0);
+  const weekMinutes = last7.reduce((s, d) => s + d.minutes, 0);
+  const bestDay = last7.reduce((best, d) => (d.minutes > (best?.minutes || 0) ? d : best), null);
+  const activitySummary = weekCount === 0
+    ? "You have not finished a workout in the last 7 days. Finish one and it will show here."
+    : `In the last 7 days you finished ${plural(weekCount, "workout", "workouts")}, about ${plural(weekMinutes, "minute", "minutes")} in total.`
+      + (bestDay && weekCount > 1 ? ` Your most active day was ${bestDay.fullLabel.replace(/^Today, .*/, "today")}, with ${plural(bestDay.minutes, "minute", "minutes")}.` : "")
+      + " Minutes use each workout's planned length.";
+
+  // Pain and energy per local day. Daily check-ins first, then progress logs,
+  // so a number the person typed in a progress log wins for that day.
+  const byDay = new Map();
+  const put = (day, key, value) => {
+    if (!day || !isNumber(value)) return;
+    const row = byDay.get(day) || { day };
+    row[key] = value;
+    byDay.set(day, row);
+  };
+  [...painLogs].sort(oldestFirst).forEach(l => {
+    const day = String(l.date || "").slice(0, 10);
+    put(day, "pain", l.overall_pain);
+    put(day, "energy", ENERGY_SCORE[l.energy]);
+  });
+  [...progressLogs].sort(oldestFirst).forEach(l => {
+    const day = String(l.date || "").slice(0, 10);
+    put(day, "pain", l.overall_pain);
+    put(day, "energy", l.energy_level);
+  });
+  const trend = [...byDay.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .slice(-14)
+    .map(r => ({ ...r, label: formatDay(r.day, { month: "short", day: "numeric" }), fullLabel: formatDay(r.day) }));
+  const avgPain = average(trend.map(r => r.pain).filter(isNumber));
+  const avgEnergy = average(trend.map(r => r.energy).filter(isNumber));
+  const latest = trend[trend.length - 1];
+  const describe = (value, word) => (isNumber(value) ? `${word} ${value} out of 10` : `${word} not logged`);
+  const trendSummary = trend.length === 0
+    ? "No pain or energy logged yet. Tap Log Progress, or do your daily check-in on Home, and it will show here."
+    : `Over your last ${plural(trend.length, "logged day", "logged days")}, `
+      + [
+        avgPain !== null ? `your pain averaged ${avgPain} out of 10` : null,
+        avgEnergy !== null ? `your energy averaged ${avgEnergy} out of 10` : null,
+      ].filter(Boolean).join(" and ")
+      + `. Your latest log, ${latest.fullLabel}: ${describe(latest.pain, "pain")}, ${describe(latest.energy, "energy")}.`;
+
+  const summaryTiles = [
+    { icon: Dumbbell, value: finished.length, label: finished.length === 1 ? "workout finished" : "workouts finished" },
+    { icon: Activity, value: totalMinutes, label: "workout minutes in total" },
+    { icon: Calendar, value: loggedDays, label: loggedDays === 1 ? "day with a check-in or log" : "days with a check-in or log" },
+    { icon: TrendingUp, value: progressLogs.length, label: progressLogs.length === 1 ? "progress log saved" : "progress logs saved" },
+  ];
 
   return (
     <div className="pb-20 md:pb-6 space-y-6">
@@ -157,7 +254,7 @@ export default function ProgressPage() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-heading font-bold text-foreground">Progress</h1>
-          <p className="text-muted-foreground mt-1 truncate">Track your journey over time.</p>
+          <p className="text-muted-foreground mt-1">See how you are doing over time.</p>
         </div>
         {isTourProgressLog && (
           <style>{`
@@ -172,88 +269,125 @@ export default function ProgressPage() {
           `}</style>
         )}
         <Button
-          onClick={() => setShowLogForm(!showLogForm)}
+          onClick={openOrCloseForm}
           variant={isTourProgressLog ? "default" : "outline"}
-          size={isTourProgressLog ? "default" : "sm"}
+          aria-expanded={showLogForm}
+          aria-controls="progress-log-form"
           data-tour-log-button={isTourProgressLog ? "true" : undefined}
           style={isTourProgressLog ? { fontSize: "1rem", fontWeight: 700, letterSpacing: "0.01em" } : undefined}
-          className="flex-shrink-0"
+          className="flex-shrink-0 min-h-[2.75rem]"
         >
           Log Progress
         </Button>
       </div>
 
+      <div aria-live="polite">
+        {savedNote && !showLogForm && (
+          <p className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground">
+            <Check className="w-4 h-4 text-primary flex-shrink-0" aria-hidden="true" /> {savedNote}
+          </p>
+        )}
+      </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-2xl border-2 border-destructive bg-card p-5 space-y-3">
+          <p className="text-foreground">
+            Your progress did not load, so the numbers below may be missing or out of date. Check your connection, then tap Try again.
+          </p>
+          <Button onClick={() => { setLoading(true); loadData(); }} className="min-h-[2.75rem]">Try again</Button>
+        </div>
+      )}
+
       {showLogForm && (
-        <div className="bg-card rounded-2xl border border-border p-6 space-y-5">
+        <section id="progress-log-form" aria-labelledby="progress-log-heading" className="bg-card rounded-2xl border border-border p-6 space-y-5">
           {isTourProgressLog && (
             <div className="tour-demo-label">DEMO</div>
           )}
-          <h3 className="font-heading font-semibold">Log Today's Progress</h3>
+          <h2 id="progress-log-heading" className="font-heading font-semibold text-foreground">Log today's progress</h2>
+          <p className="text-sm text-muted-foreground">Answer as many as you like. Anything you skip is left out.</p>
           {demoCaption && (
             <p className="text-sm text-primary font-medium animate-pulse">{demoCaption}</p>
           )}
 
-          <div>
-            <Label className="text-sm">Activity Completed Today?</Label>
+          <div role="group" aria-labelledby="log-activity-label">
+            <p id="log-activity-label" className="text-sm font-medium text-foreground">Did you do any activity today?</p>
             <div className="flex gap-3 mt-2">
               <button
+                type="button"
                 ref={demoRefs.activityYes}
+                aria-pressed={logData.activity_pct === 100}
                 onClick={() => setLogData(p => ({ ...p, activity_pct: 100 }))}
-                className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-all ${logData.activity_pct === 100 ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                className={`flex-1 min-h-[2.75rem] inline-flex items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors ${logData.activity_pct === 100 ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground hover:border-primary"}`}
               >
-                ✅ Yes
+                <Check className="w-4 h-4" aria-hidden="true" /> Yes
               </button>
               <button
+                type="button"
+                aria-pressed={logData.activity_pct === 0}
                 onClick={() => setLogData(p => ({ ...p, activity_pct: 0 }))}
-                className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-all ${logData.activity_pct === 0 ? "bg-destructive text-destructive-foreground border-destructive" : "border-border text-muted-foreground hover:border-destructive/50"}`}
+                className={`flex-1 min-h-[2.75rem] inline-flex items-center justify-center gap-2 rounded-lg border-2 text-sm font-medium transition-colors ${logData.activity_pct === 0 ? "bg-primary text-primary-foreground border-primary" : "border-border text-foreground hover:border-primary"}`}
               >
-                ❌ No
+                <X className="w-4 h-4" aria-hidden="true" /> No
               </button>
             </div>
+            <p className="text-xs text-muted-foreground mt-1" aria-live="polite">
+              {logData.activity_pct === 100 ? "Chosen: Yes" : logData.activity_pct === 0 ? "Chosen: No" : "Not answered"}
+            </p>
           </div>
 
           <div ref={demoRefs.energy}>
-            <Label className="text-sm">Energy Level ({logData.energy_level ?? 5}/10)</Label>
-            <Slider
-              min={1} max={10} step={1}
-              value={[logData.energy_level ?? 5]}
-              onValueChange={([v]) => setLogData(p => ({ ...p, energy_level: v }))}
-              className="mt-2"
+            <NumberStepper
+              id="log-energy"
+              label="Energy level"
+              value={logData.energy_level}
+              min={1}
+              max={10}
+              startAt={5}
+              onChange={v => setLogData(p => ({ ...p, energy_level: v }))}
             />
           </div>
 
           <div ref={demoRefs.pain}>
-            <Label className="text-sm">Pain Level ({logData.overall_pain ?? 0}/10)</Label>
-            <Slider
-              min={0} max={10} step={1}
-              value={[logData.overall_pain ?? 0]}
-              onValueChange={([v]) => setLogData(p => ({ ...p, overall_pain: v }))}
-              className="mt-2"
+            <NumberStepper
+              id="log-pain"
+              label="Pain level"
+              value={logData.overall_pain}
+              min={0}
+              max={10}
+              startAt={0}
+              onChange={v => setLogData(p => ({ ...p, overall_pain: v }))}
             />
           </div>
 
-          <div>
-            <Label className="text-sm">Mood</Label>
-            <div className="flex gap-3 mt-2">
-              {MOOD_EMOJIS.map((emoji, i) => (
-                <button
-                  key={i}
-                  ref={i === 3 ? demoRefs.mood : null}
-                  onClick={() => setLogData(p => ({ ...p, mood_score: i + 1 }))}
-                  className={`text-2xl p-1.5 rounded-lg transition-all ${logData.mood_score === i + 1 ? "bg-primary/20 scale-125" : "opacity-50 hover:opacity-80"}`}
-                >
-                  {emoji}
-                </button>
-              ))}
+          <div role="group" aria-labelledby="log-mood-label">
+            <p id="log-mood-label" className="text-sm font-medium text-foreground">Mood</p>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2 mt-2">
+              {MOODS.map((mood, i) => {
+                const selected = logData.mood_score === i + 1;
+                return (
+                  <button
+                    key={mood.label}
+                    type="button"
+                    ref={i === 3 ? demoRefs.mood : null}
+                    aria-pressed={selected}
+                    onClick={() => setLogData(p => ({ ...p, mood_score: i + 1 }))}
+                    className={`min-h-[4rem] flex flex-col items-center justify-center gap-1 rounded-lg border-2 p-2 transition-colors ${selected ? "border-primary bg-primary/10" : "border-border hover:border-primary"}`}
+                  >
+                    <span className="text-2xl" aria-hidden="true">{mood.emoji}</span>
+                    <span className="text-xs font-medium text-foreground">{mood.label}{selected ? " ✓" : ""}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <Label className="text-sm">Notes (optional)</Label>
+            <Label htmlFor="log-notes" className="text-sm">Notes <span className="text-muted-foreground">(you can leave this empty)</span></Label>
             <Textarea
+              id="log-notes"
               value={logData.notes || ""}
               onChange={e => setLogData(p => ({ ...p, notes: e.target.value }))}
-              placeholder="How are you feeling today?"
+              maxLength={1000}
               className="mt-1 resize-none"
               rows={2}
             />
@@ -273,31 +407,34 @@ export default function ProgressPage() {
             `}</style>
           )}
           {isTourProgressLog && showLogForm && <div className="fixed inset-0 z-[60]" aria-hidden="true" />}
+
+          {saveError && <p role="alert" className="text-sm font-medium text-destructive dark:text-red-300">{saveError}</p>}
+
           <div className="flex gap-2">
             <Button
               ref={demoRefs.save}
               onClick={saveProgress}
               disabled={saving}
               data-tour-save-btn={isTourProgressLog ? "true" : undefined}
-              className={demoPressing ? "bg-green-600 text-white hover:bg-green-600" : ""}
+              className={`min-h-[2.75rem] ${demoPressing ? "bg-green-600 text-white hover:bg-green-600" : ""}`}
             >
               {demoPressing ? (
                 <>
-                  <Check className="w-4 h-4 mr-2" />
+                  <Check className="w-4 h-4 mr-2" aria-hidden="true" />
                   Saved!
                 </>
               ) : saving ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  Saving...
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
+                  Saving…
                 </>
               ) : (
                 "Save"
               )}
             </Button>
-            <Button variant="ghost" onClick={() => setShowLogForm(false)}>Cancel</Button>
+            <Button variant="ghost" className="min-h-[2.75rem]" onClick={() => { setShowLogForm(false); setSaveError(""); }}>Cancel</Button>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Tap indicators — rendered above everything during demo */}
@@ -311,75 +448,25 @@ export default function ProgressPage() {
         </>
       )}
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-card rounded-2xl border border-border p-4 text-center">
-          <Dumbbell className="w-6 h-6 text-primary mx-auto mb-2" />
-          <div className="text-2xl font-bold text-foreground">{completedWorkouts.length}</div>
-          <div className="text-xs text-muted-foreground">Workouts</div>
-        </div>
-        <div className="bg-card rounded-2xl border border-border p-4 text-center">
-          <Activity className="w-6 h-6 text-accent mx-auto mb-2" />
-          <div className="text-2xl font-bold text-foreground">{totalMinutes}</div>
-          <div className="text-xs text-muted-foreground">Total Minutes</div>
-        </div>
-        <div className="bg-card rounded-2xl border border-border p-4 text-center">
-          <Calendar className="w-6 h-6 text-primary mx-auto mb-2" />
-          <div className="text-2xl font-bold text-foreground">{painLogs.length}</div>
-          <div className="text-xs text-muted-foreground">Days Tracked</div>
-        </div>
-        <div className="bg-card rounded-2xl border border-border p-4 text-center">
-          <TrendingUp className="w-6 h-6 text-emerald-500 mx-auto mb-2" />
-          <div className="text-2xl font-bold text-foreground">{progressLogs.length}</div>
-          <div className="text-xs text-muted-foreground">Progress Logs</div>
-        </div>
-      </div>
+      {/* Summary numbers */}
+      <ul className="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="Your totals">
+        {summaryTiles.map(tile => (
+          <li key={tile.label} className="bg-card rounded-2xl border border-border p-4 text-center">
+            <tile.icon className="w-6 h-6 text-primary mx-auto mb-2" aria-hidden="true" />
+            <p>
+              <span className="block text-2xl font-bold text-foreground">{tile.value}</span>
+              <span className="block text-xs text-muted-foreground">{tile.label}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
 
-      <Tabs defaultValue="activity" className="w-full">
-        <TabsList className="w-full grid grid-cols-2">
-          <TabsTrigger value="activity">Activity</TabsTrigger>
-          <TabsTrigger value="pain">Pain & Fatigue</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="activity" className="mt-4">
-          <div className="bg-card rounded-2xl border border-border p-5">
-            <h3 className="font-heading font-semibold mb-4">Last 7 Days</h3>
-            {last7.some(d => d.count > 0) ? (
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={last7}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="minutes" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} name="Minutes" />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-center text-muted-foreground py-8 text-sm">Complete workouts to see your activity chart.</p>
-            )}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="pain" className="mt-4">
-          <div className="bg-card rounded-2xl border border-border p-5">
-            <h3 className="font-heading font-semibold mb-4">Pain & Fatigue Trends</h3>
-            {painChartData.length > 1 ? (
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={painChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="pain" stroke="hsl(var(--destructive))" strokeWidth={2} dot={false} name="Pain" />
-                  <Line type="monotone" dataKey="fatigue" stroke="hsl(var(--accent))" strokeWidth={2} dot={false} name="Fatigue" />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-center text-muted-foreground py-8 text-sm">Log daily check-ins to track your pain trends.</p>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+      <ProgressCharts
+        last7={last7}
+        trend={trend}
+        activitySummary={activitySummary}
+        trendSummary={trendSummary}
+      />
     </div>
   );
 }
