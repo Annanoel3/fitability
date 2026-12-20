@@ -1,484 +1,668 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ArrowRight, Heart } from "lucide-react";
-import { ABILITIES_CHECKLIST_GRADED, ABILITIES_CHECKLIST_GRADED_SEATED, RISK_FACTORS } from "@/lib/constants";
-import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine";
+import { useAuth } from "@/lib/AuthContext";
 import StepBasicInfo from "@/components/onboarding/StepBasicInfo";
 import StepGoals from "@/components/onboarding/StepGoals";
 import StepActivityLevel from "@/components/onboarding/StepActivityLevel";
 import StepBodyMap from "@/components/onboarding/StepBodyMap";
 import StepZoneConditions from "@/components/onboarding/StepZoneConditions";
-
-import StepAbilities, { isNonAmbulatory } from "@/components/onboarding/StepAbilities";
+import StepAbilities from "@/components/onboarding/StepAbilities";
 import StepRiskFactors from "@/components/onboarding/StepRiskFactors";
 import StepVeteran from "@/components/onboarding/StepVeteran";
 import StepEquipment from "@/components/onboarding/StepEquipment";
 import VoiceOnboarding from "@/components/onboarding/VoiceOnboarding";
+import {
+  STEP_KEYS,
+  EDIT_STEP_KEYS,
+  readEditMode,
+  profileToForm,
+  buildProgressProfile,
+  buildFinalProfile,
+  buildEditProfile,
+  buildDetectionText,
+  buildDetectionRequest,
+  applyDetection,
+  stepProblem,
+  readDraft,
+  writeDraft,
+  clearDraft,
+  withTimeout,
+} from "@/components/onboarding/onboardingData";
 
-const STEPS = [
-  { key: "veteran", label: "Veteran", component: StepVeteran },
-  { key: "basic", label: "About You", component: StepBasicInfo },
-  { key: "goals", label: "Goals", component: StepGoals },
-  { key: "activity", label: "Activity", component: StepActivityLevel },
-  { key: "disabilities", label: "Body Map", component: StepBodyMap },
-  { key: "limitations", label: "Your Body", component: StepZoneConditions },
-  { key: "risk", label: "Risk Factors", component: StepRiskFactors },
-  { key: "abilities", label: "Abilities", component: StepAbilities },
-  { key: "equipment", label: "Equipment", component: StepEquipment },
-];
+const STEP_META = {
+  veteran: { label: "Veteran", component: StepVeteran },
+  basic: { label: "About You", component: StepBasicInfo },
+  goals: { label: "Goals", component: StepGoals },
+  activity: { label: "Activity", component: StepActivityLevel },
+  disabilities: { label: "Body Map", component: StepBodyMap },
+  limitations: { label: "Your Body", component: StepZoneConditions },
+  risk: { label: "Risk Factors", component: StepRiskFactors },
+  abilities: { label: "Abilities", component: StepAbilities },
+  equipment: { label: "Equipment", component: StepEquipment },
+};
+
+const EDIT_TITLES = {
+  all: "Editing your profile",
+  goals: "Editing your goals",
+  health: "Editing your health information",
+};
+
+const OFFLINE_NOTICE =
+  "We could not reach the server just now. Your answers are kept on this device and will be sent again at the next step.";
+const SAVE_FAILED =
+  "Your answers could not be saved. They are still here and are kept on this device. Check your internet connection, then tap Try again.";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const clampStep = (n, count) => Math.max(0, Math.min(count - 1, Number(n) || 0));
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?.id || null;
+  // ?edit=all | goals | health comes from Settings. Read once when the page opens.
+  const requestedEdit = useMemo(() => readEditMode(window.location.search), []);
+
+  const [phase, setPhase] = useState("loading"); // loading | error | resume | steps
+  const [editMode, setEditMode] = useState(null); // null = first-time onboarding
   const [step, setStep] = useState(0);
   const [data, setData] = useState({});
-  const dataRef = useRef(data);
-  useEffect(() => { dataRef.current = data; }, [data]);
-  const [saving, setSaving] = useState(false);
-  const [navigating, setNavigating] = useState(false);
-  const [existingProfileId, setExistingProfileId] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [savedStep, setSavedStep] = useState(null); // non-null = show resume prompt
-  const [autoVoice, setAutoVoice] = useState(false);
-  const stepRef = useRef(null);
-  const scrollRef = useRef(null);
-  const riskDetectionDoneRef = useRef(false);
+  const [savedStep, setSavedStep] = useState(0);
+  const [confirmStartOver, setConfirmStartOver] = useState(false);
+  const [startOverError, setStartOverError] = useState("");
+  const [busy, setBusy] = useState(""); // "" | "next" | "save" | "startover"
+  const [saveError, setSaveError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  // Load any saved onboarding progress on mount
+  const dataRef = useRef(data);
+  const stepIndexRef = useRef(0);
+  const editModeRef = useRef(null);
+  const mountedRef = useRef(true);
+  const busyRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const profileIdRef = useRef(null);
+  const createUnsureRef = useRef(false);
+  const loadedRef = useRef({ activity: undefined, fitnessMode: undefined });
+  const chainRef = useRef(Promise.resolve());
+  const progressQueuedRef = useRef(false);
+  const progressStepRef = useRef(0);
+  const pendingSyncRef = useRef(false);
+  const finishingRef = useRef(false);
+  const lastDetectTextRef = useRef("");
+  const detectingRef = useRef(false);
+  const voiceModeRef = useRef(false);
+  const bodyMapRef = useRef(null);
+  const scrollRef = useRef(null);
+  const contentRef = useRef(null);
+  const firstStepShownRef = useRef(false);
+
+  const stepKeys = editMode ? EDIT_STEP_KEYS[editMode] : STEP_KEYS;
+  const stepKey = stepKeys[Math.min(step, stepKeys.length - 1)];
+  const isLastStep = step >= stepKeys.length - 1;
+  stepIndexRef.current = step;
+  editModeRef.current = editMode;
+
   useEffect(() => {
-    const loadProgress = async (attempt = 0) => {
-      let profiles;
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  /* ───────────── loading ───────────── */
+
+  const load = useCallback(async () => {
+    setPhase("loading");
+    let profiles = null;
+    for (let attempt = 0; attempt < 4 && profiles === null; attempt++) {
       try {
         profiles = await base44.entities.UserProfile.filter({});
       } catch (e) {
-        if (attempt < 3) {
-          setTimeout(() => loadProgress(attempt + 1), 1000 * (attempt + 1));
-          return;
-        }
-        setLoading(false);
+        console.error("Loading the profile failed:", e);
+        if (attempt < 3) await wait(1000 * (attempt + 1));
+      }
+    }
+    if (!mountedRef.current) return;
+    if (!Array.isArray(profiles)) {
+      // Never start a blank onboarding when the profile could not be read:
+      // saving it would make a second profile.
+      setPhase("error");
+      return;
+    }
+
+    const profile = profiles[0] || null;
+    const draft = readDraft(userId);
+
+    if (profile && profile.onboarding_completed === true) {
+      if (!requestedEdit) {
+        if (draft) clearDraft(userId);
+        navigate("/", { replace: true });
         return;
       }
-      if (profiles.length > 0) {
-        const profile = profiles[0];
-        // If already completed, go to dashboard
-        if (profile.onboarding_completed) {
-          navigate("/");
-          return;
-        }
-        setExistingProfileId(profile.id);
-        // Restore saved step and data — but show resume prompt at step 0
-        const savedStep = profile.onboarding_step || 0;
-        setStep(0);
-        setSavedStep(Math.min(savedStep, STEPS.length - 1));
-        // Restore fields back into onboarding data state
-        const heightFt = profile.height_inches ? Math.floor(profile.height_inches / 12) : undefined;
-        const heightIn = profile.height_inches ? profile.height_inches % 12 : undefined;
-        setData({
-          display_name: profile.display_name,
-          age: profile.age,
-          sex: profile.sex,
-          height_ft: heightFt,
-          height_in: heightIn,
-          weight_lbs: profile.weight_lbs,
-          goals: profile.goals,
-          activity_level: profile.activity_level,
-          disabilities: profile.disabilities,
-          body_limitations: profile.body_limitations,
-          marked_zones: profile.marked_zones || [],
-          zone_descriptions: profile.zone_descriptions || {},
-          pain_areas: profile.pain_areas,
-          current_abilities: profile.current_abilities,
-          risk_factors: profile.risk_factors,
-          risk_factor_details: profile.risk_factor_details || {},
-          risk_factor_other: profile.risk_factor_other || "",
-          is_veteran: profile.is_veteran,
-          veteran_details: profile.veteran_details,
-          fitness_mode: profile.fitness_mode,
-          equipment: profile.equipment || [],
-        });
+      // Edit mode: load the whole finished profile into the form and do not redirect.
+      let form = profileToForm(profile);
+      let startAt = 0;
+      if (draft && draft.mode === requestedEdit && draft.profileId === profile.id) {
+        form = { ...form, ...draft.data };
+        startAt = clampStep(draft.step, EDIT_STEP_KEYS[requestedEdit].length);
+        dirtyRef.current = true;
+        setNotice("We brought back the changes you had not saved yet.");
+      } else if (draft) {
+        clearDraft(userId);
       }
-      setLoading(false);
-    };
-    loadProgress();
+      profileIdRef.current = profile.id;
+      loadedRef.current = { activity: profile.activity_level, fitnessMode: profile.fitness_mode };
+      dataRef.current = form;
+      setData(form);
+      setEditMode(requestedEdit);
+      setStep(startAt);
+      setPhase("steps");
+      return;
+    }
+
+    // First-time onboarding (also when an edit link is opened before onboarding was finished).
+    let form = profile ? profileToForm(profile) : {};
+    let resumeAt = profile ? clampStep(profile.onboarding_step, STEP_KEYS.length) : 0;
+    let hasSaved = !!profile;
+    const draftFits =
+      draft && draft.mode === "new" && (!profile || !draft.profileId || draft.profileId === profile.id);
+    const serverIsAhead = profile && draft && (Number(profile.onboarding_step) || 0) > (Number(draft.step) || 0);
+    if (draftFits && !serverIsAhead) {
+      // Answers kept on this device that did not reach the server yet.
+      form = { ...form, ...draft.data };
+      resumeAt = Math.max(resumeAt, clampStep(draft.step, STEP_KEYS.length));
+      hasSaved = true;
+      dirtyRef.current = true;
+      pendingSyncRef.current = true;
+    } else if (draft) {
+      clearDraft(userId);
+    }
+    profileIdRef.current = profile ? profile.id : null;
+    dataRef.current = form;
+    setData(form);
+    setEditMode(null);
+    setStep(0);
+    setSavedStep(resumeAt);
+    setPhase(hasSaved ? "resume" : "steps");
+  }, [userId, requestedEdit, navigate]);
+
+  useEffect(() => {
+    load();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ───────────── form state ───────────── */
+
+  const handleChange = useCallback((updates) => {
+    const current = dataRef.current;
+    let next = updates;
+    if (
+      Object.prototype.hasOwnProperty.call(updates, "activity_level") &&
+      updates.activity_level !== current.activity_level
+    ) {
+      // A fitness mode saved earlier belonged to the old activity level.
+      next = { ...updates, fitness_mode: undefined };
+    }
+    dirtyRef.current = true;
+    dataRef.current = { ...current, ...next };
+    setData(dataRef.current);
   }, []);
 
-  const progress = ((step + 1) / STEPS.length) * 100;
-  const StepComponent = STEPS[step].component;
+  // Keep the answers on the device as they change, so nothing typed is lost if the
+  // network fails or the app closes. The draft is removed after a good save or Cancel.
+  useEffect(() => {
+    if (phase !== "steps" || !dirtyRef.current || !userId) return;
+    writeDraft(userId, {
+      mode: editMode || "new",
+      profileId: profileIdRef.current,
+      step,
+      data,
+    });
+  }, [data, step, phase, editMode, userId]);
 
-  // Reset scroll to top whenever step changes so the heading shows first.
-  // Double-RAF ensures the reset runs after the browser lays out the new step's
-  // content — steps from Body Map onward render SVGs / dynamic lists that change
-  // height after the initial paint, which would otherwise push scroll back down.
+  // Scroll to the top whenever the step changes so the heading shows first.
   useEffect(() => {
     const reset = () => {
-      // Reset the inner overflow-y-auto container
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
-      // Reset window/document — on mobile the page scrolls at the body level
-      // because min-h-screen lets the container grow beyond the viewport,
-      // so flex-1's overflow-y-auto never engages and scroll lives on window
       if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
       window.scrollTo(0, 0);
     };
     reset();
-    // Double rAF: runs after first paint and after layout settles
     requestAnimationFrame(() => requestAnimationFrame(reset));
-    // Additional reset after a short delay for late layout (SVGs, dynamic lists)
     const t = setTimeout(reset, 150);
     return () => clearTimeout(t);
-  }, [step]);
+  }, [step, phase]);
 
-  const handleChange = (updates) => {
-    dataRef.current = { ...dataRef.current, ...updates };
-    setData(prev => ({ ...prev, ...updates }));
-  };
-
-  const canProceed = () => {
-    if (step === 0) return data.is_veteran !== undefined;
-    if (step === 1) return data.display_name && data.age;
-    if (step === 2) return (data.goals || []).length > 0;
-    if (step === 3) return !!data.activity_level;
-    
-    // Step 4: Body Map — require at least one marked zone OR no_body_areas selected
-    if (step === 4) return (data.marked_zones || []).length > 0 || data.no_body_areas;
-    
-    // Step 5: Zone Descriptions — optional, always allow continue
-    if (step === 5) return true;
-    
-    // Step 6: Risk Factors — require at least one selected OR no_risk_factors selected
-    if (step === 6) return (data.risk_factors || []).length > 0 || data.no_risk_factors || !!(data.risk_factor_other || "").trim();
-    
-    // Step 7: Abilities — require self_reported_fitness, condition_severity (if applicable), and all shown ability questions answered
-    if (step === 7) {
-      if (!data.self_reported_fitness) return false;
-      
-      // condition_severity required only if user has conditions
-      const hasConditions =
-        (data.disabilities || []).length > 0 ||
-        (data.body_limitations || []).length > 0 ||
-        Object.keys(data.pain_areas || {}).length > 0 ||
-        (data.marked_zones || []).length > 0;
-      
-      if (hasConditions && !data.condition_severity) return false;
-      
-      // All shown ability questions must be answered
-      const checklist = isNonAmbulatory(data) ? ABILITIES_CHECKLIST_GRADED_SEATED : ABILITIES_CHECKLIST_GRADED;
-      const abilities = data.current_abilities || {};
-      
-      // Every question in the active checklist must have a value
-      for (const q of checklist) {
-        if (!abilities[q.id]) return false;
-      }
-      
-      return true;
-    }
-    
-    // Step 8: Equipment — require at least one selected
-    if (step === 8) return (data.equipment || []).length > 0;
-    
-    return true;
-  };
-
-  // Save progress whenever step advances
-  const saveProgress = async (nextStep, currentData) => {
-    const heightInches = ((currentData.height_ft || 0) * 12) + (currentData.height_in || 0);
-    const partial = {
-      display_name: currentData.display_name || "User",
-      age: currentData.age,
-      sex: currentData.sex,
-      height_inches: heightInches || undefined,
-      weight_lbs: currentData.weight_lbs,
-      goals: currentData.goals || [],
-      activity_level: currentData.activity_level,
-      disabilities: currentData.disabilities || [],
-      body_limitations: currentData.body_limitations || [],
-      marked_zones: currentData.marked_zones || [],
-      zone_descriptions: currentData.zone_descriptions || {},
-      pain_areas: currentData.pain_areas || {},
-      current_abilities: currentData.current_abilities || {},
-      risk_factors: currentData.risk_factors || [],
-          risk_factor_details: currentData.risk_factor_details || {},
-          risk_factor_other: currentData.risk_factor_other || "",
-      is_veteran: currentData.is_veteran || false,
-      veteran_details: currentData.veteran_details || {},
-      equipment: currentData.equipment || [],
-      self_reported_fitness: currentData.self_reported_fitness || undefined,
-      condition_severity: currentData.condition_severity || undefined,
-      onboarding_completed: false,
-      onboarding_step: nextStep,
-    };
-    if (existingProfileId) {
-      await base44.entities.UserProfile.update(existingProfileId, partial);
-    } else {
-      const created = await base44.entities.UserProfile.create(partial);
-      setExistingProfileId(created.id);
-    }
-  };
-
-  const detectRiskFactors = async (currentData) => {
-    const zoneDescs = currentData.zone_descriptions || {};
-    const textParts = [];
-    Object.entries(zoneDescs).forEach(([zone, desc]) => {
-      if (desc && desc.trim()) {
-        if (zone === "_extra") textParts.push(desc.trim());
-        else textParts.push(zone.replace(/_/g, " ") + ": " + desc.trim());
-      }
-    });
-    const combinedText = textParts.join("; ");
-    if (!combinedText.trim()) return;
-    const prompt = "You are a medical intake assistant. The user described their pain, injuries, and health conditions during onboarding. Detect which of these 13 risk factors are clearly implied by what they said. Risk factors (return EXACT text from this list): " + RISK_FACTORS.join(", ") + ". Rules: Only include a risk factor if the user's description CLEARLY implies it. Do not guess. If the user mentions a health condition that is NOT one of the 13 presets but is clinically relevant (e.g. severe diabetes, COPD, recent injury), put it in other_notes as a short description. If the user has nothing relevant, return empty arrays and empty other_notes. Return JSON { risk_factors: [exact preset strings], other_notes: string }. User's description: " + combinedText;
-    const schema = { type: "object", properties: { risk_factors: { type: "array", items: { type: "string" } }, other_notes: { type: "string" } }, required: ["risk_factors"] };
-    try {
-      const res = await base44.functions.invoke("openaiChat", { prompt, response_json_schema: schema });
-      const parsed = res && res.data ? res.data : null;
-      if (parsed && Array.isArray(parsed.risk_factors)) {
-        const detected = parsed.risk_factors.filter((r) => RISK_FACTORS.includes(r));
-        const details = {};
-        detected.forEach((r) => { details[r] = { severity: "", note: "" }; });
-        const updates = { risk_factors: detected, risk_factor_details: details };
-        if (parsed.other_notes && parsed.other_notes.trim()) updates.risk_factor_other = parsed.other_notes.trim();
-        dataRef.current = { ...dataRef.current, ...updates };
-        setData((prev) => ({ ...prev, ...updates }));
-      }
-    } catch (e) {
-      console.error("Risk factor detection failed:", e);
-    }
-  };
-
-  const performAdvance = async () => {
-    setNavigating(true);
-    const next = step + 1;
-    try {
-      if (step === 5 && !riskDetectionDoneRef.current) {
-        riskDetectionDoneRef.current = true;
-        await detectRiskFactors(dataRef.current);
-      }
-      await saveProgress(next, dataRef.current);
-    } catch (e) {
-      console.error("Onboarding step save failed (answers kept locally):", e);
-    } finally {
-      setStep(next);
-      setNavigating(false);
-    }
-  };
-
-  const handleNext = async () => {
-    if (stepRef.current?.requestAdvance && !stepRef.current.requestAdvance()) {
+  // Move focus to the new step so screen readers announce it.
+  useEffect(() => {
+    if (phase !== "steps") return;
+    if (!firstStepShownRef.current) {
+      firstStepShownRef.current = true;
       return;
     }
-    await performAdvance();
-  };
+    contentRef.current?.focus({ preventScroll: true });
+  }, [step, phase]);
 
-  const handleFinish = async () => {
-    const data = dataRef.current;
-    setSaving(true);
-    const heightInches = ((data.height_ft || 0) * 12) + (data.height_in || 0);
-    
-    let fitnessMode = "Standard";
-    if (data.activity_level === "Wheelchair user" || (data.body_limitations || []).includes("Uses wheelchair")) {
-      fitnessMode = "Wheelchair";
-    } else if (data.activity_level === "Mostly seated" || (data.body_limitations || []).includes("Cannot stand at all")) {
-      fitnessMode = "Chair";
+  /* ───────────── saving ───────────── */
+
+  // All writes go through one queue, one after the other, so an older save can
+  // never land on top of a newer one.
+  const enqueue = useCallback((fn) => {
+    const result = chainRef.current.then(fn, fn);
+    chainRef.current = result.catch(() => {});
+    return result;
+  }, []);
+
+  const writeProfile = useCallback(async (payload) => {
+    if (!profileIdRef.current && createUnsureRef.current) {
+      // An earlier "create" may have reached the server even though it failed here.
+      const found = await base44.entities.UserProfile.filter({});
+      if (found[0]) profileIdRef.current = found[0].id;
+      createUnsureRef.current = false;
     }
+    if (profileIdRef.current) {
+      await base44.entities.UserProfile.update(profileIdRef.current, payload);
+      return;
+    }
+    createUnsureRef.current = true;
+    const created = await base44.entities.UserProfile.create(payload);
+    createUnsureRef.current = false;
+    profileIdRef.current = created.id;
+  }, []);
 
-    // Build a readable body issues summary from zone descriptions
-    const zoneDescriptions = data.zone_descriptions || {};
-    const markedZones = data.marked_zones || [];
-    const bodyIssuesSummary = markedZones
-      .filter(z => zoneDescriptions[z]?.trim())
-      .map(z => `${z.replace(/_/g, ' ')}: ${zoneDescriptions[z].trim()}`)
-      .join('; ');
-    const extraNotes = zoneDescriptions["_extra"]?.trim() || "";
+  // Saves the answers so far (first-time onboarding only). Edit mode writes nothing
+  // until Save, so partial progress there can never set onboarding_completed to false.
+  const queueProgressSave = useCallback((nextIndex) => {
+    if (editModeRef.current || finishingRef.current) return;
+    progressStepRef.current = nextIndex;
+    if (progressQueuedRef.current) return; // one is already waiting and will send the newest answers
+    progressQueuedRef.current = true;
+    enqueue(async () => {
+      progressQueuedRef.current = false;
+      if (editModeRef.current || finishingRef.current) return;
+      const payload = buildProgressProfile(dataRef.current, progressStepRef.current);
+      // Only a brand-new profile is written as "not completed". Updates leave that field alone.
+      if (profileIdRef.current) delete payload.onboarding_completed;
+      await writeProfile(payload);
+    }).then(
+      () => {
+        pendingSyncRef.current = false;
+        if (mountedRef.current) setNotice((n) => (n === OFFLINE_NOTICE ? "" : n));
+      },
+      (e) => {
+        console.error("Onboarding step save failed (answers kept on this device):", e);
+        pendingSyncRef.current = true;
+        if (mountedRef.current) setNotice(OFFLINE_NOTICE);
+      }
+    );
+  }, [enqueue, writeProfile]);
 
-    const profile = {
-      display_name: data.display_name,
-      age: data.age,
-      sex: data.sex,
-      height_inches: heightInches || undefined,
-      weight_lbs: data.weight_lbs,
-      goals: data.goals || [],
-      activity_level: data.activity_level,
-      disabilities: data.disabilities || [],
-      body_limitations: [
-        ...(bodyIssuesSummary ? [bodyIssuesSummary] : (data.body_limitations || [])),
-        ...(extraNotes ? [`Additional notes: ${extraNotes}`] : [])
-      ],
-      pain_areas: data.pain_areas || {},
-      current_abilities: data.current_abilities || {},
-      risk_factors: data.risk_factors || [],
-          risk_factor_details: data.risk_factor_details || {},
-          risk_factor_other: data.risk_factor_other || "",
-      is_veteran: data.is_veteran || false,
-      veteran_details: data.veteran_details || {},
-      equipment: data.equipment || [],
-      fitness_mode: fitnessMode,
-      self_reported_fitness: data.self_reported_fitness || undefined,
-      condition_severity: data.condition_severity || undefined,
-      onboarding_completed: true,
-      onboarding_step: STEPS.length
+  // When the connection comes back, send what could not be sent before.
+  useEffect(() => {
+    const onOnline = () => {
+      if (pendingSyncRef.current) queueProgressSave(progressStepRef.current);
     };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [queueProgressSave]);
 
+  // ONE call to openaiChat reads what the person wrote and returns both the preset
+  // risk factors and the conditions (labels from CONDITION_LABELS, saved as `disabilities`).
+  // It runs again whenever the text has changed. If it fails, onboarding carries on:
+  // the app also has word rules for the same text.
+  const runDetection = useCallback(async (applyRiskFactors) => {
+    if (detectingRef.current) return;
+    const text = buildDetectionText(dataRef.current);
+    if (!text || text === lastDetectTextRef.current) return;
+    detectingRef.current = true;
     try {
-      if (existingProfileId) {
-        await base44.entities.UserProfile.update(existingProfileId, profile);
-      } else {
-        await base44.entities.UserProfile.create(profile);
+      const res = await withTimeout(base44.functions.invoke("openaiChat", buildDetectionRequest(text)), 25000);
+      const parsed = res && res.data ? res.data : null;
+      if (parsed && !parsed.error) {
+        const updates = applyDetection(parsed, dataRef.current, { applyRiskFactors });
+        if (Object.keys(updates).length > 0) handleChange(updates);
+        lastDetectTextRef.current = buildDetectionText(dataRef.current);
       }
-      navigate("/");
     } catch (e) {
-      console.error("Onboarding finish failed:", e);
-      setSaving(false);
+      console.error("Reading the health notes failed (continuing without it):", e);
+    } finally {
+      detectingRef.current = false;
     }
-  };
+  }, [handleChange]);
 
-  const handleVoiceAdvance = async () => {
-    if (step >= STEPS.length - 1) { handleFinish(); return; }
-    const next = step + 1;
+  const goNext = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy("next");
+    const keys = editModeRef.current ? EDIT_STEP_KEYS[editModeRef.current] : STEP_KEYS;
+    const index = stepIndexRef.current;
+    const key = keys[index];
     try {
-      if (step === 5 && !riskDetectionDoneRef.current) {
-        riskDetectionDoneRef.current = true;
-        await detectRiskFactors(dataRef.current);
+      if (key === "limitations") await runDetection(true);
+      else if (key === "risk") await runDetection(false);
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) {
+        queueProgressSave(index + 1);
+        setStep(Math.min(index + 1, keys.length - 1));
+        setBusy("");
       }
-      await saveProgress(next, dataRef.current);
     }
-    catch (e) { console.error("Voice onboarding step save failed (answers kept locally):", e); }
-    finally { setStep(next); }
-  };
+  }, [runDetection, queueProgressSave]);
 
-  const handleStartOver = async () => {
-    if (existingProfileId) {
-      await base44.entities.UserProfile.delete(existingProfileId);
+  const finish = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    finishingRef.current = true;
+    setBusy("save");
+    setSaveError("");
+    const slowTimer = setTimeout(() => {
+      if (mountedRef.current) setNotice("This is taking longer than usual. Please keep the app open.");
+    }, 15000);
+    const mode = editModeRef.current;
+    try {
+      if (mode !== "goals") await runDetection(false);
+      await enqueue(() => {
+        const current = dataRef.current;
+        const payload = mode
+          ? buildEditProfile(mode, current, {
+              activityChanged: current.activity_level !== loadedRef.current.activity,
+              savedFitnessMode: loadedRef.current.fitnessMode,
+            })
+          : buildFinalProfile(current);
+        // The tour does not speak its cards, so it is not started for people who used voice onboarding.
+        if (!mode && voiceModeRef.current) payload.onboarding_tour_completed = true;
+        return writeProfile(payload);
+      });
+      dirtyRef.current = false;
+      clearDraft(userId);
+      navigate(mode ? "/settings" : "/");
+    } catch (e) {
+      console.error("Onboarding save failed:", e);
+      finishingRef.current = false;
+      if (mountedRef.current) {
+        setNotice("");
+        setSaveError(SAVE_FAILED);
+      }
+    } finally {
+      clearTimeout(slowTimer);
+      busyRef.current = false;
+      if (mountedRef.current) setBusy("");
     }
-    setExistingProfileId(null);
-    setData({});
-    setStep(0);
-    setSavedStep(null);
+  }, [enqueue, writeProfile, runDetection, navigate, userId]);
+
+  const cancelEdit = useCallback(() => {
+    dirtyRef.current = false;
+    clearDraft(userId);
+    navigate("/settings");
+  }, [navigate, userId]);
+
+  const startOver = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy("startover");
+    setStartOverError("");
+    try {
+      await chainRef.current;
+      if (profileIdRef.current) {
+        await base44.entities.UserProfile.delete(profileIdRef.current);
+      }
+      profileIdRef.current = null;
+      createUnsureRef.current = false;
+      pendingSyncRef.current = false;
+      dirtyRef.current = false;
+      lastDetectTextRef.current = "";
+      clearDraft(userId);
+      dataRef.current = {};
+      setData({});
+      setStep(0);
+      setConfirmStartOver(false);
+      setPhase("steps");
+    } catch (e) {
+      console.error("Start over failed:", e);
+      setStartOverError("Your saved answers could not be deleted. Check your internet connection, then tap the button again.");
+    } finally {
+      busyRef.current = false;
+      setBusy("");
+    }
   };
 
-  const handleResume = () => {
-    setStep(savedStep);
-    setSavedStep(null);
+  /* ───────────── navigation ───────────── */
+
+  const problem = phase === "steps" ? stepProblem(stepKey, data) : "";
+
+  const handleMainButton = () => {
+    if (busy) return;
+    if (problem) {
+      setNotice(problem); // announced, so it is clear why nothing happened
+      return;
+    }
+    if (isLastStep) {
+      finish();
+      return;
+    }
+    if (stepKey === "disabilities" && bodyMapRef.current?.requestAdvance && !bodyMapRef.current.requestAdvance()) {
+      return;
+    }
+    goNext();
   };
 
-  const resumeActedRef = useRef(false);
-  const actResume = (fn, voiceWanted) => {
-    if (resumeActedRef.current) return;
-    resumeActedRef.current = true;
-    try { stopCapture(); } catch (e) {}
-    if (voiceWanted) setAutoVoice(true);
-    fn();
-  };
-  // Resume is fully silent — no auto-TTS, no auto-mic. Voice/TTS only starts if the
-  // user explicitly opts in via the VoiceOnboarding prompt or "Hold to enter audio assist".
-  // The resume screen below uses buttons; tapping the card background does NOT force voice on.
+  const goBack = useCallback(() => {
+    if (busyRef.current) return;
+    setStep((s) => Math.max(0, s - 1));
+  }, []);
 
-  if (loading) {
+  // Voice onboarding moves on by itself after the last question of a step.
+  const handleVoiceAdvance = useCallback(() => {
+    const keys = editModeRef.current ? EDIT_STEP_KEYS[editModeRef.current] : STEP_KEYS;
+    if (stepIndexRef.current >= keys.length - 1) finish();
+    else goNext();
+  }, [finish, goNext]);
+
+  const handleVoiceMode = useCallback((on) => {
+    voiceModeRef.current = !!on;
+  }, []);
+
+  const getData = useCallback(() => dataRef.current, []);
+
+  /* ───────────── screens ───────────── */
+
+  if (phase === "loading") {
     return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin"></div>
+      <div className="fixed inset-0 flex items-center justify-center" role="status" aria-label="Loading your answers">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin" aria-hidden="true"></div>
       </div>
     );
   }
 
-  // Resume prompt — shown when a saved in-progress onboarding is found
-  if (savedStep !== null) {
+  if (phase === "error") {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6">
-        <div className="max-w-sm w-full text-center space-y-6">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <Heart className="w-7 h-7 text-primary" />
-            <span className="font-heading font-bold text-xl">FitAbility</span>
-          </div>
-          <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-            <p className="text-lg font-heading font-semibold">Welcome back!</p>
-            <p className="text-muted-foreground text-sm">
-              You were on step {savedStep + 1} of {STEPS.length} — <strong>{STEPS[savedStep]?.label}</strong>. Want to pick up where you left off?
-            </p>
-            <Button className="w-full gap-2" onClick={(e) => { e.stopPropagation(); actResume(handleResume, false); }}>
-              Continue where I left off <ArrowRight className="w-4 h-4" />
-            </Button>
-            <Button variant="ghost" className="w-full text-muted-foreground text-sm" onClick={(e) => { e.stopPropagation(); actResume(handleStartOver, false); }}>
-              Start over from the beginning
-            </Button>
-          </div>
+        <div className="max-w-sm w-full text-center space-y-4 bg-card border border-border rounded-2xl p-6" role="alert">
+          <p className="text-lg font-heading font-semibold">We could not load your answers</p>
+          <p className="text-muted-foreground text-sm">
+            Check your internet connection, then tap Try again. Nothing has been changed.
+          </p>
+          <Button className="w-full h-11" onClick={load}>Try again</Button>
         </div>
       </div>
     );
   }
+
+  // Resume prompt — shown when a half-finished onboarding is found
+  if (phase === "resume") {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6">
+        <div className="max-w-sm w-full text-center space-y-6">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <Heart className="w-7 h-7 text-primary" aria-hidden="true" />
+            <span className="font-heading font-bold text-xl">FitAbility</span>
+          </div>
+          {!confirmStartOver ? (
+            <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+              <h1 className="text-lg font-heading font-semibold">Welcome back!</h1>
+              <p className="text-muted-foreground text-sm">
+                You were on step {savedStep + 1} of {STEP_KEYS.length}, <strong>{STEP_META[STEP_KEYS[savedStep]]?.label}</strong>. Do you want to pick up where you left off?
+              </p>
+              <Button
+                className="w-full gap-2 h-11"
+                onClick={() => { setStep(savedStep); setPhase("steps"); }}
+              >
+                Continue where I left off <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                className="w-full h-11 text-muted-foreground text-sm"
+                onClick={() => { setStartOverError(""); setConfirmStartOver(true); }}
+              >
+                Start over from the beginning
+              </Button>
+            </div>
+          ) : (
+            <div className="bg-card border border-border rounded-2xl p-6 space-y-4" role="alertdialog" aria-labelledby="startover-title" aria-describedby="startover-text">
+              <h1 id="startover-title" className="text-lg font-heading font-semibold">Start over?</h1>
+              <p id="startover-text" className="text-muted-foreground text-sm">
+                This deletes the answers you have given so far. You cannot get them back.
+              </p>
+              {startOverError && <p role="alert" className="text-sm text-destructive">{startOverError}</p>}
+              <Button
+                variant="outline"
+                className="w-full h-11"
+                autoFocus
+                disabled={busy === "startover"}
+                onClick={() => setConfirmStartOver(false)}
+              >
+                No, keep my answers
+              </Button>
+              <Button
+                variant="destructive"
+                className="w-full h-11"
+                disabled={busy === "startover"}
+                onClick={startOver}
+              >
+                {busy === "startover" ? "Deleting…" : "Yes, delete my answers and start over"}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const StepComponent = STEP_META[stepKey].component;
+  const progress = ((step + 1) / stepKeys.length) * 100;
+  const stepTitle = `Step ${step + 1} of ${stepKeys.length}: ${STEP_META[stepKey].label}`;
+  const singleStep = stepKeys.length === 1;
+  const mainLabel = isLastStep
+    ? busy === "save"
+      ? (editMode ? "Saving…" : "Setting up your plan…")
+      : saveError
+        ? "Try again"
+        : (editMode ? "Save" : "Start My Journey")
+    : busy === "next"
+      ? "One moment…"
+      : "Continue";
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Fixed Header */}
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border px-4 py-3">
         <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Heart className="w-6 h-6 text-primary" />
-              <span className="font-heading font-bold text-lg">FitAbility</span>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Heart className="w-6 h-6 text-primary flex-shrink-0" aria-hidden="true" />
+              <span className="font-heading font-bold text-lg truncate">
+                {editMode ? EDIT_TITLES[editMode] : "FitAbility"}
+              </span>
             </div>
-            <span className="text-sm text-muted-foreground">
-              Step {step + 1} of {STEPS.length}
-            </span>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {!singleStep && (
+                <span className="text-sm text-muted-foreground">
+                  Step {step + 1} of {stepKeys.length}
+                </span>
+              )}
+              {editMode && (
+                <Button variant="outline" className="h-11" onClick={cancelEdit} disabled={busy === "save"}>
+                  Cancel
+                </Button>
+              )}
+            </div>
           </div>
-          <Progress value={progress} className="h-2" />
+          {!singleStep && <Progress value={progress} className="h-2" aria-label="How far you are through the questions" />}
         </div>
       </div>
 
       {/* Scrollable Step Content */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto onboarding-scroll">
         <style>{`
-          .onboarding-scroll { scroll-padding-bottom: 11rem; }
+          .onboarding-scroll { scroll-padding-bottom: 13rem; }
           .onboarding-scroll input,
           .onboarding-scroll select,
           .onboarding-scroll textarea,
           .onboarding-scroll [tabindex]:not([tabindex="-1"]) {
-            scroll-margin-bottom: 11rem;
+            scroll-margin-bottom: 13rem;
           }
         `}</style>
-        <div className="max-w-2xl mx-auto px-4 py-6 pb-44">
-
-          <VoiceOnboarding step={step} data={data} onChange={handleChange} onAdvance={handleVoiceAdvance} autoVoice={autoVoice} />
-          <StepComponent
-            ref={step === 4 ? stepRef : null}
-            onAdvance={step === 4 ? performAdvance : undefined}
-            data={data}
+        <div className="max-w-2xl mx-auto px-4 py-6 pb-56">
+          <VoiceOnboarding
+            stepKey={stepKey}
+            isFirstStep={step === 0}
+            isLastStep={isLastStep}
+            getData={getData}
             onChange={handleChange}
+            onAdvance={handleVoiceAdvance}
+            onBack={goBack}
+            onVoiceModeChange={handleVoiceMode}
+            saveError={saveError}
+            onRetrySave={finish}
           />
+          <div ref={contentRef} tabIndex={-1} role="group" aria-label={stepTitle} className="outline-none">
+            <StepComponent
+              ref={stepKey === "disabilities" ? bodyMapRef : null}
+              onAdvance={stepKey === "disabilities" ? goNext : undefined}
+              data={data}
+              onChange={handleChange}
+            />
+          </div>
         </div>
       </div>
 
       {/* Fixed Footer Navigation */}
       <div className="fixed bottom-0 left-0 right-0 z-10 bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3">
         <div className="max-w-2xl mx-auto">
-          <p className="text-xs text-center text-muted-foreground mb-2 px-2">You can change any of these answers later in Settings.</p>
-          <div className="flex justify-between items-center">
-            <Button
-              variant="ghost"
-              onClick={() => setStep(s => s - 1)}
-              disabled={step === 0}
-              className="gap-2 h-11"
-            >
-              <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-
-            {step < STEPS.length - 1 ? (
-              <Button
-                onClick={handleNext}
-                disabled={!canProceed() || navigating}
-                className="gap-2 px-6 h-11 text-sm"
-              >
-                Continue <ArrowRight className="w-4 h-4" />
-              </Button>
+          <p role="status" aria-live="polite" className="text-xs text-center text-foreground px-2 empty:hidden mb-2">{notice}</p>
+          {saveError && (
+            <p role="alert" className="text-sm text-center text-destructive font-medium px-2 mb-2">{saveError}</p>
+          )}
+          {problem && !saveError && (
+            <p id="onboarding-next-hint" className="text-xs text-center text-muted-foreground mb-2 px-2">{problem}</p>
+          )}
+          {!editMode && !problem && !saveError && (
+            <p className="text-xs text-center text-muted-foreground mb-2 px-2">You can change any of these answers later in Settings.</p>
+          )}
+          <div className="flex justify-between items-center gap-2">
+            {singleStep ? (
+              <span />
             ) : (
               <Button
-                onClick={handleFinish}
-                disabled={saving}
-                className="gap-2 px-6 h-11 text-sm bg-primary"
+                variant="ghost"
+                onClick={goBack}
+                disabled={step === 0 || !!busy}
+                className="gap-2 h-11"
               >
-                {saving ? "Setting up your plan..." : "Start My Journey"}
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
               </Button>
             )}
+
+            <Button
+              onClick={handleMainButton}
+              aria-disabled={!!problem || !!busy}
+              aria-describedby={problem && !saveError ? "onboarding-next-hint" : undefined}
+              className={`gap-2 px-6 h-11 text-sm ${problem || busy ? "opacity-50" : ""}`}
+            >
+              {mainLabel}
+              {!isLastStep && !busy && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
+            </Button>
           </div>
         </div>
       </div>
