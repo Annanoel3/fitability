@@ -1,6 +1,61 @@
 {
   "name": "Exercise",
   "type": "object",
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.is_custom": {
+            "$ne": true
+          }
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.is_custom": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "data.is_custom": true
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.is_custom": true
+        }
+      ]
+    }
+  },
   "properties": {
     "name": {
       "type": "string"
@@ -55,21 +110,21 @@
       "items": {
         "type": "string"
       },
-      "description": "Equipment required. Empty array = bodyweight only. Values like: chair, dumbbells, resistance_bands, mat, wall"
+      "description": "Equipment required. Empty array = bodyweight only. Values: chair, wall, mat, dumbbells, resistance_bands, cane_walker, wheelchair, stationary_bike, arm_bike, rowing_machine, elliptical, step, bench, pool, pull_up_bar, medicine_ball, ball, punching_bag, foam_roller, jump_rope"
     },
     "restriction_tags": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Conditions/limitations that CONTRAINDICATE this exercise. E.g. knee_pain, back_pain, no_legs, vertigo, heart_condition, cannot_stand, wheelchair_user, scoliosis, shoulder_injury, wrist_injury, balance_issues, low_vision, epilepsy, osteoporosis, pregnancy"
+      "description": "What the movement needs or loads. The exercise is hidden from anyone whose profile carries one of these. Vocabulary lives in src/lib/exerciseTags.js (for example cannot_stand, no_floor, no_strain, no_spinal_flexion, balance_issues, knee_pain). Do not add diagnoses here."
     },
     "suitable_for_tags": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Conditions this exercise is ESPECIALLY good for. E.g. wheelchair_user, low_mobility, chronic_pain, stroke_recovery, autism, anxiety, vertigo_safe, heart_safe, osteoporosis_safe, seated_only"
+      "description": "What the exercise is especially good for. Vocabulary lives in src/lib/exerciseTags.js (for example seated_only, wheelchair_user, bed_friendly, heart_safe, fall_prevention, knee_friendly)."
     },
     "modifications": {
       "type": "string",
@@ -106,6 +161,21 @@
     "is_custom": {
       "type": "boolean",
       "default": false
+    },
+    "audience": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Set when the exercise is a version written for one group (for example parkinsons, stroke, walker_user). Empty for general exercises."
+    },
+    "retired": {
+      "type": "boolean",
+      "default": false,
+      "description": "True hides the exercise from the library and from new workouts without deleting it."
+    },
+    "retired_reason": {
+      "type": "string"
     }
   },
   "required": [
