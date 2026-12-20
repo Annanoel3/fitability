@@ -1,76 +1,59 @@
-import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
-import { Link } from "react-router-dom";
-import { ChevronLeft, Trash2, AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import React from "react";
+import DeleteFlow from "@/components/settings/DeleteFlow";
+
+const DELETED = [
+  "Your profile: your name, age, height, weight, goals, health details, equipment and sight settings.",
+  "Your workouts and workout history.",
+  "Your pain, mood and energy check-ins.",
+  "Your progress logs and symptom logs.",
+  "Your saved workouts and the list of exercises you removed.",
+  "What the coach remembers about you, and the coach chat saved on this device.",
+];
+
+const KEPT = [
+  "Your account: your email address and your sign-in. You stay signed in.",
+];
+
+// Removes the app data saved on this device. The sign-in and the display settings stay.
+function clearSavedAppData() {
+  try {
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i++) keys.push(window.localStorage.key(i));
+    keys.forEach(key => {
+      if (!key) return;
+      if (
+        key.startsWith("fitability_chat") ||
+        key === "fitability_generating" ||
+        key === "fitability_voice_mode" ||
+        key.startsWith("workout_progress_")
+      ) {
+        window.localStorage.removeItem(key);
+      }
+    });
+  } catch (e) {
+    // Storage is not available. There is nothing more to clear.
+  }
+}
 
 export default function DeleteData() {
-  const [deleting, setDeleting] = useState({});
-  const [deleted, setDeleted] = useState({});
-
-  const deleteCategory = async (category) => {
-    setDeleting(p => ({ ...p, [category]: true }));
-    
-    if (category === "workouts") {
-      const items = await base44.entities.WorkoutPlan.filter({});
-      for (const item of items) await base44.entities.WorkoutPlan.delete(item.id);
-    } else if (category === "pain") {
-      const items = await base44.entities.PainLog.filter({});
-      for (const item of items) await base44.entities.PainLog.delete(item.id);
-    } else if (category === "progress") {
-      const items = await base44.entities.ProgressLog.filter({});
-      for (const item of items) await base44.entities.ProgressLog.delete(item.id);
-    } else if (category === "symptoms") {
-      const items = await base44.entities.SymptomLog.filter({});
-      for (const item of items) await base44.entities.SymptomLog.delete(item.id);
-    } else if (category === "exercises") {
-      const items = await base44.entities.Exercise.filter({});
-      for (const item of items) await base44.entities.Exercise.delete(item.id);
-    }
-
-    setDeleting(p => ({ ...p, [category]: false }));
-    setDeleted(p => ({ ...p, [category]: true }));
-  };
-
-  const categories = [
-    { key: "workouts", label: "Workout History", desc: "All generated workouts and completion data" },
-    { key: "pain", label: "Pain Logs", desc: "Daily pain and mood check-ins" },
-    { key: "progress", label: "Progress Logs", desc: "Weight, steps, and progress entries" },
-    { key: "symptoms", label: "Symptom Logs", desc: "Symptom tracking data" },
-    { key: "exercises", label: "Exercise Library", desc: "Generated exercise database" }
-  ];
-
   return (
-    <div className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
-      <Link to="/settings" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-        <ChevronLeft className="w-4 h-4" /> Back to Settings
-      </Link>
-      <h1 className="text-3xl font-heading font-bold mb-2">Delete My Data</h1>
-      <p className="text-muted-foreground mb-6">Delete specific data while keeping your account. This action cannot be undone.</p>
-
-      <div className="space-y-3">
-        {categories.map(cat => (
-          <div key={cat.key} className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
-            <div>
-              <div className="font-medium text-sm">{cat.label}</div>
-              <div className="text-xs text-muted-foreground">{cat.desc}</div>
-            </div>
-            {deleted[cat.key] ? (
-              <span className="text-xs text-emerald-600 font-medium">Deleted ✓</span>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => deleteCategory(cat.key)}
-                disabled={deleting[cat.key]}
-                className="text-destructive border-destructive/30"
-              >
-                {deleting[cat.key] ? "Deleting..." : "Delete"}
-              </Button>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
+    <DeleteFlow
+      scope="data"
+      title="Delete my data"
+      intro="This deletes everything you have saved in FitAbility but keeps your account. Afterwards you answer the setup questions again to start fresh."
+      deletedItems={DELETED}
+      keptItems={KEPT}
+      startLabel="Delete my data"
+      confirmTitle="Delete all your data?"
+      confirmText="Your profile, workouts, check-ins and logs will be deleted now. This cannot be undone. Your account stays."
+      confirmLabel="Yes, delete my data"
+      cancelLabel="No, keep my data"
+      workingText="Deleting your data. Please keep the app open."
+      doneTitle="Your data was deleted"
+      doneText="Your account is still here. Answer the setup questions to start again."
+      doneButtonLabel="Go to the setup questions"
+      onContinue={() => window.location.assign("/onboarding")}
+      onSuccess={clearSavedAppData}
+    />
   );
 }
