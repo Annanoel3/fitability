@@ -1,0 +1,45 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
+
+export const LEGAL_COMPANY = "Mediocre at Best Dev";
+export const LEGAL_EMAIL = "mediocreatbestdev@outlook.com";
+export const LEGAL_EFFECTIVE_DATE = "December 20, 2026";
+
+/** Shared frame for the legal pages: back link, title, effective date, readable text. */
+export default function LegalPage({ title, children }) {
+  return (
+    <article className="max-w-3xl mx-auto py-8 px-4 pb-20 md:pb-8">
+      <Link
+        to="/settings"
+        className="inline-flex items-center gap-1 min-h-[2.75rem] text-sm text-muted-foreground hover:text-foreground mb-4"
+      >
+        <ChevronLeft className="w-4 h-4" aria-hidden="true" /> Back to Settings
+      </Link>
+      <h1 className="text-3xl font-heading font-bold text-foreground mb-2">{title}</h1>
+      <p className="text-sm text-muted-foreground mb-8">
+        <strong>Effective date:</strong> {LEGAL_EFFECTIVE_DATE}
+      </p>
+      <div className="space-y-6 text-sm text-foreground leading-relaxed">{children}</div>
+    </article>
+  );
+}
+
+export function LegalSection({ title, children }) {
+  return (
+    <section>
+      <h2 className="text-base font-semibold text-foreground mb-2">{title}</h2>
+      <div className="space-y-2">{children}</div>
+    </section>
+  );
+}
+
+export function LegalList({ children }) {
+  return <ul className="list-disc pl-6 space-y-1">{children}</ul>;
+}
+
+export function LegalEmail() {
+  return (
+    <a href={`mailto:${LEGAL_EMAIL}`} className="text-primary underline break-all">{LEGAL_EMAIL}</a>
+  );
+}
