@@ -121,6 +121,9 @@ export default async function (req) {
       if (profiles.length < PAGE_SIZE) { finished = true; break; }
     }
 
+    const totalSent = sent.coach + sent.gentle_1 + sent.gentle_2 + sent.gentle_3;
+    // Counts only: no names, addresses or message text in the logs.
+    console.log(`[sendPersonalizedNotifications] profiles checked: ${checked}, sent: ${totalSent}, not delivered: ${notDelivered}, finished: ${finished}`);
     return jsonAnswer({ success: true, version: 2, finished, checked, sent, not_delivered: notDelivered });
   } catch (error) {
     return failureAnswer('sendPersonalizedNotifications', error);
