@@ -114,7 +114,7 @@ export default function EquipmentEditor({ profile, onUpdate }) {
         )}
         {savedNote && !dirty && <p className="text-sm text-foreground font-medium">{savedNote}</p>}
       </div>
-      {error && <p role="alert" className="text-sm text-destructive font-medium">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive dark:text-red-300 font-medium">{error}</p>}
     </section>
   );
 }
