@@ -65,6 +65,8 @@ export function exerciseSpeechLines(ex, index, total, options) {
   if (!ex) return [];
   const lines = [];
   lines.push(endSentence("Exercise " + (index + 1) + " of " + total + ": " + cleanForSpeech(ex.name)));
+  // The same words the screen shows for an exercise the person made themselves.
+  if (ex.added_by_you) lines.push("You added this exercise yourself. It has not been checked against the limits in your profile.");
   const count = countSentence(ex);
   if (count) lines.push(count);
   const steps = instructionSteps(ex.instructions || ex.description);
