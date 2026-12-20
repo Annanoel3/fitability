@@ -106,7 +106,13 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
       const command = heard ? matchVoiceCommand(heard) : null;
       if (!heard || touchedRef.current || (command && (command.id === "skip" || command.id === "cancel"))) {
         setVoiceState("idle");
-        if (command && command.id === "skip" && !touchedRef.current) skip();
+        if (touchedRef.current) return;
+        if (command && command.id === "skip") { skip(); return; }
+        audioRef.current.speak([[
+          "I did not hear a rating.",
+          "You can choose your stars on the screen.",
+          "To save the rating that is showing, say the word done. To leave without saving, say skip.",
+        ]]);
         return;
       }
 
@@ -144,8 +150,7 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
       mountedRef.current = false;
       audioRef.current.stopFeedbackListening();
     };
-    // Runs once when this screen opens.
-    // eslint-disable-next-line
+    // Runs once, when this screen opens.
   }, []);
 
   const chooseRating = (value) => {

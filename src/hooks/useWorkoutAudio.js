@@ -385,6 +385,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
         try { rec.abort(); } catch (e) { /* ignore */ }
         set(ui.setFeedbackListening, false);
         const heard = parts.join(" ").trim();
+        syncListening(300); // go back to listening for commands (if voice commands are still on)
         resolve(heard || null);
       };
       feedbackStop = finish;
