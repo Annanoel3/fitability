@@ -244,6 +244,7 @@ export default async function (req) {
       }
 
       const toolResults = [];
+      let fallbackReply = '';
       let workingProfile = profile;
       for (const call of parsedCalls) {
         if (call.name === 'record_pain') {
@@ -255,6 +256,7 @@ export default async function (req) {
           if (result.ok) {
             await base44.entities.UserProfile.update(workingProfile.id, result.changes);
             workingProfile = { ...workingProfile, ...result.changes };
+            fallbackReply = "Thank you for telling me. I've saved that, and it will be kept in mind for your future workouts.";
           }
           toolResults.push({ id: call.id, content: result.message });
         } else if (call.name === 'save_app_feedback') {
@@ -293,6 +295,7 @@ export default async function (req) {
       }, 45000).catch(() => null);
       const followText = followUp && followUp.message && typeof followUp.message.content === 'string' ? followUp.message.content : '';
       if (followText) reply = followText;
+      else if (!reply.trim() && fallbackReply) reply = fallbackReply;
     }
 
     if (!reply.trim()) reply = "I'm here. Could you tell me a little more about that?";
