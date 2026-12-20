@@ -255,9 +255,13 @@ export default function Onboarding() {
   }, []);
 
   const writeProfile = useCallback(async (payload) => {
-    if (!profileIdRef.current && createUnsureRef.current) {
-      // An earlier "create" may have reached the server even though it failed here.
-      const found = await base44.entities.UserProfile.filter({});
+    if (!profileIdRef.current) {
+      // Look on the server before making a profile, every time. A profile can already be
+      // there even though this screen started without one: an earlier "create" that failed
+      // here but reached the server, or a load that ran before the sign-in was in place
+      // (Base44 answers a read with no sign-in with an empty list, not an error). Making a
+      // second profile would split the person's answers between two (seen Dec 20, 2026).
+      const found = await base44.entities.UserProfile.filter({}, "created_date", 1);
       if (found[0]) profileIdRef.current = found[0].id;
       createUnsureRef.current = false;
     }
