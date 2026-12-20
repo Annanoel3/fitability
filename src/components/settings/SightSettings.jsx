@@ -83,7 +83,7 @@ export default function SightSettings({ prefs, reduceMotion, onChange, dark, onD
       <SettingSwitchRow
         id="setting-simplified"
         label="Simplified layout"
-        description="Shows less on each screen. Hides the streak card, your old workouts list and the charts, so the main action is easy to find."
+        description="Shows less on each screen. On Home it hides the streak card and earlier and archived workouts. On Progress it hides the chart drawings and keeps the numbers as text."
         checked={prefs.simplified}
         onCheckedChange={v => onChange({ simplified: v })}
       />
