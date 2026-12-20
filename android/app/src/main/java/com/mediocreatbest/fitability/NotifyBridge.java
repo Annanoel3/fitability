@@ -19,8 +19,10 @@ import com.onesignal.user.subscriptions.IPushSubscription;
 import kotlin.coroutines.Continuation;
 import kotlin.coroutines.CoroutineContext;
 import kotlin.coroutines.EmptyCoroutineContext;
+import kotlin.coroutines.intrinsics.IntrinsicsKt;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * NotifyBridge — the one custom Capacitor plugin in FitAbility. It connects the pages to
@@ -127,8 +129,11 @@ public class NotifyBridge extends Plugin {
      */
     @PluginMethod
     public void requestPermission(PluginCall call) {
+        // The pages wait for this answer, so it is given exactly once, whichever
+        // way OneSignal hands it over (see below).
+        final AtomicBoolean answered = new AtomicBoolean(false);
         try {
-            OneSignal.getNotifications().requestPermission(true, new Continuation<Boolean>() {
+            Object returned = OneSignal.getNotifications().requestPermission(true, new Continuation<Boolean>() {
                 @Override
                 public CoroutineContext getContext() {
                     return EmptyCoroutineContext.INSTANCE;
@@ -136,18 +141,36 @@ public class NotifyBridge extends Plugin {
 
                 @Override
                 public void resumeWith(Object result) {
-                    // `result` is the granted Boolean, or a kotlin.Result.Failure if the
-                    // coroutine threw. Either way the pages get a plain yes or no.
-                    boolean granted = (result instanceof Boolean) && (Boolean) result;
-                    JSObject response = new JSObject();
-                    response.put("granted", granted);
-                    Log.d(TAG, "requestPermission: granted=" + granted);
-                    call.resolve(response);
+                    if (answered.compareAndSet(false, true)) {
+                        resolvePermission(call, result);
+                    }
                 }
             });
+            // OneSignal's requestPermission is a Kotlin "suspend" function. Called from
+            // Java it normally returns a "still working" marker and gives its answer to
+            // the Continuation above later. If it ever has the answer straight away, it
+            // returns the answer here instead and never calls the Continuation; without
+            // this the pages would wait for ever.
+            if (returned != IntrinsicsKt.getCOROUTINE_SUSPENDED() && answered.compareAndSet(false, true)) {
+                resolvePermission(call, returned);
+            }
         } catch (Exception e) {
-            call.reject("Failed to request permission: " + e.getMessage());
+            if (answered.compareAndSet(false, true)) {
+                call.reject("Failed to request permission: " + e.getMessage());
+            }
         }
+    }
+
+    /**
+     * `result` is the granted Boolean, or a kotlin.Result.Failure if OneSignal's
+     * coroutine threw. Either way the pages get a plain yes or no.
+     */
+    private void resolvePermission(PluginCall call, Object result) {
+        boolean granted = (result instanceof Boolean) && (Boolean) result;
+        JSObject response = new JSObject();
+        response.put("granted", granted);
+        Log.d(TAG, "requestPermission: granted=" + granted);
+        call.resolve(response);
     }
 
     private String getPlayerId() {
