@@ -201,7 +201,8 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
       )}
 
       {voiceState === "idle" && audio.audioMode && audio.caption ? (
-        <div className="w-full">
+        <div className="w-full space-y-2">
+          <WorkoutNotice message={audio.audioError} />
           <CoachCaption audio={audio} lastCommand={null} onStop={stopVoice} onRepeat={readBack} />
         </div>
       ) : null}
