@@ -96,7 +96,7 @@ A new phone starts with no sign-in screen only after a Base44 personal access
 token is saved in this app's secrets under the name `BASE44_PERSONAL_TOKEN`
 (Base44 > Workspace settings > API keys and tokens > Personal access tokens,
 limited to FitAbility, full access). Until it is saved, the app shows the
-ordinary sign-in screen and everything else works. `NO_SIGNUP` details are in
+ordinary sign-in screen and everything else works. The details are in
 the comments at the top of `base44/functions/phoneAccount/entry.ts` and
 `src/lib/phoneAccount.js`.
 
