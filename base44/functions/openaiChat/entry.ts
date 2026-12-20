@@ -45,10 +45,13 @@ export default async function (req) {
       : prompt + '\n\nRespond with ONLY a valid JSON object (no markdown, no extra text).';
 
     const completion = await openaiJson('/chat/completions', {
-      model: 'gpt-4o',
+      // GPT-6 Sol replaces gpt-4o, which OpenAI shuts down on Jan 14, 2027 (owner's choice, Dec 20, 2026).
+      // Reasoning set to none keeps answers as quick as before.
+      model: 'gpt-6-sol',
+      reasoning_effort: 'none',
       messages: [{ role: 'user', content: fullPrompt }],
       response_format: { type: 'json_object' },
-      max_tokens: MAX_OUTPUT_TOKENS,
+      max_completion_tokens: MAX_OUTPUT_TOKENS,
     }, 150000);
 
     const choice = completion && completion.choices && completion.choices[0];
