@@ -312,6 +312,8 @@ export async function captureOnce(maxMs, minMs) {
       try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
       catch (e) { return ""; }
     } finally { micStopped(); }
+    // Clear the active session if it's still us
+    if (_activeSession === session) _activeSession = null;
     const b64 = val && val.recordDataBase64;
     if (!b64) return "";
     let pcm = null;
