@@ -125,6 +125,13 @@ export default function Onboarding() {
       }
     }
     if (!mountedRef.current) return;
+    if (Array.isArray(profiles) && profiles.length === 0) {
+      // Base44 answers a read with no sign-in with an empty list, not an error. An empty list
+      // only means "no profile yet" when someone is signed in.
+      const me = await base44.auth.me().catch(() => null);
+      if (!mountedRef.current) return;
+      if (!me || !me.id) profiles = null;
+    }
     if (!Array.isArray(profiles)) {
       // Never start a blank onboarding when the profile could not be read:
       // saving it would make a second profile.
@@ -284,7 +291,7 @@ export default function Onboarding() {
     const created = await base44.entities.UserProfile.create(payload);
     createUnsureRef.current = false;
     profileIdRef.current = created.id;
-  }, []);
+  }, [userId]);
 
   // Saves the answers so far (first-time onboarding only). Edit mode writes nothing
   // until Save, so partial progress there can never set onboarding_completed to false.
