@@ -29,3 +29,20 @@ dist-ssr
 
 .env
 .vite
+
+# Android app (Capacitor). These are made by `npx cap sync android` or by the
+# build on the PC, and are never committed.
+android/app/src/main/assets/public
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/capacitor-cordova-android-plugins
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+
+# Signing keys and their passwords stay on the build PC. Never commit them.
+key.properties
+*.keystore
+*.jks
