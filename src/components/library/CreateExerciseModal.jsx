@@ -176,7 +176,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
               id="ce-name"
               value={form.name}
               onChange={e => setForm({...form, name: e.target.value})}
-              placeholder="e.g. Wall Sits"
+              placeholder="For example: Wall Sits"
               className="mt-1"
             />
           </div>
@@ -285,7 +285,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
               id="ce-muscles"
               value={form.muscles_used}
               onChange={e => setForm({...form, muscles_used: e.target.value})}
-              placeholder="e.g. quads, glutes, core"
+              placeholder="For example: thighs, hips, stomach"
               className="mt-1"
             />
           </div>
