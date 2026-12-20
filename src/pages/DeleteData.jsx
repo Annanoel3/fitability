@@ -1,5 +1,6 @@
 import React from "react";
 import DeleteFlow from "@/components/settings/DeleteFlow";
+import { useAuth } from "@/lib/AuthContext";
 
 const DELETED = [
   "Your profile: your name, age, height, weight, goals, health details and equipment.",
@@ -8,7 +9,7 @@ const DELETED = [
   "Your progress logs and symptom logs.",
   "Your saved workouts, the exercises you made yourself and the list of exercises you removed.",
   "The saved copies of the feedback you sent from the app.",
-  "What the coach remembers about you, and the coach chat saved on this device.",
+  "What the coach remembers about you, and the coach chat and setup answers saved on this device.",
 ];
 
 const KEPT = [
@@ -16,19 +17,28 @@ const KEPT = [
   "The display settings on this device: text size, high contrast, reduce motion, simplified layout and dark mode.",
 ];
 
-// Removes the app data saved on this device. The sign-in and the display settings stay.
-function clearSavedAppData() {
+// Removes this person's app data saved on this device: the coach chat and the setup answers.
+// The sign-in and the display settings stay.
+function clearSavedAppData(userId) {
   try {
     const keys = [];
     for (let i = 0; i < window.localStorage.length; i++) keys.push(window.localStorage.key(i));
+    const mine = userId
+      ? [
+          `fitability_chat_messages_${userId}`,
+          `fitability_chat_timestamp_${userId}`,
+          `fitability_onboarding_draft_${userId}`,
+        ]
+      : null;
     keys.forEach(key => {
       if (!key) return;
-      if (
-        key.startsWith("fitability_chat") ||
-        key === "fitability_generating" ||
-        key === "fitability_voice_mode" ||
-        key.startsWith("workout_progress_")
-      ) {
+      const isMine = mine
+        ? mine.includes(key)
+        // Signed-in person not known: clear every copy of these on this device.
+        : key.startsWith("fitability_chat_") || key.startsWith("fitability_onboarding_draft_");
+      // The two older chat keys were shared by everyone on the device and are no longer used.
+      const isOldSharedChat = key === "fitability_chat_messages" || key === "fitability_chat_timestamp";
+      if (isMine || isOldSharedChat || key === "fitability_generating") {
         window.localStorage.removeItem(key);
       }
     });
@@ -38,6 +48,8 @@ function clearSavedAppData() {
 }
 
 export default function DeleteData() {
+  const { user } = useAuth();
+
   return (
     <DeleteFlow
       scope="data"
@@ -54,8 +66,8 @@ export default function DeleteData() {
       doneTitle="Your data was deleted"
       doneText="Your account is still here. Answer the setup questions to start again."
       doneButtonLabel="Go to the setup questions"
+      onSuccess={() => clearSavedAppData(user?.id)}
       onContinue={() => window.location.assign("/onboarding")}
-      onSuccess={clearSavedAppData}
     />
   );
 }
