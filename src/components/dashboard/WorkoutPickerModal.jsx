@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { X, Dumbbell, Heart, Wind, Layers, Zap, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import { trapTabKey } from "@/lib/dialogFocus";
 
 const WORKOUT_TYPES = [
   { id: "strength", label: "Strength", icon: Dumbbell, desc: "Build muscle & power" },
@@ -26,6 +27,8 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null); // "strength" | "cardio" | "easy" | "generate"
   const timersRef = useRef([]);
+  const dialogRef = useRef(null);
+  const titleRef = useRef(null);
 
   // Refs for each button that gets tapped during the demo
   const btnRefs = {
@@ -67,6 +70,21 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
     return () => timersRef.current.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // When the pop-up opens, focus moves to its title (a screen reader reads it).
+  // When it closes, focus goes back to the button that opened it.
+  useEffect(() => {
+    const opener = document.activeElement;
+    titleRef.current?.focus();
+    return () => {
+      try { if (opener && document.contains(opener)) opener.focus(); } catch { /* the button is gone */ }
+    };
+  }, []);
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Escape" && !isTourPicking) { e.stopPropagation(); onClose(); return; }
+    trapTabKey(e, dialogRef.current);
+  };
+
   const toggleType = (id) => {
     if (isTourPicking) return;
     setTypes(prev => prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]);
@@ -80,15 +98,19 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const canConfirm = types.length > 0 && intensity;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div ref={dialogRef} onKeyDown={handleKeyDown} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       {isTourPicking && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
-      <div className="bg-card rounded-2xl border border-border w-full max-w-md shadow-2xl flex flex-col max-h-[90vh] my-auto md:my-0 mb-20 md:mb-0">
+      {/* The bottom margin is the real height of the bottom navigation (set by AppLayout), so the last button is never under it. */}
+      <div
+        className="bg-card rounded-2xl border border-border w-full max-w-md shadow-2xl flex flex-col max-h-[90vh] my-auto md:my-0"
+        style={{ marginBottom: "calc(var(--app-bottom-nav-height, 0px) + 0.5rem)" }}
+      >
         {isTourPicking && (
           <div className="tour-demo-label mt-3">DEMO</div>
         )}
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
-          <h2 id="picker-title" className="font-heading font-bold text-lg">Choose Your Workout</h2>
+          <h2 id="picker-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Choose Your Workout</h2>
           {!isTourPicking && (
             <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
               <X className="w-5 h-5" aria-hidden="true" />
@@ -121,10 +143,12 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                     } ${t.id === "mixed" ? "col-span-2" : ""}`}
                   >
                     <Icon className={`w-5 h-5 flex-shrink-0 ${selected ? "text-primary" : ""}`} aria-hidden="true" />
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className={`text-sm font-semibold ${selected ? "text-foreground" : ""}`}>{t.label}</div>
                       <div className="text-xs text-muted-foreground">{t.desc}</div>
                     </div>
+                    {/* A tick as well as the colour, so the choice does not depend on colour alone. */}
+                    {selected && <Check className="w-5 h-5 flex-shrink-0 text-primary" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -144,13 +168,16 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setIntensity(i.id)}
-                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                    className={`min-h-[2.75rem] p-3 rounded-xl border-2 text-left transition-all ${
                       selected
                         ? "border-primary bg-primary/10"
                         : "border-border bg-background hover:border-primary/40"
                     }`}
                   >
-                    <div className={`text-sm font-semibold ${selected ? "text-foreground" : "text-muted-foreground"}`}>{i.label}</div>
+                    <div className={`flex items-center gap-1.5 text-sm font-semibold ${selected ? "text-foreground" : "text-muted-foreground"}`}>
+                      {selected && <Check className="w-4 h-4 flex-shrink-0 text-primary" aria-hidden="true" />}
+                      {i.label}
+                    </div>
                     <div className="text-xs text-muted-foreground mt-0.5">{i.desc}</div>
                   </button>
                 );
@@ -174,7 +201,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
            >
              {demoPressing ? (
                <>
-                 <Check className="w-5 h-5 mr-2" />
+                 <Check className="w-5 h-5 mr-2" aria-hidden="true" />
                  Got it!
                </>
              ) : (
