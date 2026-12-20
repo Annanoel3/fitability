@@ -21,7 +21,7 @@
     --muted: 210 15% 96%;
     --muted-foreground: 210 10% 45%;
     --accent: 32 90% 55%;
-    /* Contrast: dark text on the orange is 8.3:1 (white text on it was 2.3:1). */
+    /* Contrast: dark text on the orange is 6.6:1 (white text on it was 2.3:1). */
     --accent-foreground: 210 25% 15%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
