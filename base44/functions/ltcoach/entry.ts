@@ -1,4 +1,4 @@
-// coachChat (temporary test copy): the in-app coach conversation.
+// coachChat (temporary test copy, delete after testing): the in-app coach conversation.
 // Who may call: any signed-in user. Limit: 60 messages a day per user (admins skip it).
 // Request: { messages: [{ role: "user" | "assistant", content }], workoutPlanId?, isWelcome?, profileName? }.
 // Answer: { reply, planUpdated: false, updatedMemory?, redFlag?: "emergency" | "crisis" }.
