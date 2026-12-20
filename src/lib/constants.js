@@ -5,6 +5,30 @@ export const GOALS = [
   "Better heart health", "Better daily functioning"
 ];
 
+// Equipment a person can say they have. The `id` values are the same words the
+// exercise library uses in `equipment_tags`. A chair and a wall are always assumed.
+export const EQUIPMENT_OPTIONS = [
+  { id: "none", label: "No equipment", desc: "A chair and a wall are enough" },
+  { id: "resistance_bands", label: "Resistance bands", desc: "Any strength" },
+  { id: "dumbbells", label: "Dumbbells", desc: "Or other hand weights" },
+  { id: "mat", label: "Exercise mat", desc: "For floor exercises" },
+  { id: "ball", label: "Small soft ball", desc: "For squeezing and passing" },
+  { id: "medicine_ball", label: "Medicine ball", desc: "A weighted ball" },
+  { id: "step", label: "Step or bottom stair", desc: "With a rail or wall beside it" },
+  { id: "bench", label: "Exercise bench", desc: "Flat and sturdy" },
+  { id: "cane_walker", label: "Cane or walker", desc: "Your own walking aid" },
+  { id: "wheelchair", label: "Wheelchair", desc: "For wheelchair workouts" },
+  { id: "stationary_bike", label: "Exercise bike", desc: "Upright or recumbent" },
+  { id: "arm_bike", label: "Arm bike", desc: "Hand cycle or arm ergometer" },
+  { id: "rowing_machine", label: "Rowing machine", desc: "" },
+  { id: "elliptical", label: "Elliptical", desc: "" },
+  { id: "pull_up_bar", label: "Pull-up bar", desc: "Or a cable pulldown" },
+  { id: "punching_bag", label: "Punching bag", desc: "Speed bag or heavy bag" },
+  { id: "jump_rope", label: "Jump rope", desc: "" },
+  { id: "foam_roller", label: "Foam roller", desc: "" },
+  { id: "pool", label: "Swimming pool", desc: "With someone else present" },
+];
+
 export const ACTIVITY_LEVELS = [
   { value: "Bedridden", label: "Bedridden", description: "Mostly in bed" },
   { value: "Mostly seated", label: "Mostly Seated", description: "Spend most time sitting" },
