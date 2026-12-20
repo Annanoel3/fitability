@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+      allowBackup is on, on purpose: Android's own backup is what carries
+      fitability_phone_account.xml (NotifyBridge.keepPhoneAccount) to a new phone
+      and puts it back after a reinstall. See res/xml/backup_rules.xml and
+      res/xml/data_extraction_rules.xml.
+    -->
     <application
+        android:name=".MainApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -24,6 +33,16 @@
 
         </activity>
 
+        <!--
+          AdMob needs its app id here before the app can start: with this entry
+          missing or empty the app crashes on open. The id itself is the string
+          admob_app_id in res/values/strings.xml, which still holds Google's
+          public SAMPLE id. Replace it there before a store build.
+        -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="@string/admob_app_id"/>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -37,5 +56,31 @@
 
     <!-- Permissions -->
 
+    <!-- The data and the backend functions come from Base44 over the internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice setup and voice commands. Asked for on the phone the first time the
+         microphone is used, never before. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Workout reminders (Android 13+ asks the person; NotifyBridge.requestPermission). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The vibration signals that go with the workout sounds. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Ads (AdMob). -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+    <!-- Package visibility (Android 11+). TTS_SERVICE is Android's documented
+         requirement for text-to-speech in apps that target Android 11 or later:
+         the voice setup speaks through the phone's own speech engine. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- The microphone is optional. Without this line RECORD_AUDIO makes Play
+         treat a microphone as required and hide the app from devices that have
+         none. The app works without one (typed setup, tap controls). -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
 </manifest>
