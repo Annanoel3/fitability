@@ -1,4 +1,5 @@
-// notifyDeveloper: saves a feedback message as a Feedback record and mails a copy to the developer.
+// notifyDeveloper: saves a feedback message as a Feedback record and mails a copy to the developer
+// (the address is set once, in base44/shared/feedback.ts).
 // Who may call: any signed-in user. Limit: 10 messages a day per user (admins skip it).
 // Request: { message, category?, source?, app_version? }. Answer: { success: true }.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
