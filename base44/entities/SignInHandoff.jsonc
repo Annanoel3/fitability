@@ -1,0 +1,56 @@
+{
+  "name": "SignInHandoff",
+  "type": "object",
+  "properties": {
+    "handoff_id": {
+      "type": "string",
+      "description": "A random id the phone app made for one Google sign-in through the phone's browser (the signInHandoff function has the story). 32 hex characters. Not tied to any person."
+    },
+    "epk": {
+      "type": "string",
+      "description": "The browser's one-time public key for this hand-off. Empty until the browser has signed in, and emptied again once the app has taken it."
+    },
+    "iv": {
+      "type": "string",
+      "description": "The lock's starting value for this hand-off. Emptied once taken."
+    },
+    "ct": {
+      "type": "string",
+      "description": "The sign-in, locked so that only the phone app that made handoff_id can open it (its key never leaves that phone). The server cannot read it. Emptied once taken, or once it has waited too long."
+    },
+    "taken": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the app has taken it, or once it ran out. One use only."
+    },
+    "place": {
+      "type": "string",
+      "description": "A hash of where the request that started this hand-off came from. Kept only to count how many one place starts in an hour; it cannot be turned back into an address. Never an IP address."
+    }
+  },
+  "required": [
+    "handoff_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
