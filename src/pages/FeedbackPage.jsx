@@ -63,8 +63,13 @@ export default function FeedbackPage() {
       });
       if (res?.data?.error || res?.data?.ok === false) throw new Error("not sent");
       setSent(true);
-    } catch {
-      setError("Your message was not sent. Check your connection, then tap Send feedback again. Your message is still in the box.");
+    } catch (err) {
+      // The function answers problems it understands with a plain sentence (for example the daily limit).
+      const fromFunction = err?.response?.data?.error;
+      const plain = typeof fromFunction === "string" && fromFunction.trim().length > 0 && fromFunction.length < 300
+        ? fromFunction.trim()
+        : "Your message was not sent. Check your connection, then tap Send feedback again.";
+      setError(`${plain} Your message is still in the box.`);
     } finally {
       setSending(false);
     }
@@ -103,7 +108,7 @@ export default function FeedbackPage() {
       <h1 className="text-3xl font-heading font-bold text-foreground mb-2">Send feedback</h1>
       <p className="text-foreground mb-2">Tell us about a problem or an idea. Your message goes to the developer by email.</p>
       <p className="text-sm text-muted-foreground mb-8">
-        Your name and account email address are sent with it, so the developer knows who it is from.
+        Your message is linked to your account, so the developer can tell which account it came from.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
