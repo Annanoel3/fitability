@@ -13,7 +13,7 @@ export default function WorkoutFinishBar({ canFinish, finishing, error, doneCoun
   const left = Math.max(0, total - doneCount - skippedCount);
   let helper = "";
   if (!canFinish) {
-    helper = `Mark every exercise as done or skipped to complete the workout. ${left} ${left === 1 ? "exercise is" : "exercises are"} left.`;
+    helper = `Go through the exercises first. When the last one is done or skipped, you can complete the workout. ${left} ${left === 1 ? "exercise is" : "exercises are"} left.`;
   }
   return (
     <div
