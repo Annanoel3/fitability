@@ -31,6 +31,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!--
+              Back from the Google sign-in sheet (NotifyBridge.openSignIn). The page
+              fitability.base44.app/app-sign-in sends the person to fitability://signin
+              when they have signed in with Google in the browser sheet; that brings
+              this screen forward and closes the sheet (launchMode singleTask above is
+              what makes that work). The link carries nothing about the sign-in
+              (MainActivity.handleIncomingIntent).
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fitability" android:host="signin" />
+            </intent-filter>
+
         </activity>
 
         <!--
@@ -74,6 +89,16 @@
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- The Google sign-in sheet (NotifyBridge.openSignIn): which browser can show
+             one, and which browser is the phone's default. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 
