@@ -1,0 +1,82 @@
+{
+  "name": "PhoneAccount",
+  "type": "object",
+  "properties": {
+    "account_key": {
+      "type": "string",
+      "description": "A random id the phone made for its own account (using the app with no sign-up; the phoneAccount function has the story). 32 hex characters. Not a person's name or address."
+    },
+    "secret_hash": {
+      "type": "string",
+      "description": "SHA-256 of the secret that phone keeps. The secret itself is never stored here; the phone shows it to get a new session when the old one ends."
+    },
+    "email": {
+      "type": "string",
+      "description": "The made-up address the account lives under: p-<account_key>@phones.mediocreatbestdev.com. No one can receive mail at it or sign in with it."
+    },
+    "platform": {
+      "type": "string",
+      "description": "android or ios: which app made it."
+    },
+    "place": {
+      "type": "string",
+      "description": "A hash of where the request that made the account came from. Kept only to count how many accounts one place makes in a day; it cannot be turned back into an address. Never an IP address."
+    },
+    "linked_email": {
+      "type": "string",
+      "description": "The account the person created later (their real sign-in email), lower case. Empty until they create one. Signing in with it on any phone lands in this account's progress."
+    },
+    "linked_at": {
+      "type": "string",
+      "description": "When the sign-in was added."
+    },
+    "renewed_at": {
+      "type": "string",
+      "description": "When the phone last got a new session with its secret."
+    },
+    "renewed_day": {
+      "type": "string",
+      "description": "The UTC day renewed_count counts, as YYYY-MM-DD."
+    },
+    "renewed_count": {
+      "type": "number",
+      "description": "Sessions given out for this account on renewed_day. A limit, so a copied secret cannot be used to ask without end."
+    },
+    "closed": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the person deleted the account. No more sessions are given out for it."
+    },
+    "closed_at": {
+      "type": "string",
+      "description": "When it was closed."
+    }
+  },
+  "required": [
+    "account_key",
+    "secret_hash",
+    "email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
