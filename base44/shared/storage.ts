@@ -6,11 +6,7 @@ const BUCKET = "FitAbility exercises";
 function storageBase() {
   const url = String(secrets.get("SUPABASE_URL") || "").replace(/\/+$/, "");
   if (!url) {
-    const error = new Error("File storage is not set up.");
-    error.name = "UpstreamError";
-    error.isUpstream = true;
-    error.status = 500;
-    throw error;
+    throw Object.assign(new Error("File storage is not set up."), { name: "UpstreamError", isUpstream: true, status: 500 });
   }
   return url;
 }
@@ -38,11 +34,11 @@ export async function uploadPublicFile(bytes, contentType, extension) {
   });
   if (!response.ok) {
     try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
-    const error = new Error("File storage answered with status " + response.status + ".");
-    error.name = "UpstreamError";
-    error.isUpstream = true;
-    error.status = response.status;
-    throw error;
+    throw Object.assign(new Error("File storage answered with status " + response.status + "."), {
+      name: "UpstreamError",
+      isUpstream: true,
+      status: response.status,
+    });
   }
   try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
   return publicFilePrefix() + filename;

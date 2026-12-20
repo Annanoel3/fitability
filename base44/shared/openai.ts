@@ -5,11 +5,7 @@ import { secrets } from "base44:runtime";
 const OPENAI_API = "https://api.openai.com/v1";
 
 function upstreamError(message, status) {
-  const error = new Error(message);
-  error.name = "UpstreamError";
-  error.isUpstream = true;
-  error.status = status;
-  return error;
+  return Object.assign(new Error(message), { name: "UpstreamError", isUpstream: true, status });
 }
 
 function apiKey() {

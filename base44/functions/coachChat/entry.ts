@@ -121,7 +121,7 @@ function buildContext(profile, workoutPlan) {
     .join(', ') || 'None reported';
   const risks = Object.entries(p.risk_factor_details || {})
     .map(([name, detail]) => {
-      const d = detail && typeof detail === 'object' ? detail : {};
+      const d = Object.fromEntries(Object.entries(detail && typeof detail === 'object' ? detail : {}));
       return `${cleanLine(String(name), 80)} (${cleanLine(d.severity, 60) || 'how much it affects them was not given'}${d.note ? '; their note: ' + cleanLine(d.note, 200) : ''})`;
     })
     .join(' | ') || listText(p.risk_factors, 'None reported');

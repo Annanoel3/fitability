@@ -27,8 +27,8 @@ async function inBatches(items, size, work) {
 }
 
 async function loadEmails(base44, userIds) {
-  const emails = {};
-  const ids = [...new Set(userIds)];
+  const emails = Object.fromEntries([]);
+  const ids = [...new Set(userIds)].map((id) => String(id));
   if (ids.length === 0) return emails;
   try {
     const found = await base44.asServiceRole.entities.User.filter({ id: { $in: ids } }, '-created_date', ids.length);
@@ -38,7 +38,7 @@ async function loadEmails(base44, userIds) {
   } catch (_error) {
     // Fall through to one lookup per person.
   }
-  const missing = ids.filter((id) => !(id in emails));
+  const missing = ids.filter((id) => !Object.hasOwn(emails, id));
   await inBatches(missing, 6, async (id) => {
     const user = await base44.asServiceRole.entities.User.get(id);
     if (user && user.id === id) emails[id] = user.email;

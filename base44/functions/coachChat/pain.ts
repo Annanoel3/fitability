@@ -52,7 +52,7 @@ export function buildPainUpdate(profile, args) {
   const description = shortText(args.description, 160) || label + " pain";
 
   const painAreas = { ...((profile && profile.pain_areas) || {}), [zone]: severity };
-  const changes = { pain_areas: painAreas };
+  const changes = Object.fromEntries([["pain_areas", painAreas]]);
 
   // Only this zone's own coach line is touched. Every other line, including the
   // person's own summary from onboarding, stays exactly as it is.
