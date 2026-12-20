@@ -7,12 +7,22 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
+import { pagesInsideApp } from "@/lib/phonePlatform";
+
+// Shown once after "Delete my account" sends the person here.
+function accountWasDeleted() {
+  try { return new URLSearchParams(window.location.search).get("account_deleted") === "1"; } catch { return false; }
+}
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deleted] = useState(accountWasDeleted);
+  // Inside the phone app the pages are not at a web address Google could send the person
+  // back to, so "Continue with Google" cannot finish there. It is offered on the website only.
+  const showGoogle = !pagesInsideApp();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,7 +32,12 @@ export default function Login() {
       await base44.auth.loginViaEmailPassword(email, password);
       window.location.href = "/";
     } catch (err) {
-      setError(err.message || "Invalid email or password");
+      const status = err?.status || err?.response?.status;
+      setError(
+        !status
+          ? "We could not reach the internet. Check your connection, then tap Log in again."
+          : "That email and password did not match. Check both and try again, or tap Forgot password."
+      );
     } finally {
       setLoading(false);
     }
@@ -46,26 +61,37 @@ export default function Login() {
         </>
       }
     >
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium mb-6"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
+      {deleted && (
+        <div role="status" className="mb-6 p-3 rounded-lg border border-border bg-muted text-sm text-foreground">
+          Your account and your data were deleted. You are signed out on this device.
+        </div>
+      )}
 
-      <div className="relative mb-6">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-3 text-muted-foreground">or</span>
-        </div>
-      </div>
+      {showGoogle && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-12 text-sm font-medium mb-6"
+            onClick={handleGoogle}
+          >
+            <GoogleIcon className="w-5 h-5 mr-2" aria-hidden="true" />
+            Continue with Google
+          </Button>
+
+          <div className="relative mb-6" aria-hidden="true">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-3 text-muted-foreground">or</span>
+            </div>
+          </div>
+        </>
+      )}
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm font-medium">
           {error}
         </div>
       )}
@@ -101,7 +127,7 @@ export default function Login() {
               id="password"
               type="password"
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder="Your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pl-10 h-12"
@@ -112,8 +138,8 @@ export default function Login() {
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Logging in...
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+              Logging in…
             </>
           ) : (
             "Log in"
