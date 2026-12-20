@@ -2,14 +2,17 @@
 // Pure logic, no network: easy to test.
 //
 // Rules:
-// - Only at about 9 AM in the person's own time zone, and at most one notification per local day.
+// - Only during the day in the person's own time zone (8 AM to 8 PM), and at most one
+//   notification per local day. The job runs twice a day (03:00 and 15:00 UTC) so that one of
+//   the two runs falls in the daytime everywhere in the world, without paying for hourly runs.
 // - Nothing for people who have not opened the app for more than 21 days.
 // - The wording never says how long someone has been away, never praises or blames,
 //   and never mentions health, conditions or pain (it shows on the lock screen).
 // - Ability answers are never read here at all.
 
 const DEFAULT_TIME_ZONE = "America/Chicago";
-const NOTIFICATION_HOUR = 9;
+const DAY_STARTS_HOUR = 8;
+const DAY_ENDS_HOUR = 20;
 const QUIET_AFTER_DAYS = 21;
 
 export const NOTIFICATION_FIELDS = [
@@ -77,7 +80,7 @@ export function chooseNotification(profile, now) {
 
   const timeZone = typeof profile.timezone === "string" && profile.timezone ? profile.timezone : DEFAULT_TIME_ZONE;
   const local = localParts(now, timeZone);
-  if (!local || local.hour !== NOTIFICATION_HOUR) return null;
+  if (!local || local.hour < DAY_STARTS_HOUR || local.hour > DAY_ENDS_HOUR) return null;
 
   const lastActive = toDate(profile.last_activity_date) || toDate(profile.created_date);
   if (!lastActive) return null;

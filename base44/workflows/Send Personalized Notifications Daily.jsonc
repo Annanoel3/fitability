@@ -1,13 +1,13 @@
 {
   "name": "Send Personalized Notifications Daily",
-  "description": "Runs every hour. Sends each person at most one gentle notification a day, at about 9 AM in their own time zone. People who have not opened the app for more than 21 days get nothing.",
+  "description": "Runs twice a day (03:00 and 15:00 UTC). Sends each person at most one gentle notification a day, only between 8 AM and 8 PM in their own time zone. People who have not opened the app for more than 21 days get nothing.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 * * * *",
+      "cron_expression": "0 3,15 * * *",
       "one_time_date": null,
       "timezone": "UTC",
       "interval_value": null,

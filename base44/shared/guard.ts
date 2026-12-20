@@ -8,7 +8,9 @@ export const DAILY_LIMITS = {
   openaiChat: 40,
   coachChat: 60,
   openaiTTS: 400,
-  transcribeAudio: 120,
+  // Voice commands send one short clip every few seconds while listening, so a voice-led
+  // workout can use several hundred. 1500 is about an hour of listening a day.
+  transcribeAudio: 1500,
   openaiImage: 12,
   notifyDeveloper: 10,
 };
