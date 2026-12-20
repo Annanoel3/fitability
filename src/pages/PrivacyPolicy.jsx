@@ -22,7 +22,9 @@ export default function PrivacyPolicy() {
             key on your phone that opens it. We do not collect your email address unless you create an account. If you
             uninstall the app or change phones before creating an account, that progress cannot be opened again.
             If you create an account, we collect your email address. If you sign in with
-            Google, Google also gives us your name and email address. Your password is stored by the sign-in system of
+            Google, Google also gives us your name and email address. When you sign in with Google in the Android
+            app, a locked copy of your sign-in that only your phone can open waits on our servers for a short time,
+            until the app collects it. Your password is stored by the sign-in system of
             Base44, the service that hosts the app.
           </li>
           <li>
