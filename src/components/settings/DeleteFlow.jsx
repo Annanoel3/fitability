@@ -72,10 +72,11 @@ export default function DeleteFlow({
       setDone(true);
       return;
     }
+    // The function explains problems it understands in a plain sentence. Use it when there is one.
     const plain = data && typeof data.error === "string" && data.error.trim().length > 0 && data.error.length < 300
       ? data.error.trim()
-      : "The delete did not finish, so some things may still be there.";
-    setError(`${plain} Check your connection, then tap Try again. If it keeps happening, email ${SUPPORT_EMAIL}.`);
+      : "The delete did not finish, so some things may still be there. Check your connection, then tap Try again.";
+    setError(`${plain} If it keeps happening, email ${SUPPORT_EMAIL}.`);
     setWorking(false);
   };
 
