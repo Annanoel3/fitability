@@ -68,7 +68,8 @@ export function useExerciseTimer({ onCue, onFinish } = {}) {
     while (cuesRef.current.length > 0 && remaining <= cuesRef.current[0]) {
       const point = cuesRef.current.shift();
       // Skip a moment that is already well in the past (for example after the phone was asleep).
-      if (remaining >= point - 2 && onCueRef.current) onCueRef.current(remaining, st);
+      // The announced number is the planned moment itself (for example 30), so the same words are reused every time.
+      if (remaining >= point - 2 && onCueRef.current) onCueRef.current(point, st);
     }
   }, [stopTicking, update]);
 
