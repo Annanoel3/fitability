@@ -105,13 +105,24 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
     setLoading(true);
     setFormError("");
     try {
+      const num = (v) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Math.max(0, Math.round(Number(v))));
       await base44.entities.Exercise.create({
-        ...form,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        instructions: form.instructions.trim(),
+        category: form.category,
+        position: form.position,
+        difficulty: form.difficulty || "Easy",
+        default_sets: num(form.default_sets),
+        default_reps: num(form.default_reps),
+        default_duration_seconds: num(form.default_duration_seconds),
         is_custom: true,
+        retired: false,
+        audience: [],
         restriction_tags: [],
         suitable_for_tags: [],
         equipment_tags: [],
-        muscles_used: form.muscles_used ? form.muscles_used.split(",").map(m => m.trim()) : []
+        muscles_used: form.muscles_used ? form.muscles_used.split(",").map(m => m.trim()).filter(Boolean) : []
       });
       onSuccess();
     } catch (e) {
