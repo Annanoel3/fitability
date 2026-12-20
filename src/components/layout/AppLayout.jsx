@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useTheme } from "@/lib/ThemeContext";
 import {
-  Heart, Home, Dumbbell, BookOpen, TrendingUp,
+  Heart, Home, BookOpen, TrendingUp,
   Settings, Menu, X, LogOut, Bot, Sun, Moon } from
 "lucide-react";
 import OnboardingTour from "@/components/onboarding/OnboardingTour";
@@ -15,6 +15,26 @@ const NAV_ITEMS = [
 { path: "/progress", label: "Progress", icon: TrendingUp },
 { path: "/settings", label: "Settings", icon: Settings }];
 
+/*
+ * Room for bars fixed to the bottom of the screen.
+ *
+ * The real height of the mobile bottom navigation is measured and published
+ * on the page as the CSS variable --app-bottom-nav-height (0px when the
+ * navigation is hidden on wide screens). It follows large text automatically.
+ *
+ * - This layout pads the bottom of every page by that height plus a small gap,
+ *   so page content is never hidden behind the navigation.
+ * - A page that has its own fixed or sticky bottom bar places it at
+ *   `bottom: var(--app-bottom-nav-height, 0px)` so it sits just above the
+ *   navigation and can always be tapped.
+ */
+const BOTTOM_NAV_HEIGHT_VAR = "--app-bottom-nav-height";
+
+// Tells the notification prompt (OneSignalInit) that onboarding and the tour are finished.
+function signalReadyForNotifications() {
+  window.fitabilityNotifyReady = true;
+  window.dispatchEvent(new Event("fitability-notify-ready"));
+}
 
 export default function AppLayout() {
   const location = useLocation();
@@ -23,18 +43,30 @@ export default function AppLayout() {
   const [tourProfile, setTourProfile] = useState(null);
   const [showTour, setShowTour] = useState(false);
   const { dark, toggle } = useTheme();
+  const bottomNavRef = useRef(null);
 
   useEffect(() => {
+    let cancelled = false;
     const initTour = async () => {
-      const profiles = await base44.entities.UserProfile.filter({});
+      let profiles = [];
+      try {
+        profiles = await base44.entities.UserProfile.filter({});
+      } catch (e) {
+        // The profile could not be read (for example no internet). Stay on the page: each page shows its own message.
+        return;
+      }
+      if (cancelled) return;
       const onboardingDone = profiles.length > 0 && profiles[0].onboarding_completed === true;
       if (!onboardingDone && !/onboarding/i.test(window.location.pathname)) { window.location.href = "/onboarding"; return; }
       if (profiles.length > 0 && profiles[0].onboarding_completed && profiles[0].onboarding_tour_completed !== true) {
         setTourProfile(profiles[0]);
         setShowTour(true);
+      } else if (onboardingDone) {
+        signalReadyForNotifications();
       }
     };
     initTour();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -45,8 +77,36 @@ export default function AppLayout() {
     return () => window.removeEventListener("fitability-tour-step-change", handleTourChange);
   }, []);
 
+  // Measure the bottom navigation and publish its height (see the note at the top of this file).
+  useEffect(() => {
+    const root = document.documentElement;
+    const nav = bottomNavRef.current;
+    const publish = () => {
+      const height = nav ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+      root.style.setProperty(BOTTOM_NAV_HEIGHT_VAR, `${height}px`);
+    };
+    publish();
+    let observer = null;
+    if (nav && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(publish);
+      observer.observe(nav);
+    }
+    window.addEventListener("resize", publish);
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener("resize", publish);
+      root.style.removeProperty(BOTTOM_NAV_HEIGHT_VAR);
+    };
+  }, []);
+
+  // Close the mobile menu when the page changes.
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
+    // Lets the push-notification identity sign out too (see OneSignalInit).
+    window.dispatchEvent(new Event("fitability-logout"));
     base44.auth.logout("/login");
   };
 
@@ -55,13 +115,13 @@ export default function AppLayout() {
       {/* Top bar */}
       <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="FitAbility, go to Home">
             <Heart className="w-7 h-7 text-primary" aria-hidden="true" />
             <span className="font-heading font-bold text-xl text-foreground">FitAbility</span>
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1" aria-label="Main">
             {NAV_ITEMS.map((item) => {
               const active = location.pathname === item.path;
               const tourActive = ["coach", "library", "progress", "home_end"].includes(tourStep);
@@ -76,11 +136,13 @@ export default function AppLayout() {
                   key={item.path}
                   to={item.path}
                   onClick={locked ? (e) => e.preventDefault() : undefined}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  locked ? "opacity-40 cursor-not-allowed" :
+                  aria-current={active ? "page" : undefined}
+                  aria-disabled={locked ? "true" : undefined}
+                  className={`flex min-h-11 items-center gap-2 px-4 py-2 rounded-lg text-sm transition-colors ${
+                  locked ? "opacity-40 cursor-not-allowed font-medium" :
                   active ?
-                  "bg-primary text-primary-foreground" :
-                  "text-muted-foreground hover:text-foreground hover:bg-muted"}`
+                  "bg-primary text-primary-foreground font-bold underline underline-offset-4" :
+                  "text-muted-foreground hover:text-foreground hover:bg-muted font-medium"}`
                   }>
                   
                   <item.icon className="w-4 h-4" aria-hidden="true" />
@@ -89,26 +151,32 @@ export default function AppLayout() {
 
             })}
             <button
+              type="button"
               onClick={toggle}
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-              className="ml-1 p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
+              className="ml-1 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
               title={dark ? "Switch to light mode" : "Switch to dark mode"}>
               
-              {dark ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+              {dark ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
             </button>
             <button
+              type="button"
               onClick={handleLogout}
               aria-label="Log out"
-              className="ml-1 p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors">
+              title="Log out"
+              className="ml-1 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors">
               
-              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <LogOut className="w-5 h-5" aria-hidden="true" />
             </button>
           </nav>
 
           {/* Mobile menu button */}
           <button
-            className="md:hidden p-2 text-foreground"
+            type="button"
+            className="md:hidden flex h-11 w-11 items-center justify-center rounded-lg text-foreground"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-menu"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}>
             
             {mobileMenuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
@@ -117,7 +185,7 @@ export default function AppLayout() {
 
         {/* Mobile menu */}
         {mobileMenuOpen &&
-        <div className="md:hidden border-t border-border bg-card px-4 py-3">
+        <nav id="mobile-menu" aria-label="Menu" className="md:hidden border-t border-border bg-card px-4 py-3">
             {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.path;
             return (
@@ -125,35 +193,50 @@ export default function AppLayout() {
                 key={item.path}
                 to={item.path}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium ${
-                active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg text-base ${
+                active ? "bg-primary text-primary-foreground font-bold underline underline-offset-4" : "text-foreground font-medium"}`
                 }>
                 
                   <item.icon className="w-5 h-5" aria-hidden="true" />
                   {item.label}
+                  {active ? <span className="sr-only">(current page)</span> : null}
                 </Link>);
 
           })}
             <button
+            type="button"
+            onClick={toggle}
+            className="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-foreground w-full">
+            
+              {dark ? <Sun className="w-5 h-5" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
+              {dark ? "Switch to light mode" : "Switch to dark mode"}
+            </button>
+            <button
+            type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-muted-foreground w-full">
+            className="flex min-h-11 items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-foreground w-full">
             
               <LogOut className="w-5 h-5" aria-hidden="true" /> Log Out
             </button>
-          </div>
+          </nav>
         }
       </header>
 
-      {/* Main content */}
-      <main className="flex-1">
-        <div className="max-w-6xl mx-auto px-4 md:pb-6 py-2">
+      {/* Main content. The bottom padding leaves room for the bottom navigation on every page. */}
+      <main className="flex-1" style={{ paddingBottom: `calc(var(${BOTTOM_NAV_HEIGHT_VAR}, 0px) + 1rem)` }}>
+        <div className="max-w-6xl mx-auto px-4 py-2">
           <Outlet />
         </div>
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border z-50" aria-label="Primary">
-      <div className="flex items-center justify-between px-1 py-3">
+      <nav
+        ref={bottomNavRef}
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border z-50"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        aria-label="Primary">
+      <div className="flex items-stretch justify-between px-1 py-1">
         {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.path;
             const isPulsingCoach = item.label === "Coach" && tourStep === "coach";
@@ -168,17 +251,21 @@ export default function AppLayout() {
                 to={item.path}
                 onClick={navLocked ? (e) => e.preventDefault() : undefined}
                 style={navLocked ? { opacity: 0.4 } : undefined}
+                aria-current={active ? "page" : undefined}
+                aria-disabled={navLocked ? "true" : undefined}
                 data-tour-nav={item.label}
                 data-tour-coach-nav={isPulsingCoach ? "true" : undefined}
                 data-tour-library-nav={isPulsingLibrary ? "true" : undefined}
                 data-tour-progress-nav={isPulsingProgress ? "true" : undefined}
                 data-tour-home-nav={isPulsingHome ? "true" : undefined}
-                className={`flex flex-col items-center gap-0.5 flex-1 py-1 rounded-lg text-xs ${
-                active ? "text-primary" : "text-muted-foreground"}`
+                className={`relative flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-xs ${
+                active ? "bg-primary/10 text-primary font-bold" : "text-muted-foreground font-medium"}`
                 }>
 
-              <item.icon className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[10px] leading-tight">{item.label}</span>
+              {/* Current page: a bar on top and bold text, so it does not depend on colour alone. */}
+              {active ? <span className="absolute left-3 right-3 top-0 h-1 rounded-full bg-primary" aria-hidden="true" /> : null}
+              <item.icon className="w-6 h-6" aria-hidden="true" />
+              <span className={`leading-tight ${active ? "underline underline-offset-2" : ""}`}>{item.label}</span>
             </Link>);
 
           })}
@@ -188,7 +275,7 @@ export default function AppLayout() {
       {showTour && (
         <OnboardingTour
           profile={tourProfile}
-          onComplete={() => setShowTour(false)}
+          onComplete={() => { setShowTour(false); signalReadyForNotifications(); }}
         />
       )}
 
