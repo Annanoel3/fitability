@@ -17,7 +17,11 @@ export default function PrivacyPolicy() {
       <LegalSection title="2. What we collect">
         <LegalList>
           <li>
-            <strong>Your account.</strong> If you create an account, we collect your email address. If you sign in with
+            <strong>Your account.</strong> In the Android app you can start without creating an account. The app then
+            makes an account for your phone, named with a made-up address that is not a real email address, and keeps a
+            key on your phone that opens it. We do not collect your email address unless you create an account. If you
+            uninstall the app or change phones before creating an account, that progress cannot be opened again.
+            If you create an account, we collect your email address. If you sign in with
             Google, Google also gives us your name and email address. Your password is stored by the sign-in system of
             Base44, the service that hosts the app.
           </li>
@@ -137,7 +141,8 @@ export default function PrivacyPolicy() {
 
       <LegalSection title="5. What is kept on your device">
         <p>
-          The app keeps a few things on your phone or browser: your sign-in, your display settings (text size, contrast,
+          The app keeps a few things on your phone or browser: your sign-in, the key to your phone's account if you
+          started without creating one, your display settings (text size, contrast,
           motion, layout, dark mode), your recent coach chat, a workout you have started but not finished, the answers you
           have given so far during setup, whether you chose to talk or tap during setup, and a count of how many times the app was opened (used to decide when to
           show an ad).
