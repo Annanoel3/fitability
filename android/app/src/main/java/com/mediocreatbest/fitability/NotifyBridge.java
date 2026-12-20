@@ -26,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * NotifyBridge — the one custom Capacitor plugin in FitAbility. It connects the pages to
- * the phone for three things: push notifications (the native OneSignal SDK), the phone's
- * own account key, and opening links outside the app.
+ * the phone for four things: push notifications (the native OneSignal SDK), the phone's
+ * own account key, opening links outside the app, and the Google sign-in sheet.
  *
  * Called from the pages as: window.Capacitor.Plugins.NotifyBridge.<method>()
  *
@@ -40,17 +40,50 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   getPhoneAccount()               -> { key, secret } (two empty strings when none is kept)
  *   forgetPhoneAccount()            -> nothing
  *   openUrl({ url })                -> nothing, or rejects when it could not be opened
+ *   openSignIn({ url })             -> { way: "tab" | "browser" }, or rejects when it could not be opened
+ *   closeSignIn()                   -> nothing
+ *   getSignInReturn()               -> { url } (an empty string when no return link is waiting)
  *   openPlayStore()                 -> nothing, or rejects when it could not be opened
+ * and one event the pages can listen for: "signInReturn" { url }.
  */
 @CapacitorPlugin(name = "NotifyBridge")
 public class NotifyBridge extends Plugin {
 
     private static final String TAG = "NotifyBridge";
 
+    // ── The sign-in sheet (ported from ADHDone) ──────────────────────────
+    // Google does not let people sign in inside an app's built-in browser, and
+    // FitAbility's pages are inside the app, at no web address Google could
+    // send the person back to. So Continue with Google opens the website's
+    // sign-in page in a browser sheet on top of the app (a Custom Tab: the
+    // phone's real browser, where the person is usually signed in already).
+    // When they have signed in, the page sends them back with a
+    // fitability://signin link. The manifest gives that link to MainActivity;
+    // because the sheet sat on top of MainActivity in the same task
+    // (launchMode singleTask), Android closes the sheet as it delivers the
+    // link, and the pages are told with the "signInReturn" event. The sign-in
+    // itself is never in that link: the pages fetch it, locked, from the
+    // signInHandoff function (src/lib/browserSignIn.js has the whole story).
+    private static final String EVENT_SIGN_IN_RETURN = "signInReturn";
+    private static final int SIGN_IN_RETURN_MAX = 2000;
+    /** The plugin the running pages talk to, for deliverSignInReturn(). */
+    private static NotifyBridge live = null;
+    /** The link the sheet came back with, until the pages have asked for it. */
+    private static String waitingSignInReturn = null;
+
     @Override
     public void load() {
         Log.d(TAG, "NotifyBridge loaded");
         super.load();
+        live = this;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (live == this) {
+            live = null;
+        }
+        super.handleOnDestroy();
     }
 
     // ── Push notifications (OneSignal) ───────────────────────────────────
@@ -310,6 +343,153 @@ public class NotifyBridge extends Plugin {
         } catch (Exception e) {
             Log.w(TAG, "openUrl: could not open the link", e);
             call.reject("Could not open the link: " + e.getMessage());
+        }
+    }
+
+    // ── The Google sign-in sheet ─────────────────────────────────────────
+
+    /**
+     * Opens a sign-in page in a browser sheet on top of the app (a Custom
+     * Tab). https links only. Resolves { way: "tab" } when a
+     * browser that can show a sheet took it, { way: "browser" } when the link
+     * went to the phone's browser the ordinary way. { browser: "<package>" }
+     * asks for one particular browser when it can show a sheet (the pages
+     * send none today: the phone's own default browser is used).
+     */
+    @PluginMethod
+    public void openSignIn(PluginCall call) {
+        String url = call.getString("url", "");
+        android.net.Uri uri;
+        try {
+            uri = android.net.Uri.parse(url == null ? "" : url.trim());
+        } catch (Exception e) {
+            call.reject("Not a link");
+            return;
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.US);
+        if (!"https".equals(scheme)) {
+            call.reject("Only https links open here");
+            return;
+        }
+        android.app.Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("No screen to open it over");
+            return;
+        }
+        // A new sign-in: a return left over from an earlier one is not wanted.
+        waitingSignInReturn = null;
+
+        JSObject ret = new JSObject();
+        try {
+            // Which browser shows the sheet: the one asked for if it can, else the
+            // phone's default browser if it can. null: none can be found.
+            String wanted = call.getString("browser", "");
+            String pkg = null;
+            try {
+                if (wanted != null && !wanted.trim().isEmpty()) {
+                    pkg = androidx.browser.customtabs.CustomTabsClient.getPackageName(
+                            activity, java.util.Collections.singletonList(wanted.trim()), true);
+                }
+                if (pkg == null) {
+                    pkg = androidx.browser.customtabs.CustomTabsClient.getPackageName(activity, null);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "openSignIn: could not look for a browser", e);
+            }
+
+            androidx.browser.customtabs.CustomTabsIntent tab =
+                    new androidx.browser.customtabs.CustomTabsIntent.Builder()
+                            .setShowTitle(false)
+                            .setShareState(androidx.browser.customtabs.CustomTabsIntent.SHARE_STATE_OFF)
+                            .build();
+            // Tells the page it was this app that opened it (document.referrer),
+            // which a link somebody was sent can never say.
+            tab.intent.putExtra(android.content.Intent.EXTRA_REFERRER,
+                    android.net.Uri.parse("android-app://" + activity.getPackageName()));
+            if (pkg != null) {
+                tab.intent.setPackage(pkg);
+            }
+            // From the activity, with no NEW_TASK: the sheet goes on top of
+            // MainActivity in this task, which is what lets the return link
+            // close it.
+            tab.launchUrl(activity, uri);
+            ret.put("way", pkg != null ? "tab" : "browser");
+            call.resolve(ret);
+            return;
+        } catch (Exception e) {
+            Log.w(TAG, "openSignIn: no browser sheet, trying the browser itself", e);
+        }
+        try {
+            android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, uri);
+            view.addCategory(android.content.Intent.CATEGORY_BROWSABLE);
+            view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(view);
+            ret.put("way", "browser");
+            call.resolve(ret);
+        } catch (Exception e) {
+            Log.w(TAG, "openSignIn: could not open the sign-in page", e);
+            call.reject("Could not open the sign-in page: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Closes the sign-in sheet from the app's side: brings MainActivity back
+     * to the front of its task, which removes whatever sits on top of it. For
+     * the pages when they have the sign-in before the sign-in page has sent
+     * the person back. Does nothing visible when no sheet is open.
+     */
+    @PluginMethod
+    public void closeSignIn(PluginCall call) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            android.content.Intent front = new android.content.Intent(activity, MainActivity.class);
+            front.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            activity.startActivity(front);
+            call.resolve();
+        } catch (Exception e) {
+            Log.w(TAG, "closeSignIn: could not come back to the front", e);
+            call.reject("Could not close the sign-in page: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The fitability://signin link the sheet came back with, once: { url } or
+     * { url: "" }. For an app that was started by that link (the phone had
+     * closed it while the sheet was in front), where the event below fired
+     * before the pages were listening.
+     */
+    @PluginMethod
+    public void getSignInReturn(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("url", waitingSignInReturn == null ? "" : waitingSignInReturn);
+        waitingSignInReturn = null;
+        call.resolve(result);
+    }
+
+    /** MainActivity hands over the fitability://signin link the sheet came back with. */
+    static void deliverSignInReturn(String link) {
+        String value = link == null ? "" : link;
+        if (value.length() > SIGN_IN_RETURN_MAX) {
+            value = value.substring(0, SIGN_IN_RETURN_MAX);
+        }
+        waitingSignInReturn = value;
+        NotifyBridge plugin = live;
+        if (plugin == null) {
+            Log.d(TAG, "signInReturn: held until the pages ask");
+            return;
+        }
+        try {
+            JSObject payload = new JSObject();
+            payload.put("url", value);
+            plugin.notifyListeners(EVENT_SIGN_IN_RETURN, payload, true);
+            Log.d(TAG, "signInReturn: told the pages");
+        } catch (Exception e) {
+            Log.w(TAG, "signInReturn: could not tell the pages", e);
         }
     }
 
