@@ -36,8 +36,7 @@
         <!--
           AdMob needs its app id here before the app can start: with this entry
           missing or empty the app crashes on open. The id itself is the string
-          admob_app_id in res/values/strings.xml, which still holds Google's
-          public SAMPLE id. Replace it there before a store build.
+          admob_app_id in res/values/strings.xml (FitAbility's own id).
         -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
