@@ -8,6 +8,7 @@ import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { pagesInsideApp } from "@/lib/phonePlatform";
+import { canBrowserSignIn, startBrowserSignIn, browserSignInProblem } from "@/lib/browserSignIn";
 
 // Shown once after "Delete my account" sends the person here.
 function accountWasDeleted() {
@@ -21,8 +22,12 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [deleted] = useState(accountWasDeleted);
   // Inside the phone app the pages are not at a web address Google could send the person
-  // back to, so "Continue with Google" cannot finish there. It is offered on the website only.
-  const showGoogle = !pagesInsideApp();
+  // back to, so there "Continue with Google" opens the website's sign-in page in a browser
+  // sheet on top of the app and the sign-in comes back locked (src/lib/browserSignIn.js).
+  // An app build that cannot open that sheet does not show the button at all.
+  const inApp = pagesInsideApp();
+  const showGoogle = !inApp || canBrowserSignIn();
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,8 +48,23 @@ export default function Login() {
     }
   };
 
-  const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", "/");
+  const handleGoogle = async () => {
+    // The website: the ordinary Google sign-in.
+    if (!inApp) {
+      base44.auth.loginWithProvider("google", "/");
+      return;
+    }
+    // The phone app: through the browser sheet.
+    if (googleBusy) return;
+    setError("");
+    setGoogleBusy(true);
+    try {
+      await startBrowserSignIn("/");
+    } catch (err) {
+      setError(browserSignInProblem(err));
+    } finally {
+      setGoogleBusy(false);
+    }
   };
 
   return (
@@ -74,9 +94,19 @@ export default function Login() {
             variant="outline"
             className="w-full h-12 text-sm font-medium mb-6"
             onClick={handleGoogle}
+            disabled={googleBusy}
           >
-            <GoogleIcon className="w-5 h-5 mr-2" aria-hidden="true" />
-            Continue with Google
+            {googleBusy ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                Opening Google…
+              </>
+            ) : (
+              <>
+                <GoogleIcon className="w-5 h-5 mr-2" aria-hidden="true" />
+                Continue with Google
+              </>
+            )}
           </Button>
 
           <div className="relative mb-6" aria-hidden="true">
