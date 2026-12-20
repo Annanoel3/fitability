@@ -250,13 +250,13 @@ export default function AppLayout() {
                 data-tour-library-nav={isPulsingLibrary ? "true" : undefined}
                 data-tour-progress-nav={isPulsingProgress ? "true" : undefined}
                 data-tour-home-nav={isPulsingHome ? "true" : undefined}
-                className={`relative flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-xs ${
+                className={`relative flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-xs ${
                 active ? "bg-primary/10 text-primary font-bold" : "text-muted-foreground font-medium"}`
                 }>
 
               {/* Current page: a bar on top and bold text, so it does not depend on colour alone. */}
               {active ? <span className="absolute left-3 right-3 top-0 h-1 rounded-full bg-primary" aria-hidden="true" /> : null}
-              <item.icon className="w-6 h-6" aria-hidden="true" />
+              <item.icon className="w-5 h-5" aria-hidden="true" />
               <span className={`leading-tight ${active ? "underline underline-offset-2" : ""}`}>{item.label}</span>
             </Link>);
 
