@@ -22,7 +22,7 @@ const SERVICES = [
   {
     name: "OneSignal",
     role: "Notifications",
-    receives: "Your device's push token, your account email address (used as your ID) and the text of each notification, which can include the name you want to be called and your goals.",
+    receives: "Your device's push token, your account email address (used as your ID) and the text of each notification, which can include the name you want to be called.",
   },
   {
     name: "Google AdMob",
@@ -60,8 +60,9 @@ export default function DataPolicy() {
           ))}
         </ul>
         <p>
-          Your feedback, and notes the coach sends about requests it cannot handle or about what you think of the app,
-          go to the developer by email with your name and account email address.
+          Your feedback is saved with Base44 and a copy goes to the developer by email, marked with your account ID.
+          The same happens when you ask the coach for something the app cannot do, or tell the coach what you think of
+          the app.
         </p>
       </LegalSection>
 
