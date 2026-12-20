@@ -21,7 +21,20 @@ async function send(path, init, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
-    try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
+    // Log only the short machine codes of the refusal (for example "model_not_found"), never its
+    // message text, so the cause can be found without any key or user text reaching the logs.
+    let reason = "";
+    try {
+      const failure = await response.json();
+      const detail = (failure && failure.error) || {};
+      reason = [detail.type, detail.code, detail.param]
+        .map((part) => String(part || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60))
+        .filter(Boolean)
+        .join(" / ");
+    } catch (_e) {
+      try { await response.body?.cancel(); } catch (_e2) { /* nothing to clean up */ }
+    }
+    console.error("[openai] " + path + " refused with status " + response.status + (reason ? " (" + reason + ")" : ""));
     throw upstreamError("The AI service answered with status " + response.status + ".", response.status);
   }
   return response;
