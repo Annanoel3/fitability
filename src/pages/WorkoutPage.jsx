@@ -167,6 +167,7 @@ export default function WorkoutPage() {
   const loadWorkout = async () => {
     setLoading(true);
     setLoadError(null);
+    let leaving = false;
     try {
       let w = stateWorkout;
       const fromState = !!w;
@@ -175,7 +176,7 @@ export default function WorkoutPage() {
         const today = new Date().toLocaleDateString("en-CA");
         const list = await withTimeout(base44.entities.WorkoutPlan.filter({ date: today, archived: false }), 20000);
         if (!mountedRef.current) return;
-        if (!Array.isArray(list) || list.length === 0) { navigate("/", { replace: true }); return; }
+        if (!Array.isArray(list) || list.length === 0) { leaving = true; navigate("/", { replace: true }); return; }
         w = list.find((item) => !item.completed) || list[0];
       }
       const data = parseWorkoutData(w.workout_data);
@@ -193,7 +194,7 @@ export default function WorkoutPage() {
     } catch (e) {
       if (mountedRef.current) setLoadError("This workout could not be opened. Check your internet connection, then tap Try again.");
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && !leaving) setLoading(false);
     }
   };
 
