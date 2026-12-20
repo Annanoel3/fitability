@@ -1,13 +1,13 @@
 {
   "name": "Send Personalized Notifications Daily",
-  "description": "Checks user activity daily and sends personalized notifications: 3-day/5-day/weekly for inactive users, weekly coach reminders for active users\"",
+  "description": "Runs every hour. Sends each person at most one gentle notification a day, at about 9 AM in their own time zone. People who have not opened the app for more than 21 days get nothing.",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 14 * * *",
+      "cron_expression": "0 * * * *",
       "one_time_date": null,
       "timezone": "UTC",
       "interval_value": null,
