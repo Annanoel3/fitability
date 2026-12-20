@@ -614,6 +614,7 @@ export default function Onboarding() {
             stepKey={stepKey}
             isFirstStep={step === 0}
             isLastStep={isLastStep}
+            isEditing={!!editMode}
             getData={getData}
             onChange={handleChange}
             onAdvance={handleVoiceAdvance}
