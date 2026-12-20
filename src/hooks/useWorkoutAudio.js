@@ -23,23 +23,46 @@ import { getCachedTts, setCachedTts, removeCachedTts } from "@/lib/ttsCache";
 
 const VOICE = "nova";
 const PLAYBACK_RATE = 1.15;
-const MAX_TTS_CHARS = 3800;
+// The openaiTTS function speaks at most 1500 characters per call and cuts the rest.
+// Clips are kept shorter than that, so nothing shown as a caption goes unspoken.
+const MAX_TTS_CHARS = 1400;
 const START_PLAYBACK_TIMEOUT_MS = 20000;
 
 const MSG_AUDIO_FAILED = "The coach's voice could not be played. The words are shown here instead. Check your internet connection, then tap Hear it again.";
 const MSG_MIC_DENIED = "The microphone is turned off for FitAbility, so voice commands are off. To use them, allow the microphone in your phone's settings, then turn voice commands on again. You can keep using the buttons on the screen.";
 const MSG_MIC_FAILED = "The microphone could not be started, so voice commands are off. Close other apps that use the microphone, then turn voice commands on again. You can keep using the buttons on the screen.";
+const MSG_AUDIO_LIMIT = "The coach's voice has reached today's limit. It works again tomorrow. The words are shown here instead, and the buttons on the screen still work.";
+const MSG_VOICE_LIMIT = "Voice commands have reached today's limit, so they are off. They work again tomorrow. Use the buttons on the screen to keep going.";
 const MSG_VOICE_OFFLINE = "Voice commands need an internet connection. Check your connection. Until then, use the buttons on the screen.";
 
 /**
- * Listening while the coach is talking (so "stop" can interrupt it) is only
- * switched on for Android, where recording and playing at the same time is
- * known to work. On other phones the microphone rests while the coach talks.
+ * Should the microphone keep listening WHILE the coach is talking, so that
+ * saying "stop" can cut the coach off mid-sentence?
+ *
+ * This is switched OFF. Every 2.8 seconds of sound the microphone hears is
+ * one call to the transcribeAudio function, and that function allows a fixed
+ * number of calls per person per day. With the phone's speaker playing the
+ * coach's voice into its own microphone, every clip would count, and one
+ * workout could use up the whole day's voice commands. With it off, the
+ * microphone rests while the coach talks, "stop" is heard as soon as the coach
+ * is quiet, and the large Stop audio button stops the voice at once.
+ *
+ * To switch it on later (after raising the daily limit and testing on a
+ * phone), set LISTEN_WHILE_COACH_SPEAKS to true. It is limited to Android,
+ * where recording and playing at the same time is known to work. The echo
+ * protection for it is matchInterruptCommand in src/lib/voiceCommands.js.
  */
+const LISTEN_WHILE_COACH_SPEAKS = false;
+
 export function canListenWhileSpeaking() {
+  if (!LISTEN_WHILE_COACH_SPEAKS) return false;
   try {
     return typeof window !== "undefined" && window.Capacitor?.getPlatform?.() === "android";
   } catch (e) { return false; }
+}
+
+function errorStatus(error) {
+  return Number((error && (error.status || (error.response && error.response.status))) || 0);
 }
 
 // string | string[] | string[][]  ->  string[][] (each inner list is one audio clip)
@@ -191,10 +214,11 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     pending.forEach((p) => { p.catch(() => {}); });
 
     let result = "played";
+    let failStatus = 0;
     let lineOffset = 0;
     for (let i = 0; i < blocks.length; i++) {
       let got = null;
-      try { got = await pending[i]; } catch (e) { got = null; }
+      try { got = await pending[i]; } catch (e) { got = null; failStatus = errorStatus(e); }
       if (!isCurrent()) return "interrupted";
       if (!got) { result = "failed"; break; }
 
@@ -234,7 +258,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
     set(ui.setPreparing, false);
     if (result === "failed") {
       if (mounted) ui.setCaption((prev) => (prev && prev.id === myId ? { ...prev, showAll: true } : prev));
-      set(ui.setAudioError, MSG_AUDIO_FAILED);
+      set(ui.setAudioError, failStatus === 429 ? MSG_AUDIO_LIMIT : MSG_AUDIO_FAILED);
     }
     syncListening(500);
     return result;
@@ -312,6 +336,10 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
         fatal = true; voiceOn = false; voiceErrorKind = "failed";
         set(ui.setVoiceOn, false);
         set(ui.setVoiceError, MSG_MIC_FAILED);
+      } else if (code === "limit-reached") {
+        fatal = true; voiceOn = false; voiceErrorKind = "limit";
+        set(ui.setVoiceOn, false);
+        set(ui.setVoiceError, MSG_VOICE_LIMIT);
       } else if (code === "network") {
         voiceErrorKind = "offline";
         set(ui.setVoiceError, MSG_VOICE_OFFLINE);
@@ -370,7 +398,7 @@ function createEngine(ui, voiceSupported, getUserId, emitCommand) {
       };
       rec.onerror = (e) => {
         const code = e && e.error;
-        if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") finish();
+        if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture" || code === "limit-reached") finish();
       };
       rec.onend = finish;
       try {

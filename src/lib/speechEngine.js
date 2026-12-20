@@ -156,6 +156,9 @@ export function createSpeechRecognizer(clipMs) {
           catch (e) {
             text = "";
             transcribeFailures++;
+            const status = Number((e && (e.status || (e.response && e.response.status))) || 0);
+            // Today's limit for turning speech into text is used up: say so and stop recording.
+            if (status === 429) { emitError("limit-reached"); break; }
             // Speech could not be turned into text twice in a row (usually no internet): say so, keep listening.
             if (transcribeFailures === 2) emitError("network");
           }
