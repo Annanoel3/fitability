@@ -14,6 +14,7 @@ import { useExercisePictures } from "@/lib/useExercisePictures";
 import { clockTime, exercisePictureKey, formatDuration, parseWorkoutData, withTimeout } from "@/lib/workoutData";
 import { commandsHelpLines, cooldownSpeechLines, countSentence, exerciseSpeechLines, warmupSpeechLines, welcomeLines } from "@/lib/workoutSpeech";
 import { playBeeps, vibrate } from "@/lib/workoutSignals";
+import { scrollBehavior } from "@/lib/motion";
 import WorkoutAudioModal from "@/components/workout/WorkoutAudioModal";
 import WorkoutStartScreen from "@/components/workout/WorkoutStartScreen";
 import WorkoutFeedbackScreen from "@/components/workout/WorkoutFeedbackScreen";
@@ -86,7 +87,7 @@ export default function WorkoutPage() {
   const [showAudioSetup, setShowAudioSetup] = useState(false);
   const [lastCommand, setLastCommand] = useState(null); // { heard, message, canUndo }
   const [liveMessage, setLiveMessage] = useState("");
-  const [timeUp, setTimeUp] = useState(null); // { key, text }
+  const [timeUp, setTimeUp] = useState(null); // { key, text, hint }
   const [infoNotice, setInfoNotice] = useState(null);
   const [savedRating, setSavedRating] = useState(null);
   const [finalCounts, setFinalCounts] = useState(null);
@@ -253,7 +254,8 @@ export default function WorkoutPage() {
       else if (current === "end") { heading = endHeadingRef.current; block = heading; }
       if (!heading) return;
       try { heading.focus({ preventScroll: true }); } catch { /* ignore */ }
-      try { (block || heading).scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ }
+      // Glides into view, or jumps there when Reduce motion is on.
+      try { (block || heading).scrollIntoView({ behavior: scrollBehavior(), block: "start" }); } catch { /* ignore */ }
     }, 80);
     return () => clearTimeout(t);
   }, [current, started, phase]);
@@ -413,11 +415,11 @@ export default function WorkoutPage() {
     }
   };
 
-  // End of a countdown: shown in large text, vibration, three beeps, and the coach says it.
+  // End of a countdown: shown in large text with what to do next, vibration, three beeps, and the coach says it.
   const onTimerEnd = (state) => {
     const ex = exercises[state.key];
     const end = timeUpLines(ex, state.round, audio.voiceOn);
-    setTimeUp({ key: state.key, text: end.text });
+    setTimeUp({ key: state.key, text: end.text, hint: end.hint });
     vibrate([400, 150, 400, 150, 400]);
     playBeeps(3);
     if (audio.audioMode) audio.speak([[end.text, end.hint]]);
@@ -569,7 +571,9 @@ export default function WorkoutPage() {
   // Every recognised command is confirmed in words on screen (note) and by the coach's voice.
 
   const runCommand = (id, heard) => {
+    // A command was heard: one beep, one short buzz, and the words "You said ..." on screen.
     playBeeps(1);
+    vibrate(60);
 
     if (phase === "feedback") {
       const actions = feedbackActionsRef.current;
@@ -919,7 +923,10 @@ export default function WorkoutPage() {
           {timeUp ? (
             <div role="alert" className="flex items-center gap-3 rounded-xl border-4 border-foreground bg-foreground p-4 text-background shadow-md">
               <BellRing className="h-8 w-8 shrink-0" aria-hidden="true" />
-              <p className="min-w-0 flex-1 text-2xl font-bold">{timeUp.text}</p>
+              <p className="min-w-0 flex-1">
+                <span className="block text-2xl font-bold">{timeUp.text}</span>
+                {timeUp.hint ? <span className="mt-1 block text-base font-medium">{timeUp.hint}</span> : null}
+              </p>
               <button
                 type="button"
                 onClick={() => setTimeUp(null)}
