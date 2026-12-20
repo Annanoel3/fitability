@@ -4,15 +4,24 @@
 // standing, or it bends the spine forward). src/lib/userTags.js gives each person the same words
 // from their profile. If a person has any tag the exercise carries, the exercise is hidden.
 //
-// The rules were written from these public sources (checked December 2026):
-// American Heart Association and British Heart Foundation (heart conditions, blood pressure),
-// COPD Foundation and American Lung Association (lung conditions), Royal Osteoporosis Society and
-// Bone Health & Osteoporosis Foundation (osteoporosis), ACOG and UCSF Health (pregnancy),
-// Vestibular Disorders Association (vertigo), MedlinePlus, AAOS and NHS (hip and knee
-// replacement, knee pain), NHS and CDC (falls and balance), Epilepsy Foundation (seizures),
-// Parkinson's Foundation, American Stroke Association, National MS Society, Muscular Dystrophy
-// Association, CDC and NICE (ME/CFS), Ehlers-Danlos Society, Amputee Coalition, and NCHPAD
-// (wheelchair users and spinal cord injury). The full notes are kept with the project files.
+// The rules were written from these public sources (read December 2026):
+// heart: British Heart Foundation, American College of Sports Medicine, American Heart
+//   Association, Cleveland Clinic, Mayo Clinic (blood pressure)
+// lungs: COPD Foundation, American Lung Association
+// bones and joints: Royal Osteoporosis Society, MedlinePlus (hip precautions), AAOS OrthoInfo,
+//   NHS (knee replacement, sciatica, slipped disc, scoliosis, neck pain, whiplash), Alberta
+//   Health Services (spinal fusion), Mayo Clinic (arthritis), Ehlers-Danlos Society
+// pregnancy and after birth: UCSF Health, ACOG, Mayo Clinic, Cleveland Clinic (diastasis recti)
+// nerves and balance: Vestibular Disorders Association, NHS (falls, balance), Parkinson's
+//   Foundation, American Heart Association and University of Michigan (stroke), MS Society UK,
+//   Mayo Clinic (MS), MSKTC (brain injury, spinal cord injury), Epilepsy Action
+// fatigue and muscle conditions: CDC and NICE NG206/NG193 (ME/CFS, chronic pain), NHS
+//   (fibromyalgia), Muscular Dystrophy UK, Muscular Dystrophy Association
+// limbs and wheelchairs: Amputee Coalition, NCHPAD, Christopher Reeve Foundation, Paralyzed
+//   Veterans of America guideline
+// other: American Cancer Society, National Kidney Foundation, American Diabetes Association,
+//   North American Thrombosis Forum, United Ostomy Associations of America, Alzheimer's Society
+// The full notes with links are kept with the project files (rubric.md).
 //
 // Some exercises still carry older words such as "heart_condition" or "osteoporosis".
 // Nothing in this app reads them any more; they are simply ignored.
