@@ -7,6 +7,7 @@ import { forSpeech } from "@/components/onboarding/voiceScript";
 import { runVoiceStep, VOICE_LINES } from "@/components/onboarding/voiceEngine";
 import { vibrate } from "@/lib/workoutSignals";
 import { trapTabKey } from "@/lib/dialogFocus";
+import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 import { readVoiceChoice as readStoredMode, storeVoiceChoice as storeMode } from "@/lib/voiceChoice";
 
 // Voice onboarding: every question is spoken AND shown as text, the answer that was
@@ -15,7 +16,6 @@ import { readVoiceChoice as readStoredMode, storeVoiceChoice as storeMode } from
 // conversation rules (ask again, read back, skip or type) live in voiceEngine.js.
 
 // The voice-or-typing choice is kept by src/lib/voiceChoice.js, so the workout screen reads the same one.
-const _ttsCache = {};
 
 const PHASE_LABELS = {
   speaking: "Speaking…",
@@ -82,8 +82,6 @@ export default function VoiceOnboarding({
   const mountedRef = useRef(true);
   const tokenRef = useRef(0);
   const speakIdRef = useRef(0);
-  const audioRef = useRef(null);
-  const speakResolveRef = useRef(null);
   const pauseResolveRef = useRef(null);
   const introSpokenRef = useRef(false);
   const directionRef = useRef("forward");
@@ -104,87 +102,17 @@ export default function VoiceOnboarding({
 
   const stopAudio = useCallback(() => {
     speakIdRef.current += 1;
-    if (audioRef.current) {
-      try { audioRef.current.pause(); } catch { /* already stopped */ }
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
-      audioRef.current = null;
-    }
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-    } catch { /* no built-in voice */ }
-    if (speakResolveRef.current) {
-      const resolve = speakResolveRef.current;
-      speakResolveRef.current = null;
-      resolve();
-    }
+    stopDeviceVoice();
   }, []);
 
-  const playUrl = (url) =>
-    new Promise((resolve) => {
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      let finished = false;
-      const done = (ok) => {
-        if (finished) return;
-        finished = true;
-        if (audioRef.current === audio) audioRef.current = null;
-        speakResolveRef.current = null;
-        resolve(ok);
-      };
-      speakResolveRef.current = () => done(true);
-      audio.onended = () => done(true);
-      audio.onerror = () => done(false);
-      audio.play().catch(() => done(false));
-    });
-
-  // Backup voice built into the device, used when the app's own voice cannot be loaded or played.
-  const deviceSpeak = (line) =>
-    new Promise((resolve) => {
-      const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-      if (!synth || typeof window.SpeechSynthesisUtterance !== "function") {
-        resolve(false);
-        return;
-      }
-      let finished = false;
-      let timer = null;
-      const done = (ok) => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        speakResolveRef.current = null;
-        resolve(ok);
-      };
-      timer = setTimeout(() => done(true), 4000 + line.length * 90);
-      speakResolveRef.current = () => done(true);
-      try {
-        const utterance = new window.SpeechSynthesisUtterance(line);
-        utterance.onend = () => done(true);
-        utterance.onerror = () => done(false);
-        synth.speak(utterance);
-      } catch {
-        done(false);
-      }
-    });
-
+  // Says a line with the phone's own voice. Returns false if no sound could be made.
   const speak = async (text) => {
     const line = forSpeech(text);
     const myId = ++speakIdRef.current;
-    let url = _ttsCache[line];
-    if (!url) {
-      try {
-        const res = await withTimeout(base44.functions.invoke("openaiTTS", { text: line, voice: "nova" }), 20000);
-        url = res && res.data && res.data.url;
-        if (url) _ttsCache[line] = url;
-      } catch (e) {
-        console.error("The voice for a question could not be loaded:", e);
-      }
-    }
+    const result = await speakText(line);
     if (speakIdRef.current !== myId) return true;
-    let played = false;
-    if (url) played = await playUrl(url);
-    if (!played && speakIdRef.current === myId) played = await deviceSpeak(line);
-    if (speakIdRef.current === myId && mountedRef.current) setSoundProblem(!played);
+    const played = result !== "failed";
+    if (mountedRef.current) setSoundProblem(!played);
     return played;
   };
 
