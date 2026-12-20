@@ -154,6 +154,10 @@ export default function PrivacyPolicy() {
           The audio files and exercise pictures stored with Supabase are not linked to your account, so deleting your
           account does not remove them.
         </p>
+        <p>
+          Copies of feedback that were already emailed to the developer stay in the developer’s mailbox. Email{" "}
+          <LegalEmail /> if you want those removed too.
+        </p>
       </LegalSection>
 
       <LegalSection title="7. How to delete your data or your account">
