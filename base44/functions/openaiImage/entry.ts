@@ -36,6 +36,25 @@ function positionFrom(body) {
   return found ? found[1] : '';
 }
 
+// Reads the picture out of OpenAI's answer: base64 text, or a short-lived https address on
+// OpenAI's own storage, which is downloaded so the app keeps a permanent copy.
+async function pictureBytes(item) {
+  if (!item) return null;
+  if (typeof item.b64_json === 'string' && item.b64_json) {
+    return Uint8Array.from(atob(item.b64_json), (c) => c.charCodeAt(0));
+  }
+  if (typeof item.url === 'string' && item.url.startsWith('https://')) {
+    const response = await fetch(item.url, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) {
+      try { await response.body?.cancel(); } catch (_e) { /* nothing to clean up */ }
+      return null;
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.length > 0 ? bytes : null;
+  }
+  return null;
+}
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -65,17 +84,18 @@ export default async function (req) {
     // 2. Otherwise make one, within today's limit.
     if (!(await takeDailyAllowance(base44, user, 'openaiImage'))) return limitAnswer();
 
+    // No `response_format` here: OpenAI now rejects it. The answer holds the picture either as
+    // base64 text or as a short-lived address, so both are read.
     const result = await openaiJson('/images/generations', {
       model: 'dall-e-3',
       prompt: `Clean instructional fitness illustration showing a person performing "${name}". Position: ${position}. Simple, clear diagram style, white background, no text.`,
       n: 1,
       size: '1024x1024',
-      response_format: 'b64_json',
     }, 120000);
-    const b64 = result && result.data && result.data[0] && result.data[0].b64_json;
-    if (!b64) return jsonAnswer({ error: 'The picture could not be made. Please try again in a moment.' }, 502);
+    const first = result && Array.isArray(result.data) ? result.data[0] : null;
+    const bytes = await pictureBytes(first);
+    if (!bytes) return jsonAnswer({ error: 'The picture could not be made. Please try again in a moment.' }, 502);
 
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const url = await uploadPublicFile(bytes, 'image/png', 'png');
 
     // 3. Save it for everyone, so the next person gets it without a new picture being made.
