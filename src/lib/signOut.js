@@ -1,7 +1,7 @@
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { pagesInsideApp } from '@/lib/phonePlatform';
-import { isPhoneAccount, leaveWithSignIn, markAccountSeen } from '@/lib/phoneAccount';
+import { isPhoneAccount, leaveWithSignIn, markAccountSeen, beginOtherAccount } from '@/lib/phoneAccount';
 
 // One way to sign out, used by every Log out button (through AuthContext.logout).
 //
@@ -21,9 +21,16 @@ export async function signOut(user) {
   // From here on this phone has had an account on it: the sign-in screen is shown next
   // time, never a new empty account.
   markAccountSeen();
-  // A phone account that has a real sign-in: the phone's key has done its job.
   if (isPhoneAccount(user)) {
-    try { await leaveWithSignIn(); } catch { /* the key is dropped at the next open */ }
+    if (user?.signin_added_at) {
+      // A phone account that has a real sign-in: the phone's key has done its job, because
+      // the sign-in gets back in from any phone.
+      try { await leaveWithSignIn(); } catch { /* the key is dropped at the next open */ }
+    } else {
+      // No real sign-in yet: the key is the only way back in, so it is NEVER dropped here.
+      // The log-in screen opens with a bar that opens this phone's progress again.
+      try { if (await beginOtherAccount()) return; } catch { /* fall through to the plain sign-out */ }
+    }
   }
 
   const local = pagesInsideApp() || !appParams.appBaseUrl;
