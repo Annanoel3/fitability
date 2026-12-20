@@ -81,7 +81,7 @@ export default function Dashboard() {
         last_activity_date: new Date().toISOString(),
         timezone: tz,
       }).catch(() => {});
-    } catch (e) {
+    } catch {
       if (!mountedRef.current) return;
       setLoading(false);
       setLoadError("Your home screen could not load. Check your internet connection and try again.");
@@ -129,7 +129,7 @@ export default function Dashboard() {
       await base44.entities.UserProfile.update(profile.id, { clearance_ack_date: today });
       setProfile((prev) => ({ ...prev, clearance_ack_date: today }));
       announce("Thank you. You can choose a workout now.");
-    } catch (e) {
+    } catch {
       setClearanceError("That could not be saved. Check your internet connection and try again.");
     } finally {
       setSavingClearance(false);
@@ -176,7 +176,7 @@ export default function Dashboard() {
         try {
           const data = JSON.parse(w.workout_data || "{}");
           (Array.isArray(data.exercises) ? data.exercises : []).forEach((ex) => { if (ex?.name) recentNames.push(ex.name); });
-        } catch (e) { /* an unreadable old workout is skipped */ }
+        } catch { /* an unreadable old workout is skipped */ }
       });
       const hiddenIds = new Set(deletedRecs.map((d) => d.exercise_id).filter(Boolean));
 
@@ -196,7 +196,7 @@ export default function Dashboard() {
           AI_WAIT_MS,
         );
         workout = buildFromAiAnswer(res?.data, request.offered, pools, ctx, preferences);
-      } catch (e) {
+      } catch {
         workout = null;
       }
       if (!workout) workout = buildWithoutAi(pools, ctx, preferences);

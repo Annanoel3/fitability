@@ -419,7 +419,7 @@ export default function ProgressPage() {
               onClick={saveProgress}
               disabled={saving}
               data-tour-save-btn={isTourProgressLog ? "true" : undefined}
-              className={`min-h-[2.75rem] ${demoPressing ? "bg-green-600 text-white hover:bg-green-600" : ""}`}
+              className={`min-h-[2.75rem] ${demoPressing ? "bg-green-700 text-white hover:bg-green-700" : ""}`}
             >
               {demoPressing ? (
                 <>

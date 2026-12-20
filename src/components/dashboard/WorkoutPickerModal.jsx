@@ -68,7 +68,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
     }, 5800);
     timersRef.current = [t1, t2, t3, t4, t5, t6, t7, tap1, tap2, tap3, tap4];
     return () => timersRef.current.forEach(clearTimeout);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // Runs once, when the pop-up opens.
 
   // When the pop-up opens, focus moves to its title (a screen reader reads it).
   // When it closes, focus goes back to the button that opened it.
@@ -197,7 +197,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
              onClick={handleConfirm}
              disabled={!canConfirm}
              aria-describedby="picker-hint"
-             className={demoPressing ? "w-full h-12 text-base bg-green-600 text-white hover:bg-green-600" : "w-full h-12 text-base"}
+             className={demoPressing ? "w-full h-12 text-base bg-green-700 text-white hover:bg-green-700" : "w-full h-12 text-base"}
            >
              {demoPressing ? (
                <>

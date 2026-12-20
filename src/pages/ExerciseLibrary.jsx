@@ -85,7 +85,7 @@ export default function ExerciseLibrary() {
       if (!mountedRef.current) return;
       setExercises(fits);
       setHiddenCount(all.filter((ex) => ex.retired !== true).length - fits.length);
-    } catch (e) {
+    } catch {
       if (mountedRef.current) setLoadError("The exercise library could not load. Check your internet connection and try again.");
     } finally {
       if (mountedRef.current) setLoading(false);
@@ -142,7 +142,7 @@ export default function ExerciseLibrary() {
       setOpenId(null);
       announce(ex.is_custom ? ex.name + " was deleted." : ex.name + " is now hidden from your library and your workouts.");
       setConfirmRemove(null);
-    } catch (e) {
+    } catch {
       setActionError("That did not work. Check your internet connection and try again.");
     } finally {
       setRemoving(false);

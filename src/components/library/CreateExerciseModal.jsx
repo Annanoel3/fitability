@@ -125,7 +125,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
         muscles_used: form.muscles_used ? form.muscles_used.split(",").map(m => m.trim()).filter(Boolean) : []
       });
       onSuccess();
-    } catch (e) {
+    } catch {
       setFormError("The exercise could not be saved. Check your internet connection and try again.");
     } finally {
       setLoading(false);
@@ -279,7 +279,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           <Button variant="outline" onClick={onClose} className="flex-1">
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={loading || demoPressing} className={demoPressing ? "flex-1 bg-green-600 text-white hover:bg-green-600" : "flex-1"}>
+          <Button onClick={handleSubmit} disabled={loading || demoPressing} className={demoPressing ? "flex-1 bg-green-700 text-white hover:bg-green-700" : "flex-1"}>
             {demoPressing ? (
               <>
                 <Check className="w-4 h-4 mr-2" />

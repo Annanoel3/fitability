@@ -227,7 +227,7 @@ export default function AppLayout() {
         ref={bottomNavRef}
         className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border z-50"
         aria-label="Primary">
-      {/* 2 x 0.5rem padding + 3rem items = 4rem tall, the height the Coach page's fixed chat area is built around. */}
+      {/* Its real height is measured and shared as --app-bottom-nav-height (see the note at the top of this file). */}
       <div className="flex items-stretch justify-between px-1 py-2">
         {NAV_ITEMS.map((item) => {
             const active = location.pathname === item.path;

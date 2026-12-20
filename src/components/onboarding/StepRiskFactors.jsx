@@ -170,7 +170,7 @@ export default function StepRiskFactors({ data, onChange }) {
                     value={detail.note}
                     onChange={(e) => setDetail(item, "note", e.target.value)}
                     placeholder="Anything we should know? For example: it is under control with medicine."
-                    className="w-full min-h-11 rounded-lg border border-amber-300 bg-white text-sm text-amber-900 px-3 py-2 placeholder:text-amber-700/70 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full min-h-11 rounded-lg border border-amber-300 bg-white text-sm text-amber-900 px-3 py-2 placeholder:text-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                 </div>
               )}
