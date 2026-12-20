@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { X, Loader2, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import { trapTabKey } from "@/lib/dialogFocus";
 
 const CATEGORIES = ["Warmup", "Strength", "Cardio", "Balance", "Flexibility", "Cooldown", "Breathing", "Recovery"];
 const POSITIONS = ["Seated", "Standing", "Wheelchair", "Lying down"];
@@ -46,6 +47,24 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
     default_duration_seconds: "",
     muscles_used: ""
   });
+
+  // When the pop-up opens, focus moves to its title (a screen reader reads it).
+  // When it closes, focus goes back to the button that opened it.
+  const dialogRef = useRef(null);
+  const titleRef = useRef(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    titleRef.current?.focus();
+    return () => {
+      try { if (opener && document.contains(opener)) opener.focus(); } catch { /* the button is gone */ }
+    };
+  }, []);
+
+  // Escape closes the pop-up (not while the tour is filling it in), and Tab stays inside it.
+  const handleKeyDown = (e) => {
+    if (e.key === "Escape" && window.fitabilityTourStep !== "create_exercise") { e.stopPropagation(); onClose(); return; }
+    trapTabKey(e, dialogRef.current);
+  };
 
   useEffect(() => {
     if (window.fitabilityTourStep !== "create_exercise") return;
@@ -133,7 +152,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ce-title">
+    <div ref={dialogRef} onKeyDown={handleKeyDown} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ce-title">
       {tourFilling && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
       <div className="bg-card rounded-2xl border border-border w-full max-w-md shadow-xl flex flex-col max-h-[90vh]">
         {tourFilling && (
@@ -141,7 +160,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
         )}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <div>
-            <h2 id="ce-title" className="font-heading font-bold text-lg">Create Exercise</h2>
+            <h2 id="ce-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Create Exercise</h2>
             {tourFilling && <p className="text-xs text-primary font-medium mt-0.5">Filling this in for you...</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
