@@ -6,6 +6,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 180 20% 99%;
     --foreground: 210 25% 15%;
     --card: 0 0% 100%;
@@ -46,6 +47,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 210 25% 8%;
     --foreground: 210 15% 95%;
     --card: 210 25% 11%;
@@ -79,35 +81,196 @@
     --sidebar-border: 210 15% 18%;
     --sidebar-ring: 174 58% 45%;
   }
+
+  /*
+   * Accessibility: High Contrast (Settings > Sight).
+   * A full replacement of the theme colours. Every text colour below has a
+   * contrast of at least 7:1 against the surface it is used on, borders are
+   * solid black (light) or near-white (dark), and the focus ring uses a colour
+   * that is not used for anything else.
+   */
+  .high-contrast {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+    --primary: 174 100% 18%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 92%;
+    --secondary-foreground: 0 0% 0%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 20%;
+    --accent: 25 100% 22%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 100% 30%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 0%;
+    --input: 0 0% 0%;
+    --ring: 220 100% 35%;
+    --chart-1: 174 100% 18%;
+    --chart-2: 25 100% 22%;
+    --chart-3: 220 100% 30%;
+    --chart-4: 140 100% 17%;
+    --chart-5: 280 80% 30%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 0 0% 0%;
+    --sidebar-primary: 174 100% 18%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 92%;
+    --sidebar-accent-foreground: 0 0% 0%;
+    --sidebar-border: 0 0% 0%;
+    --sidebar-ring: 220 100% 35%;
+  }
+
+  .dark.high-contrast {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 4%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 4%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 174 75% 60%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 85%;
+    --accent: 40 100% 60%;
+    --accent-foreground: 0 0% 0%;
+    --destructive: 0 100% 70%;
+    --destructive-foreground: 0 0% 0%;
+    --border: 0 0% 85%;
+    --input: 0 0% 85%;
+    --ring: 55 100% 60%;
+    --chart-1: 174 75% 60%;
+    --chart-2: 40 100% 60%;
+    --chart-3: 205 100% 70%;
+    --chart-4: 130 70% 65%;
+    --chart-5: 285 100% 80%;
+    --sidebar-background: 0 0% 0%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 174 75% 60%;
+    --sidebar-primary-foreground: 0 0% 0%;
+    --sidebar-accent: 0 0% 14%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 85%;
+    --sidebar-ring: 55 100% 60%;
+  }
 }
-
-
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
 
+  html {
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground font-body;
+    overflow-wrap: break-word;
   }
 }
 
-/* Accessibility: Large Text */
-.large-text {
-  font-size: 112%;
+/*
+ * Accessibility: Text size (Settings > Sight).
+ * Set on the root element so every rem-based size in the app follows:
+ * text, spacing, icons and buttons all grow together.
+ */
+html[data-text-size="large"] {
+  font-size: 118.75%;
+}
+html[data-text-size="xlarge"] {
+  font-size: 137.5%;
 }
 
-/* Accessibility: High Contrast */
-.high-contrast {
-  --foreground: 0 0% 0%;
-  --muted-foreground: 0 0% 20%;
-  --border: 0 0% 40%;
-  --primary: 174 80% 28%;
+/*
+ * Accessibility: keyboard and switch focus ring, everywhere.
+ * Shown for keyboard, switch-control and screen-reader focus, not for taps.
+ * Containers that only receive focus from code (tabindex="-1") are left out.
+ */
+:focus-visible:not([tabindex="-1"]) {
+  outline: 3px solid hsl(var(--ring)) !important;
+  outline-offset: 2px !important;
 }
-.dark.high-contrast {
-  --foreground: 0 0% 100%;
-  --muted-foreground: 0 0% 80%;
-  --border: 0 0% 70%;
-  --primary: 174 70% 55%;
+.high-contrast :focus-visible:not([tabindex="-1"]) {
+  outline-width: 4px !important;
+}
+
+/* High contrast: placeholder text keeps full strength. */
+.high-contrast ::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+/*
+ * Accessibility: Reduce Motion (Settings > Sight).
+ * The class is set when the setting is on OR the device asks for less motion.
+ * The media query below covers the moment before the app's code has loaded.
+ * Durations are near zero instead of "none" so code that waits for an
+ * animation or transition to end still gets its event.
+ * A loading spinner fades gently instead of spinning, so it still shows
+ * that the app is working.
+ */
+@keyframes a11y-fade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+:root.reduce-motion,
+:root.reduce-motion body {
+  scroll-behavior: auto !important;
+}
+:root.reduce-motion body *,
+:root.reduce-motion body *::before,
+:root.reduce-motion body *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+:root.reduce-motion body .animate-spin {
+  animation-name: a11y-fade !important;
+  animation-duration: 1.6s !important;
+  animation-timing-function: ease-in-out !important;
+  animation-iteration-count: infinite !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:root,
+  :root:root body {
+    scroll-behavior: auto !important;
+  }
+  :root:root body *,
+  :root:root body *::before,
+  :root:root body *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  :root:root body .animate-spin {
+    animation-name: a11y-fade !important;
+    animation-duration: 1.6s !important;
+    animation-timing-function: ease-in-out !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/*
+ * Accessibility: Simplified layout (Settings > Sight).
+ * Anything marked "simplified-hide" is an extra (streak card, old workouts,
+ * charts). It is hidden so each screen shows its main action first.
+ */
+.simplified .simplified-hide {
+  display: none !important;
 }
