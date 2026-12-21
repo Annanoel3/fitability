@@ -128,6 +128,16 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
     const had = data.current_abilities || {};
     updates.current_abilities = Object.fromEntries(Object.entries(updates.current_abilities).filter(([id, v]) => had[id] === v || !asked.includes(id)));
   }
+  // The same when only part of an answer is "I don't know" ("lots of arm raises, no idea how much I can lift").
+  if (updates.current_abilities) {
+    const unsure = text.split(/[.!?;,]|\b(?:but|though)\b/i).filter((c) => DONT_KNOW.test(c) && !/\d/.test(c)).join(" ");
+    const drop = [
+      ...(/\b(lift|weight|heav\w*|pounds)\b/i.test(unsure) ? ["lift", "seated_lift"] : []),
+      ...(/\bhow long\b|\bupright\b|\bminutes\b/i.test(unsure) ? ["seated_trunk", "seated_endurance"] : []),
+    ];
+    const had = data.current_abilities || {};
+    updates.current_abilities = Object.fromEntries(Object.entries(updates.current_abilities).filter(([id, v]) => had[id] === v || !drop.includes(id)));
+  }
   let after = merge(data, updates);
   // Their own words are checked against what the AI filled in, and the question they just
   // answered is crossed off, so nobody is asked again or asked something that cannot fit them.
