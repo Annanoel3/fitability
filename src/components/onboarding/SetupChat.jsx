@@ -36,6 +36,18 @@ const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or te
 const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connection, then send your message again.";
 const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
 const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
+export const ASK_TALK_OR_TYPE =
+  "Hi, welcome to FitAbility. I can set up your workouts by talking with you, or you can type your answers. Would you like to talk or type? Say talk or type.";
+const ASK_AGAIN = "Sorry, I didn't catch that. Say talk to answer by voice, or type to use the keyboard.";
+// "talk", "type" or "" from what was said.
+export function readTalkOrType(text) {
+  const s = String(text || "").toLowerCase();
+  const talk = /\b(talk|talking|speak|speaking|voice|out loud|aloud|say it|blind|can't see|cannot see)\b/.test(s);
+  const type = /\b(type|typing|keyboard|text|write|writing)\b/.test(s);
+  if (talk && !type) return "talk";
+  if (type && !talk) return "type";
+  return "";
+}
 
 // Asked by the app itself when the AI asks nothing (for example it thought it was done).
 function fixedQuestion(key, data) {
@@ -133,6 +145,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const [limitReached, setLimitReached] = useState(false);
   const [voice, setVoice] = useState(() => supported && readVoiceChoice() === "talk");
   const [askVoice, setAskVoice] = useState(() => supported && !readVoiceChoice());
+  const [askState, setAskState] = useState(""); // "" | "speaking" | "listening" | "thinking" while asking out loud
   const [listening, setListening] = useState(false);
   const [voicePaused, setVoicePaused] = useState(""); // a message; the voice waits for a tap
   const [soundProblem, setSoundProblem] = useState(false);
@@ -142,6 +155,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const messagesRef = useRef(messages);
   const voiceRef = useRef(voice);
   const tokenRef = useRef(0);
+  const askTokenRef = useRef(0);
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
   const failedTextRef = useRef("");
@@ -208,7 +222,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       if (answer.redFlag) {
         replies.push(String(answer.reply || ""));
         setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
-        if (voiceRef.current) setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
+        // A crisis waits for a tap in voice setup. The emergency check is a gentle question, and setup carries on.
+        if (answer.redFlag === "crisis" && voiceRef.current) setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
         return;
       }
       const value = readChatUpdates(answer.updates);
@@ -354,6 +369,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const switchToTyping = useCallback(() => {
     storeVoiceChoice("tap");
     tokenRef.current += 1;
+    askTokenRef.current += 1;
     stopDeviceVoice();
     try { stopCapture(); } catch { /* nothing was recording */ }
     voiceRef.current = false;
@@ -366,12 +382,53 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
 
   const startVoice = useCallback(() => {
     storeVoiceChoice("talk");
+    askTokenRef.current += 1;
+    stopDeviceVoice();
+    try { stopCapture(); } catch { /* nothing was recording */ }
     voiceRef.current = true;
     setAskVoice(false);
     setVoicePaused("");
     setVoice(true);
     setTurn((n) => n + 1);
   }, []);
+
+  // Talk or type, asked out loud as well as on the screen, so someone who cannot see it can answer
+  // by voice (owner's request, Dec 20, 2026). A tap on either button answers too and stops the voice.
+  useEffect(() => {
+    if (!askVoice || !supported) return undefined;
+    const token = ++askTokenRef.current;
+    const live = () => mountedRef.current && askTokenRef.current === token;
+    (async () => {
+      for (let tries = 0; tries < 2 && live(); tries++) {
+        setAskState("speaking");
+        await speakText(forSpeech(tries === 0 ? ASK_TALK_OR_TYPE : ASK_AGAIN));
+        if (!live()) return;
+        setAskState("listening");
+        listenChime();
+        vibrate(60);
+        let words = "";
+        try {
+          words = await captureAnswer(9000, {
+            minMs: 600,
+            pauseMs: 1400,
+            onStopped: (heardSomething) => { if (live()) { if (heardSomething) workingChime(); else stopChime(); setAskState("thinking"); } },
+          });
+        } catch (e) {
+          console.error("Listening for talk or type failed:", e);
+        }
+        if (!live()) return;
+        const choice = readTalkOrType(words);
+        if (choice === "talk") { startVoice(); return; }
+        if (choice === "type") { switchToTyping(); return; }
+      }
+      if (live()) setAskState("");
+    })();
+    return () => {
+      if (askTokenRef.current === token) askTokenRef.current += 1;
+      stopDeviceVoice();
+      try { stopCapture(); } catch { /* nothing was recording */ }
+    };
+  }, [askVoice]);
 
   const goOn = () => {
     const again = failedTextRef.current;
@@ -404,7 +461,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
             <Mic className="w-10 h-10 mx-auto text-primary mb-3" aria-hidden="true" />
             <h2 id="chat-voice-title" className="text-lg font-bold mb-2 text-foreground">Talk or type?</h2>
             <p id="chat-voice-text" className="text-sm text-muted-foreground mb-5">
-              I can read my questions out loud and you answer by speaking. Everything is also shown as text. You can switch to typing at any time.
+              I can read my questions out loud and you answer by speaking, or you can type. Everything is also shown as text. You can switch at any time.
+            </p>
+            <p role="status" className="text-sm font-semibold text-primary mb-3 min-h-5">
+              {askState === "listening" ? "Listening… say talk or type." : askState === "thinking" ? "One moment…" : ""}
             </p>
             <div className="flex gap-3">
               <button ref={promptYesRef} type="button" onClick={startVoice} className="flex-1 min-h-11 py-3 rounded-xl bg-primary text-primary-foreground font-semibold">
