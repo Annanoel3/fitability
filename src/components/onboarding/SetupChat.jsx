@@ -58,7 +58,7 @@ function fixedQuestion(key, data) {
     case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
     case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
     case "pain": return "How bad is the pain, from 0 to 10?";
-    case "activity": return "Can you exercise standing up, or only sitting down, in a chair or a wheelchair? And how active are you these days?";
+    case "activity": return "Can you exercise standing up, or only sitting down, in a chair or a wheelchair? If you exercise standing up, how active are you these days?";
     case "clearance": return CLEARANCE_QUESTION;
     case "risks": return "Do any of these apply to you: " + RISK_FACTORS.join(", ") + "? Or none of them?";
     case "abilities": {
@@ -231,7 +231,14 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       const updates = { ...applyChat(value, current), ...addOwnWords(current, text) };
       onChange(updates);
       const after = getData() || {};
-      const left = missingFor(after).missing;
+      const { missing: left, abilityIds: leftAbilities } = missingFor(after);
+      // The AI wrote its question from the list made before this message. If its question is about
+      // something this very message answered, the app asks the next open item instead: asking again
+      // about what someone just said is what makes people give up.
+      const asks = Array.isArray(answer.asks) ? answer.asks.map(String) : [];
+      const wasOpen = (k) => needed.includes(k) || abilityIds.includes(k);
+      const stillOpen = (k) => left.includes(k) || leftAbilities.includes(k);
+      const asksAnswered = asks.some((k) => wasOpen(k) && !stillOpen(k));
       if (updates.needs_clearance === true && before.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
       const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
       if (firstAnswer && after.display_name && goalsAndBodyOpen && !left.includes("name")) {
@@ -241,7 +248,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         replies.push(CHAT_DONE);
       } else {
         const reply = String(answer.reply || "").trim();
-        replies.push(reply && !answer.done ? reply : fixedQuestion(left[0], after));
+        if (reply && !answer.done && !asksAnswered) replies.push(reply);
+        else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
       if (onSaveProgress) onSaveProgress();
