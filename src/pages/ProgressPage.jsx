@@ -405,7 +405,7 @@ export default function ProgressPage() {
                 50%      { box-shadow: 0 0 0 10px hsl(var(--primary) / 0), 0 0 32px hsl(var(--primary) / 0.2); }
               }
               [data-tour-save-btn="true"] {
-                outline: 3px solid hsl(var(--primary)) !important;
+                outline: 3px solid hsl(var(--primary-strong)) !important;
                 outline-offset: 3px !important;
                 animation: save-btn-pulse 1.1s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
               }
