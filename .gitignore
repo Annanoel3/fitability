@@ -46,3 +46,6 @@ android/local.properties
 key.properties
 *.keystore
 *.jks
+
+# Left only if a live-update build fails midway
+/.updates-parked
