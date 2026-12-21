@@ -551,6 +551,7 @@ const DEMO_STEPS = {
 };
 
 const BAR_STEPS = {
+  workout: { hint: "Tap the glowing Make a workout button to make your first workout.", target: '[data-tour-start-workout="true"]', arrow: true },
   coach_message: { hint: "Tap the glowing Send button to send this message to your Coach.", target: '[data-tour-send-btn="true"]' },
   library_exercise: { hint: "Tap the first exercise in the list to open it.", target: '[data-tour-first-exercise="true"]' },
   create_exercise: { hint: "Tap the glowing Create Exercise button to see how to add your own exercise.", target: '[data-tour-create-exercise="true"]' },
@@ -563,6 +564,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   const [tourStep, setTourStep] = useState("welcome");
   const [dragged, setDragged] = useState(false);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [askingSkip, setAskingSkip] = useState(false);
   const [, setDoneCount] = useState(0);
   const tourStepRef = useRef("welcome");
   const doneStepsRef = useRef(new Set());
@@ -616,14 +618,17 @@ export default function OnboardingTour({ profile, onComplete }) {
     goTo(STEP_PAGE[step]);
   }, [goTo, noteDone, showStep]);
 
-  // The ONE way out of the tour: Skip tour, Escape, and the last card all come here.
+  // The ONE way out of the tour: Leave (after Skip tour) and the last card both come here.
   // It always unlocks the page first, then closes the tour on screen, and only then
   // saves that the tour is finished — so a failed save can never keep the tour open.
-  const endTour = useCallback(() => {
+  // Escape does not close the tour (a stray key press should never end it).
+  const endTour = useCallback((how = "finish") => {
     if (endedRef.current) return;
+    logTourClose(typeof how === "string" ? how : "finish", tourStepRef.current);
     endedRef.current = true;
     tourRunning = false;
     clearTimers();
+    setAskingSkip(false);
     tourStepRef.current = "done";
     setTourStep("done");
     broadcastStep("done");
@@ -666,20 +671,18 @@ export default function OnboardingTour({ profile, onComplete }) {
       clearTimers();
       removeBackdrop();
       if (!endedRef.current) {
+        // The tour was taken off the screen without Skip or Finish: note it, so it can be traced.
+        logTourClose("closed without Skip or Finish", tourStepRef.current);
         tourRunning = false;
         broadcastStep("done");
       }
     };
   }, [clearTimers]);
 
-  // Escape closes the tour from any step.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") endTour();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [endTour]);
+  // Skip tour asks first; Leave ends the tour, Keep going stays where they were.
+  const askSkip = useCallback(() => { if (!endedRef.current) setAskingSkip(true); }, []);
+  const leaveTour = useCallback(() => endTour("skip"), [endTour]);
+  const keepGoing = useCallback(() => setAskingSkip(false), []);
 
   // When the person taps a highlighted navigation button, move to the next step
   useEffect(() => {
@@ -789,6 +792,14 @@ export default function OnboardingTour({ profile, onComplete }) {
 
   if (tourStep === "done") return null;
 
+  return (
+    <>
+      {renderStep()}
+      {askingSkip && <SkipTourDialog onKeepGoing={keepGoing} onLeave={leaveTour} />}
+    </>
+  );
+
+  function renderStep() {
   const backFor = STOPS.indexOf(stopOf(tourStep)) > 0 ? goBack : undefined;
   const nextFor = doneStepsRef.current.has(tourStep) ? goNext : undefined;
 
