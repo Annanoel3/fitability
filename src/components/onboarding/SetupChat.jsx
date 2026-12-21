@@ -225,7 +225,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           messages: withMine.slice(-40),
           known: knownFor(before),
           missing: needed,
-          abilityIds,
+          // Only the next three "what can you do" questions, safety ones first, so those are the ones asked.
+          abilityIds: abilityIds.slice(0, 3),
           voice: voiceRef.current,
         }),
         70000
