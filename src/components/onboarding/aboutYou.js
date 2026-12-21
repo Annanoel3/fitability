@@ -15,7 +15,7 @@ import {
 } from "@/lib/constants";
 import { ZONE_IDS, deriveSideZones, normalizeEquipment, normalizeRiskDetails } from "@/components/onboarding/onboardingData";
 import { FITNESS_OPTIONS, SEVERITY_OPTIONS } from "@/components/onboarding/StepAbilities";
-import { DOCTOR_UNSURE, DONT_KNOW, LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, questionsToLeaveOut, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
+import { onePainNumber, pounds, DOCTOR_UNSURE, DONT_KNOW, LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, questionsToLeaveOut, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
 
 export const ABOUT_TITLE = "Tell us about you, in your own words";
 export const ABOUT_PROMPT =
@@ -545,6 +545,25 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
     (toldToExercise(words) || (asked.includes("clearance") && !notAnAnswer(text) && !bareYes(text)))) {
     out.needs_clearance = false;
     if (!(out.risk_factors || data.risk_factors || []).length) out.no_risk_factors = true;
+  }
+
+  // A doctor who said no, or who still has to be asked, stays that way until they say a doctor agreed.
+  const clearanceNow = out.needs_clearance === undefined ? data.needs_clearance : out.needs_clearance;
+  if (about.doctorFirst && clearanceNow === false && !toldToExercise(text)) out.needs_clearance = true;
+  if (clearanceNow === true) about.doctorFirst = true;
+
+  // One number for pain "all over" counts for every area they named.
+  if (asked.includes("pain") && onePainNumber(text) !== null) {
+    const open = zonesNeedingPain({ ...data, _about: about });
+    if (open.length > 2) out.pain_areas = { ...(isObj(data.pain_areas) ? data.pain_areas : {}), ...Object.fromEntries(open.map((id) => [id, onePainNumber(text)])) };
+  }
+  // "I can lift 15 pounds" answers the lifting question before it is asked.
+  const lbs = pounds(words);
+  if (lbs) {
+    const now = { ...(isObj(data.current_abilities) ? data.current_abilities : {}), ...(out.current_abilities || {}) };
+    if (!now.lift) now.lift = lbs >= 50 ? "50+ lbs" : lbs >= 25 ? "25-50 lbs" : lbs >= 10 ? "10-25 lbs" : "Light only";
+    if (!now.seated_lift) now.seated_lift = lbs >= 10 ? "10+ lbs" : lbs >= 2 ? "2-10 lbs" : "Under 2 lbs";
+    out.current_abilities = now;
   }
 
   // Nothing is asked a third time, and nothing again once they say they already answered it.

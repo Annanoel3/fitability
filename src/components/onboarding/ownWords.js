@@ -52,7 +52,7 @@ export function mobilityFromWords(text) {
 
 /** The question for someone who uses a wheelchair and can also stand or walk some. */
 export const SEAT_QUESTION =
-  "Since you use a wheelchair and can also stand or walk a little, which would you like: all of your workouts sitting down, or some standing while you hold on to something?";
+  "Since you use a wheelchair but can also be on your feet a little, which would you like: all of your workouts sitting down, or some standing while you hold on to something?";
 
 /** "seated", "standing" or "" from the answer to SEAT_QUESTION. */
 export function readSeatAnswer(text) {
@@ -154,7 +154,21 @@ export function questionsToLeaveOut(text) {
   if (new RegExp(`\\b${lost}\\b[^.]{0,40}\\b(legs?|foot|feet|knee)\\b|\\b(legs?|foot|feet)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\b(below|above)[ -]the[ -]knee\\b`).test(mine)) ["balance", "sit_to_stand"].forEach((k) => out.add(k));
   if (new RegExp(`\\b(amputat\\w*|missing (?:my|a|one|both)|prosthe\\w*|lost (?:my|a|one|both))\\b[^.]{0,40}\\b(arms?|hands?|elbow)\\b|\\b(arms?|hands?)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\bone (arm|hand)(ed)?\\b`).test(mine)) ["pushups", "plank", "seated_push", "seated_arm_raise"].forEach((k) => out.add(k));
   if (/\b(fell|fallen|falls|falling|osteoporosis|brittle bones|parkinson'?s?|neuropathy|dementia|walker|rollator|cane|crutch(es)?|walking stick|pregnant|months along|hernia|dizz\w*|vertigo)\b/.test(mine)) ["balance", "pushups", "plank", "cardio", "stairs", "sit_to_stand"].forEach((k) => out.add(k));
+  if (/\b(bad|hurt|hurts|sprained|injured|broken|sore|painful|weak|torn|swollen)\b[^.]{0,20}\b(ankles?|knees?|foot|feet|hips?)\b|\b(ankles?|knees?|foot|feet|hips?)\b[^.]{0,20}\b(bad|hurts?|sore|weak|painful|aches?|swollen|gives? out)\b/.test(mine)) ["balance", "cardio"].forEach((k) => out.add(k));
   return Array.from(out);
+}
+
+/** "I can lift about 15 pounds" -> 15. */
+export function pounds(text) {
+  const m = /\b(?:lift|carry|pick up)\b[^.\d]{0,30}(\d{1,3})\s*(?:lbs?|pounds?)\b|\b(\d{1,3})[- ]?(?:lbs?|pounds?)\b[^.]{0,15}\b(?:dumbbells?|is what i can lift)\b/i.exec(straight(text));
+  return m ? Number(m[1] || m[2]) : 0;
+}
+
+/** The one number in an answer to "how bad is your pain overall?" */
+export function onePainNumber(text) {
+  const found = (straight(text).match(/\b(10|\d)(?=\b(?!\s*(years?|months?|weeks?|days?|minutes?)))/g) || []).map(Number);
+  const real = /out of (ten|10)/i.test(text) ? found.filter((n, i) => !(n === 10 && i > 0)) : found;
+  return new Set(real).size === 1 ? real[0] : null;
 }
 
 /** Keeps the AI's wording easy to hear and read: no long dashes. */

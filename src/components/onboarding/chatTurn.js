@@ -24,10 +24,12 @@ export function fixedQuestion(key, data) {
     case "age": return "How old are you?";
     case "goals": return "What do you want to get out of exercise?";
     case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
-    case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
+    case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all?";
     case "pain": {
       // Name the areas, so they know which pain is meant.
       const areas = zonesNeedingPain(data).map((id) => zoneLabel(id).toLowerCase());
+      // More than two areas read out loud is impossible to answer: one number for all of it.
+      if (areas.length > 2) return "How bad is your pain overall, from 0 to 10?";
       return areas.length ? `How bad is the pain in your ${areas.join(" and ")}, from 0 to 10?` : "How bad is the pain, from 0 to 10?";
     }
     case "activity": return data && data._about && data._about.askSeat ? SEAT_QUESTION : "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
@@ -142,7 +144,7 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
   const stillOpen = (k) => left.includes(k) || (left.includes("abilities") && leftAbilities.includes(k));
   // If any part of its question is already answered (or no longer asked), the app's own question
   // for the next open item goes instead: the person never sees a question they have answered.
-  const asksAnswered = asks.some((k) => !stillOpen(k)) || asksSettled(answer.reply, { missing: left, abilityIds: leftAbilities, words });
+  const asksAnswered = asks.some((k) => !stillOpen(k)) || /(?:( and |, )[^?]*){6}\?/.test(asks.includes("pain") ? answer.reply : "") || asksSettled(answer.reply, { missing: left, abilityIds: leftAbilities, words });
   if (after.needs_clearance === true && data.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
   let nextAsks = [];
   const askSeat = left[0] === "activity" && !!(after._about && after._about.askSeat);
@@ -152,6 +154,11 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
     replies.push(`Thanks, ${after.display_name}. ${CHAT_OPEN_QUESTION}`);
   } else if (!left.length) {
     if (told) replies.push("You're right, I'm sorry for asking again.");
+    // A question they asked in their last answer still gets its answer.
+    if (/\?/.test(text) && !told) {
+      const said = plainReply(answer.reply).split(/(?<=[.!?])\s+/).filter((x) => x && !x.includes("?")).slice(0, 2).join(" ");
+      if (said) replies.push(said);
+    }
     replies.push(CHAT_DONE);
   } else {
     const reply = plainReply(answer.reply);

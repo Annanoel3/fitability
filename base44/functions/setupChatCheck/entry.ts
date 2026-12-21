@@ -95,8 +95,8 @@ const MISSING_TEXT: Record<string, string> = {
   age: 'their age',
   goals: 'what they want to get out of exercise (their goals)',
   body: 'any pain, injuries, conditions or body parts that are affected, or that they have none',
-  sides: 'how well the arm and the leg on the affected side move (a little weaker, clearly weaker, or barely moves or cannot move), and whether the other side is affected too',
-  pain: 'how bad the pain is, from 0 to 10, in the areas they said hurt but gave no number for',
+  sides: 'how well the arm and the leg on the affected side move (a little weaker, clearly weaker, or barely moves or cannot move)',
+  pain: 'how bad the pain is, from 0 to 10, in the areas they said hurt but gave no number for. When it is more than two areas, ask for one number overall and give that number to all of them',
   activity: 'whether they can exercise standing up or only sitting down (in a chair or a wheelchair), or are in bed most of the day; only if they exercise standing up, also how active they are now',
   clearance: 'one short safety question, asked once and never again: whether a doctor has told them to avoid exercise, or they have a heart condition, a pacemaker, surgery in the last six months, or chest pain, fainting or severe breathlessness with activity. Leave out anything they already told you about. If a doctor or therapist wants them to exercise, or they are in physical therapy, it is answered: do not ask it',
   risks: 'whether they have any of these, or none (ask even if they already mentioned one, and name the others): ' + RISKS.join(', '),
@@ -164,7 +164,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - needs_clearance: "yes" only if a doctor told them to avoid exercise or they get chest pain, fainting or severe breathlessness with activity; otherwise "no" once they gave any answer to the safety question (what they did not name counts as no), or a doctor or therapist wants them to exercise. A heart condition, a pacemaker or recent surgery goes in risk_factors, not here.
 - self_reported_fitness: one of ${JSON.stringify(FITNESS)}; "out of shape" = "Just starting out". condition_severity: one of ${JSON.stringify(SEVERITY)}; fill it from how they describe their days when that is clear (for example "I walk around the house and garden fine but stairs hurt" = "A little", "I can't get through the day without help" = "Severely") and do not ask it then.
 - abilities: { questionId: EXACT option } for the "what they can do" questions their words clearly answer. You may choose the lowest option when they clearly cannot do that movement at all, and the top option when they clearly say that part of their body is fine, strong or normal. Never choose a middle option from a guess, and never fill one in from "I don't know". All question ids: ${ABILITIES.map((q) => q.id).join(', ')}.
-- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none. A gym, a home gym or "full gym" = ["dumbbells","bench","mat","resistance_bands"]. Wrist or ankle weights and light weights = "dumbbells". "Only" or "just" one thing answers the question.
+- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none. A gym, a home gym or "full gym" = ["dumbbells","bench","mat","resistance_bands"]. Light weights = "dumbbells". Things that are not on the list (a chair, wrist weights, a stress ball) go in notes, and equipment is ["none"] when they have nothing else. "Only" or "just" one thing answers the question.
 
 - asks (top level, not in updates): the keys from STILL NEEDED that your reply asks about (for example ["clearance", "risks"] or ["seated_trunk"]).
 
