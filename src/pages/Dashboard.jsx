@@ -37,7 +37,10 @@ async function loadLibrary() {
 
 // "Welcome back" reads wrong on the day someone first sets the app up.
 function isFirstDay(profile) {
-  const made = profile?.created_date ? new Date(profile.created_date) : null;
+  // created_date comes back in UTC without a zone mark; read without one it is taken as local time,
+  // which pushed evening sign-ups (US time) into "tomorrow" and showed "Welcome back" on day one.
+  const raw = String(profile?.created_date || "");
+  const made = raw ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`) : null;
   if (!made || Number.isNaN(made.getTime())) return false;
   return Date.now() - made.getTime() < 20 * 60 * 60 * 1000 && made.toDateString() === new Date().toDateString();
 }
