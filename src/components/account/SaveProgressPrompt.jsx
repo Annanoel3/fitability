@@ -261,6 +261,54 @@ export default function SaveProgressPrompt({ user }) {
   );
 }
 
+// HOME: the small card that follows the three pop-ups, about once a month. It blocks nothing.
+// It counts as shown the moment it appears, so leaving it alone is as good as "Not now".
+export const NUDGE_WORDS = {
+  title: "Save your progress with an account?",
+  body: "Then your workouts stay safe if you change phones or uninstall FitAbility.",
+  yes: "Yes",
+  no: "Not now",
+};
+
+export function SaveProgressNudge({ user }) {
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    if (!user?.id || !cardDue(user)) return;
+    writeNumber(CARD_KEY, Date.now());
+    setShow(true);
+  }, [user?.id, user?.signin_added_at, user?.email]);
+  if (!show || !needsSignIn(user)) return null;
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    const went = await beginAddSignIn().catch(() => false);
+    if (!went) { setBusy(false); setProblem(CANNOT_START); }
+  };
+  return (
+    <section aria-labelledby="save-nudge-heading" className="bg-card rounded-2xl border border-border p-4 space-y-3">
+      <div className="flex items-start gap-3">
+        <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0">
+          <h2 id="save-nudge-heading" className="font-heading font-semibold text-foreground">{NUDGE_WORDS.title}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{NUDGE_WORDS.body}</p>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" onClick={create} disabled={busy} className="flex-1 min-h-[2.75rem] h-auto whitespace-normal">
+          {busy ? "One moment…" : NUDGE_WORDS.yes}
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setShow(false)} disabled={busy} className="flex-1 min-h-[2.75rem] h-auto whitespace-normal">
+          {NUDGE_WORDS.no}
+        </Button>
+      </div>
+      {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
+    </section>
+  );
+}
+
 // SETTINGS: the same offer, always there to tap, for the same people only.
 export function SaveProgressCard({ user }) {
   const [busy, setBusy] = useState(false);
@@ -278,7 +326,7 @@ export function SaveProgressCard({ user }) {
       <div className="flex items-start gap-3">
         <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0">
-          <h2 id="save-progress-heading" className="font-heading font-semibold text-foreground">You have no account yet</h2>
+          <h2 id="save-progress-heading" className="font-heading font-semibold text-foreground">Save my progress</h2>
           <p className="text-sm text-muted-foreground mt-1">{PROMPT_WORDS.body}</p>
         </div>
       </div>
