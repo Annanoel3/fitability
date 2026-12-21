@@ -96,6 +96,8 @@ export default function ProgressPage() {
   useEffect(() => {
     if (!showLogForm || tourStep !== "progress_log") return;
     demoTimersRef.current.forEach(clearTimeout);
+    // The tour hides its bar while this form fills itself in, so nothing covers it.
+    window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
     setDemoCaption("Here's how you'll log each day...");
 
     // Helper: flash tap indicator on a field for 900ms (matches TapIndicator fade animation)
