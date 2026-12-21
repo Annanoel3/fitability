@@ -1,6 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
-import { pagesInsideApp } from '@/lib/phonePlatform';
+import { pagesInsideApp, isNativeApp } from '@/lib/phonePlatform';
 import { isPhoneAccount, leaveWithSignIn, markAccountSeen, beginOtherAccount } from '@/lib/phoneAccount';
 
 // One way to sign out, used by every Log out button (through AuthContext.logout).
@@ -33,7 +33,9 @@ export async function signOut(user) {
     }
   }
 
-  const local = pagesInsideApp() || !appParams.appBaseUrl;
+  // The phone app signs out on the phone, the same as before Dec 21 2026, now that the
+  // Android app loads the website (Base44's sign-out page would leave the app).
+  const local = pagesInsideApp() || isNativeApp() || !appParams.appBaseUrl;
   if (local) {
     try {
       window.localStorage.removeItem('base44_access_token');
