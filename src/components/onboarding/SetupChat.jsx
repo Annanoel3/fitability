@@ -243,8 +243,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       // This message answers the question shown above it, whoever wrote it (the AI, the app, or the
       // welcome-back line). Once asked about equipment or the health-risk list, their answer counts.
       const askedText = lastAsked ? String(lastAsked.content || "") : "";
-      const equipAsked = /equipment/i.test(askedText);
-      const risksAsked = /osteoporosis|blood clot|pacemaker/i.test(askedText);
+      const equipAsked = /equipment|exercise gear|dumbbell|resistance band/i.test(askedText);
+      const risksAsked = /osteoporosis|blood clot|pacemaker|seizure/i.test(askedText);
       if (equipAsked || risksAsked) {
         updates._about = { ...(updates._about || current._about || {}), ...(equipAsked ? { equipAsked: true } : {}), ...(risksAsked ? { risksAsked: true } : {}) };
       }
