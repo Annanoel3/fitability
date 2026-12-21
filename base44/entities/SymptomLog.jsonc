@@ -1,46 +1,48 @@
 {
   "name": "SymptomLog",
-  "type": "object",
+  "properties": {
+    "date": {
+      "format": "date",
+      "type": "string"
+    },
+    "flare_type": {
+      "type": "string"
+    },
+    "flare_up": {
+      "default": false,
+      "type": "boolean"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "severity": {
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "symptoms": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "date"
+  ],
   "rls": {
-    "create": true,
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
     "read": {
       "created_by_id": "{{user.id}}"
     },
     "update": {
       "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
     }
   },
-  "properties": {
-    "date": {
-      "type": "string",
-      "format": "date"
-    },
-    "symptoms": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "severity": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 10
-    },
-    "flare_up": {
-      "type": "boolean",
-      "default": false
-    },
-    "flare_type": {
-      "type": "string"
-    },
-    "notes": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "date"
-  ]
+  "type": "object"
 }
