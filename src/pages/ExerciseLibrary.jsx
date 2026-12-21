@@ -107,6 +107,17 @@ export default function ExerciseLibrary() {
     };
   }, [loadExercises]);
 
+  // Tour: the first exercise sits below the filters, under the bottom menu on a phone. Bring it into
+  // view once the list is there, so the glowing exercise the tour points at can be seen and tapped.
+  useEffect(() => {
+    if (tourStep !== "library_exercise" || loading || !exercises.length) return undefined;
+    const t = setTimeout(() => {
+      const el = document.querySelector('[data-tour-first-exercise="true"]');
+      if (el) el.scrollIntoView({ block: "center", behavior: "auto" });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [tourStep, loading, exercises.length]);
+
   const filtered = exercises.filter((ex) => {
     const q = search.trim().toLowerCase();
     if (q && !ex.name?.toLowerCase().includes(q) && !ex.description?.toLowerCase().includes(q)) return false;
