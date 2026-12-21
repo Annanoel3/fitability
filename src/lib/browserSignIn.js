@@ -1,6 +1,6 @@
 import { appParams } from '@/lib/app-params';
 import { base44 } from '@/api/base44Client';
-import { phonePlatform, pagesInsideApp, WEBSITE, BACKEND } from '@/lib/phonePlatform';
+import { phonePlatform, isNativeApp, WEBSITE, BACKEND } from '@/lib/phonePlatform';
 
 // "CONTINUE WITH GOOGLE" INSIDE THE ANDROID APP: signing in through the phone's browser.
 //
@@ -131,11 +131,14 @@ const sheet = () => {
 };
 
 // Can "Continue with Google" sign in through the browser here? Only inside the Android
-// app, on a build that can open the sheet.
+// app, on a build that can open the sheet. Since Dec 21 2026 the Android app loads the
+// website (capacitor.config.ts), and Google still refuses sign-ins inside an app's
+// built-in browser, so it is "inside the phone app" that counts here, not where the
+// pages come from.
 export function canBrowserSignIn() {
   try {
     return BROWSER_SIGNIN_LIVE
-      && pagesInsideApp()
+      && isNativeApp()
       && phonePlatform() === 'android'
       && !!globalThis.crypto?.subtle
       && !!sheet();
