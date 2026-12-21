@@ -268,7 +268,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       // about what someone just said is what makes people give up.
       const asks = Array.isArray(answer.asks) ? answer.asks.map(String) : [];
       const wasOpen = (k) => needed.includes(k) || abilityIds.includes(k);
-      const stillOpen = (k) => left.includes(k) || leftAbilities.includes(k);
+      // An unanswered "what can you do" question counts as open only while those questions are still asked.
+      const stillOpen = (k) => left.includes(k) || (left.includes("abilities") && leftAbilities.includes(k));
       // Only when everything it asks is already answered: a question that is still half open reads
       // better in the AI's own words than as the app's fixed question.
       const asksAnswered = asks.length > 0 && asks.every((k) => wasOpen(k) && !stillOpen(k));
