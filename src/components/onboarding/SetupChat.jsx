@@ -108,9 +108,18 @@ const stopChime = () => beep(520, 0, 0.16);
 
 export default function SetupChat({ getData, onChange, onSaveProgress, onFinish, onStepByStep, onVoiceModeChange, saving, saveError }) {
   const supported = isSpeechSupported();
+  // A message whose answer never came back (the app was closed while it was sent) goes back into the box.
+  const [unsent] = useState(() => {
+    const kept = (getData() || {})._chat;
+    const last = Array.isArray(kept) && kept.length ? kept[kept.length - 1] : null;
+    return last && last.role === "user" ? String(last.content || "") : "";
+  });
   const [messages, setMessages] = useState(() => {
     const d = getData() || {};
-    if (Array.isArray(d._chat) && d._chat.length) return d._chat;
+    if (Array.isArray(d._chat) && d._chat.length) {
+      const last = d._chat[d._chat.length - 1];
+      return last && last.role === "user" ? d._chat.slice(0, -1) : d._chat;
+    }
     if (d.display_name) {
       const { missing } = missingFor(d);
       const ask = missing.length ? fixedQuestion(missing[0], d) : CHAT_DONE;
@@ -118,7 +127,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     }
     return [{ role: "assistant", content: CHAT_GREETING }];
   });
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(unsent);
   const [thinking, setThinking] = useState(false);
   const [problem, setProblem] = useState("");
   const [limitReached, setLimitReached] = useState(false);

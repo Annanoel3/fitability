@@ -437,9 +437,10 @@ export default function VoiceOnboarding({
               <button
                 type="button"
                 {...holdHandlers}
+                // Easy to see, so nobody does the whole setup by voice without meaning to.
                 className={
-                  "inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-full text-sm font-medium border select-none " +
-                  (holding ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border")
+                  "inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-semibold border-2 border-primary select-none " +
+                  (holding ? "bg-primary/80 text-primary-foreground" : "bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none")
                 }
               >
                 <Keyboard className="w-4 h-4" aria-hidden="true" />
@@ -469,16 +470,27 @@ export default function VoiceOnboarding({
           </section>
 
           {phase === "listening" && (
-            <button
-              type="button"
-              onClick={finishRecording}
-              className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/95 p-6 text-center"
-            >
-              <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
-              <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
-              {spoken && <span className="mt-3 text-base text-foreground">{spoken}</span>}
-              <span className="mt-4 text-base text-muted-foreground">Tap anywhere on the screen when you are done talking.</span>
-            </button>
+            <div className="fixed inset-0 z-40 flex flex-col bg-background/95">
+              <div className="flex justify-end p-4">
+                <button
+                  type="button"
+                  onClick={switchToTyping}
+                  className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-semibold border-2 border-primary bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none select-none"
+                >
+                  <Keyboard className="w-4 h-4" aria-hidden="true" /> Switch to typing
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={finishRecording}
+                className="flex-1 flex flex-col items-center justify-center p-6 text-center"
+              >
+                <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
+                <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
+                {spoken && <span className="mt-3 text-base text-foreground">{spoken}</span>}
+                <span className="mt-4 text-base text-muted-foreground">Tap here when you are done talking.</span>
+              </button>
+            </div>
           )}
 
           {paused && (
