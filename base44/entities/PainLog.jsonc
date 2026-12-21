@@ -1,74 +1,76 @@
 {
   "name": "PainLog",
-  "type": "object",
-  "rls": {
-    "create": true,
-    "read": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
-      "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
-    }
-  },
   "properties": {
-    "date": {
-      "type": "string",
-      "format": "date"
-    },
-    "pain_areas": {
-      "type": "object",
-      "description": "Body area to pain level (0-10)"
-    },
-    "overall_pain": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 10
-    },
-    "fatigue_level": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 10
-    },
-    "stiffness_level": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 10
-    },
     "balance_issues": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
     },
     "breathing_difficulty": {
-      "type": "boolean",
-      "default": false
+      "default": false,
+      "type": "boolean"
+    },
+    "date": {
+      "format": "date",
+      "type": "string"
+    },
+    "energy": {
+      "enum": [
+        "High",
+        "Medium",
+        "Low",
+        "Exhausted"
+      ],
+      "type": "string"
+    },
+    "fatigue_level": {
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
     },
     "mood": {
-      "type": "string",
       "enum": [
         "Great",
         "Good",
         "Fair",
         "Bad",
         "Severe pain"
-      ]
-    },
-    "energy": {
-      "type": "string",
-      "enum": [
-        "High",
-        "Medium",
-        "Low",
-        "Exhausted"
-      ]
+      ],
+      "type": "string"
     },
     "notes": {
       "type": "string"
+    },
+    "overall_pain": {
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "pain_areas": {
+      "description": "Body area to pain level (0-10)",
+      "type": "object"
+    },
+    "stiffness_level": {
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
     }
   },
   "required": [
     "date"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    }
+  },
+  "type": "object"
 }
