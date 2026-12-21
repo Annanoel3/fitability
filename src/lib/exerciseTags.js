@@ -31,6 +31,7 @@ import { difficultyAllowed } from "./userTags.js";
 // Shown as: "Not for people who ..."
 export const RESTRICTION_LABELS = {
   cannot_stand: "cannot stand",
+  holding_on: "can only stand while holding on to something",
   no_legs: "cannot move their legs",
   single_leg_amputation: "have one working leg",
   no_arms: "cannot use their arms",
@@ -121,6 +122,16 @@ export function audienceOf(exercise) {
   return [];
 }
 
+// A standing exercise whose own steps say to hold or lean on something firm the whole time.
+const HOLDS_ON = /\b(hold|holding|hands? on|fingertips on|lean|leaning)\b[^.\n]{0,60}\b(chair|counter|worktop|wall|rail|sink|table|walker|bar|support)\b/i;
+const LETS_GO = /\b(let go|without (holding|support)|no hands|hands? free|one hand off|lift (your|both) hands? off|step away)\b/i;
+export function isHeldStanding(exercise) {
+  const ex = exercise || {};
+  const steps = String(ex.instructions || "");
+  return (DIFFICULTY_OK_HELD.has(ex.difficulty)) && HOLDS_ON.test(steps) && !LETS_GO.test(steps);
+}
+const DIFFICULTY_OK_HELD = new Set(["Very Easy", "Easy", "Beginner", "Gentle"]);
+
 export function exerciseAllowed(exercise, ctx, options = {}) {
   const ex = exercise || {};
   if (ex.retired === true) return false;
@@ -147,6 +158,9 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
     // needs standing or a move onto a bed or a mat. People in bed are handled above.
     if (ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
         (ex.position === "Standing" || ex.position === "Lying down")) return false;
+    // Uses a wheelchair and chose some standing: seated, or standing with a firm hold, easy ones only.
+    if (ctx.restriction.has("holding_on") && !ctx.restriction.has("cannot_stand") &&
+        ex.position !== "Seated" && ex.position !== "Wheelchair" && !(ex.position === "Standing" && isHeldStanding(ex))) return false;
     const audience = audienceOf(ex);
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;
   }

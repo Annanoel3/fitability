@@ -434,9 +434,18 @@ export function buildUserTags(profile) {
   if (Number(p.age) >= 70) conditions.add("older_adult");
 
   // 7. Conditions → tags.
+  // Setup asks someone who uses a wheelchair and can also stand a little which they want. When they
+  // chose some standing (saved as "Limited walking"), the word "wheelchair" does not make every workout
+  // seated. They only get standing exercises done holding on to something, and nothing on the floor.
+  // Words such as "can't stand" or "can't walk", and paralysis or leg loss, still keep it all seated.
+  const someStanding = activity === "Limited walking" && conditions.has("wheelchair_user") && !restriction.has("cannot_stand");
+  if (someStanding) {
+    addR("holding_on", "no_floor", "no_high_impact", "balance_issues");
+    addC("wheelchair_user", "low_mobility");
+  }
   conditions.forEach((key) => {
     const rule = CONDITION_TAGS[key];
-    if (!rule) return;
+    if (!rule || (someStanding && key === "wheelchair_user")) return;
     addR(...rule.r);
     addC(...rule.c);
     if (rule.clearance) clearance.push(rule.clearance);
