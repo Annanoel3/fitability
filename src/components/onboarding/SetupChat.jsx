@@ -60,7 +60,11 @@ function fixedQuestion(key, data) {
     case "pain": return "How bad is the pain, from 0 to 10?";
     case "activity": return "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
     case "clearance": return CLEARANCE_QUESTION;
-    case "risks": return "Do any of these apply to you: " + RISK_FACTORS.join(", ") + "? Or none of them?";
+    case "risks": {
+      const given = (data && data.risk_factors) || [];
+      const rest = RISK_FACTORS.filter((r) => !given.includes(r));
+      return (given.length ? "Do any of these others apply to you: " : "Do any of these apply to you: ") + rest.join(", ") + "? Or none of them?";
+    }
     case "abilities": {
       const answered = data.current_abilities || {};
       const q = activeAbilityChecklist(data).find((item) => !item.options.includes(answered[item.id]));
