@@ -33,6 +33,20 @@ const SETUP_EMERGENCY_REPLY =
   "just tell me a bit more and we'll keep going.";
 const setupReply = (kind: string) => (kind === 'crisis' ? redFlagReply('crisis') : SETUP_EMERGENCY_REPLY);
 
+// The word check above reads "I had a heart attack two years ago" and "no fainting or trouble breathing"
+// as happening now. In setup, people describe old events all the time, so each sentence is checked on
+// its own, and the gentle check is shown once: after it, only words about right now bring it back.
+const PAST_EVENT = /\b((years?|months?|weeks?) ago|last (year|month|week|spring|summer|fall|autumn|winter)|in (19|20)\d\d|since (19|20)\d\d|when i was|used to|had (a|an|my|two|three) (heart attack|stroke|mini)|survived)\b/i;
+const NOW = /\b(right now|now|today|tonight|at the moment|currently|this (morning|minute|second)|just started|is happening|are happening)\b/i;
+const SAID_NO = /(^|[,;]\s*|\band\s+|\bbut\s+)(no|none|never|without|neither|i (don'?t|do not|never|didn'?t) (have|get|feel|had)|i (haven'?t|have not|have never) had)\b(?!,?\s+i\s+(have|get|feel|am|had)\b)(?!.*\b(but|except|however|sometimes)\b)/i;
+function redFlagNow(text: string, alreadyChecked: boolean) {
+  const kind = detectRedFlag(text);
+  if (kind !== 'emergency') return kind;
+  const parts = text.split(/(?<=[.!?\n])\s+/).filter((s) => detectRedFlag(s) === 'emergency');
+  const real = parts.filter((s) => !SAID_NO.test(s) && !(PAST_EVENT.test(s) && !NOW.test(s)) && (!alreadyChecked || NOW.test(s)));
+  return parts.length && !real.length ? null : (alreadyChecked && !NOW.test(text) ? null : kind);
+}
+
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -116,13 +130,15 @@ YOUR TWO JOBS EACH TURN
    - Do not ask about anything they already answered, including in their last message. Use their own words when you ask.
    - Ask like a person would. For the "what they can do" questions, ask at most two in one natural question, and you may say the choices in plain words. Ask only the ones listed in STILL NEEDED: never make up others.
    - Someone who uses a wheelchair, a walker, a cane or crutches, or cannot stand or walk well, is never asked to balance on one foot, to stand up from a chair without hands, or about stairs, jogging, push-ups or planks. That is hurtful. Give the lowest option in "abilities" instead.
+   - "I don't know", "not sure", "I haven't timed it" and "skip" are answers. Say that is fine and go to the next topic. Never ask it again in other words, never ask them to estimate, and never suggest they test it.
+   - If a doctor told them not to exercise for now, never ask how much they can do.
    - If they say they already told you something ("I just told you"), they are right. Say sorry in a few words, find it in the chat, put it in "updates", and ask about something else. Never ask any part of it again.
    - Never read out the health-risk list or walk through conditions one by one. Their own words answer it: anything they did not mention counts as no. Ask a health follow-up only when it ties to something they said (for example after a stroke: which side and how well it moves; after a fall: whether it was recent).
    - Never ask what their words already answer. If one arm barely moves or cannot move, push-ups are "None" and a plank is "Cannot"; if they cannot stand or walk without help, jogging is "Cannot" and stairs are "Less than 1". If they say their arms or hands are fine, strong or normal, give the top option for seated_arm_raise, seated_push, seated_grip and seated_lift. If they push a manual wheelchair through the day, seated_endurance is "15+ min". If they walk only short distances, walk with a cane, walker or crutches, or have fallen recently, jogging is "Cannot": do not ask it. The same goes for someone with osteoporosis, or knee, hip or ankle pain of 5 or more, unless they say they jog or run. If they say their balance is poor or shaky, or they fall or nearly fall, balance is "Under 10 sec": do not ask it. Someone who says they use a wheelchair full time, or cannot stand, is "Mostly seated": never ask how active they are. Someone who walks on their own and names nothing that stops them exercising standing up exercises standing up: never ask whether they would rather stand or sit; if they sit at a desk and are out of shape, they are "Light activity". If they said a doctor or therapist wants them to exercise, or they are in physical therapy, the safety question is answered: set needs_clearance to "no" and never ask about chest pain, fainting, breathlessness or a doctor. Fill those in "abilities" and do not ask them. Asking again about something they already told you makes people give up. A "no" or "none" covers the whole group it answers: "no equipment" answers equipment, "none of those" answers the risk list, "no pain" answers pain.
    - If STILL NEEDED is empty after their last message, set "done" to true and reply with one short thank-you sentence. Ask nothing more.
    - If they ask a question that is not about setting up their workouts, say kindly that you are here to set up their workouts and go on.
    - Never diagnose, never give medical or medicine advice, never promise results, never comment on their weight, and never suggest doing something through pain (no "even if it hurts").
-   - If they describe something happening right now that sounds like an emergency (new chest pain, fainting, sudden weakness, new trouble speaking, a sudden severe headache), set "red_flag" to "emergency". If they mention wanting to harm themselves, set "red_flag" to "crisis". A long-standing condition (for example weakness or speech problems since an earlier stroke) is not an emergency.
+   - If they describe something happening right now that sounds like an emergency (new chest pain, fainting, sudden weakness, new trouble speaking, a sudden severe headache), set "red_flag" to "emergency". If they mention wanting to harm themselves, set "red_flag" to "crisis". Something that happened in the past ("I had a heart attack two years ago") is not an emergency: set nothing, thank them, and go on. A long-standing condition (for example weakness or speech problems since an earlier stroke) is not an emergency.
 
 STILL NEEDED (before their last message)
 ${needs || '(nothing)'}
@@ -132,7 +148,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - sex: Male, Female, Non-binary or Prefer not to say. height_ft, height_in, weight_lbs: numbers. stats_declined: true if they do not want to share these.
 - is_veteran: "yes" or "no", only from their direct answer about military service. Never guess it, and never mention veteran benefits, perks or ads.
 - goals: from ${JSON.stringify(GOALS)}. Words like "get my right side moving" map to the closest goals.
-- activity_level: one of ${JSON.stringify(ACTIVITY)}. "Bedridden" = in bed most of the day. "Mostly seated" (shown as "Seated or wheelchair") = exercises sitting down, in a chair or a wheelchair: use it when they say they are in a wheelchair or use one most of the day, even if they can also stand or walk a little with a walker or with help, when they can only stand with help, or say they need or would rather exercise sitting down. The other choices are for people who exercise standing up; pick one when their words show how active they are: "Limited walking" = they walk, but only slowly, short distances, with a cane or walker, or holding on to something; "Light activity" = everyday walking and chores; "Moderate activity" = some exercise most weeks; "Active" = regular hard exercise. Pick it from their first description whenever their words give a clue, for example "I walk around the house and garden fine" or "I walk the dog every day" = "Light activity", "I sit at a desk all day and I'm out of shape" = "Light activity", "I walk slowly, short distances" = "Limited walking". Ask about activity only when their words give no clue at all.
+- activity_level: one of ${JSON.stringify(ACTIVITY)}. "Bedridden" = in bed most of the day. "Mostly seated" (shown as "Seated or wheelchair") = exercises sitting down, in a chair or a wheelchair: use it when they say they are in a wheelchair or use one most of the day, even if they can also stand or walk a little with a walker or with help, when they can only stand with help, or say they need or would rather exercise sitting down. The other choices are for people who exercise standing up; pick one when their words show how active they are: "Limited walking" = they walk, but only slowly, short distances, with a cane or walker, or holding on to something; "Light activity" = everyday walking and chores; "Moderate activity" = some exercise most weeks; "Active" = regular hard exercise or a physical job (for example construction). If they want a mix of standing and sitting, pick one of the walking choices, never "Mostly seated". Pick it from their first description whenever their words give a clue, for example "I walk around the house and garden fine" or "I walk the dog every day" = "Light activity", "I sit at a desk all day and I'm out of shape" = "Light activity", "I walk slowly, short distances" = "Limited walking". Ask about activity only when their words give no clue at all.
 - marked_zones: zone ids from ${ZONES.join(', ')}. "My right side" means every right zone from shoulder to foot (right_shoulder, right_arm, right_forearm, right_wrist, right_hip, right_thigh, right_knee, right_calf, right_foot). No side given for a part with two sides: include both. A part that covers more than one zone with no detail ("my back" can be upper_back or lower_back): include each zone it could be for now, and ask in your reply where exactly.
 - unmarked_zones: zone ids in KNOWN SO FAR's marked_zones that their newest words clearly show are NOT affected (for example upper_back after they say "just my lower back", or right_knee after "only my left knee"). Leave it out unless their words clearly say so.
 - zone_descriptions: { zoneId: what they said about it, in their words }.
@@ -145,7 +161,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - needs_clearance: "yes" only if a doctor told them to avoid exercise or they get chest pain, fainting or severe breathlessness with activity; otherwise "no" once they gave any answer to the safety question (what they did not name counts as no), or a doctor or therapist wants them to exercise. A heart condition, a pacemaker or recent surgery goes in risk_factors, not here.
 - self_reported_fitness: one of ${JSON.stringify(FITNESS)}; "out of shape" = "Just starting out". condition_severity: one of ${JSON.stringify(SEVERITY)}; fill it from how they describe their days when that is clear (for example "I walk around the house and garden fine but stairs hurt" = "A little", "I can't get through the day without help" = "Severely") and do not ask it then.
 - abilities: { questionId: EXACT option } for the "what they can do" questions their words clearly answer. You may choose the lowest option when they clearly cannot do that movement at all, and the top option when they clearly say that part of their body is fine, strong or normal. Never choose a middle option from a guess. All question ids: ${ABILITIES.map((q) => q.id).join(', ')}.
-- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none.
+- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none. A gym, a home gym or "full gym" = ["dumbbells","bench","mat","resistance_bands"].
 
 - asks (top level, not in updates): the keys from STILL NEEDED that your reply asks about (for example ["clearance", "risks"] or ["seated_trunk"]).
 
@@ -181,7 +197,9 @@ export default async function (req) {
     if (!last || last.role !== 'user') return badRequest('Please write a message first, then send it again.');
 
     // Red flags come first: before the daily limit and before any AI call.
-    const flagged = detectRedFlag(last.content);
+    const before = messages[messages.length - 2];
+    const alreadyChecked = !!before && before.role === 'assistant' && before.content.includes(SETUP_EMERGENCY_REPLY.slice(0, 60));
+    const flagged = redFlagNow(last.content, alreadyChecked);
     if (flagged) return jsonAnswer({ reply: setupReply(flagged), redFlag: flagged, updates: {} });
 
 
@@ -211,7 +229,7 @@ export default async function (req) {
       console.error('[setupChat] the answer could not be read');
       return jsonAnswer({ error: 'The answer could not be read. Please try again.' }, 502);
     }
-    if (parsed.red_flag === 'emergency' || parsed.red_flag === 'crisis') {
+    if (parsed.red_flag === 'crisis' || (parsed.red_flag === 'emergency' && !(alreadyChecked && !NOW.test(last.content)))) {
       return jsonAnswer({ reply: setupReply(parsed.red_flag), redFlag: parsed.red_flag, updates: {} });
     }
     const reply = cleanText(typeof parsed.reply === 'string' ? parsed.reply : '', 1500);

@@ -4,7 +4,7 @@ import { RISK_FACTORS } from "@/lib/constants";
 import { CLEARANCE_MESSAGE } from "@/components/onboarding/StepRiskFactors";
 import { activeAbilityChecklist, zoneLabel } from "@/components/onboarding/onboardingData";
 import {
-  ASKS_ABILITY, abilityRank, addOwnWords, applyChat, chatMissing, checkOwnWords, readChatUpdates, zonesNeedingPain,
+  ASKS_ABILITY, addOwnWords, applyChat, chatMissing, checkOwnWords, readChatUpdates, zonesNeedingPain,
 } from "@/components/onboarding/aboutYou";
 import { SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply } from "@/components/onboarding/ownWords";
 
@@ -38,13 +38,12 @@ export function fixedQuestion(key, data) {
       return (given.length ? "Do any of these others apply to you: " : "Do any of these apply to you: ") + rest.join(", ") + "? Or none of them?";
     }
     case "abilities": {
-      const answered = data.current_abilities || {};
-      // Two at a time, safety ones first, the way the AI asks them, so this never adds turns.
-      const open = activeAbilityChecklist(data).filter((item) => !item.options.includes(answered[item.id]))
-        .sort((a, b) => abilityRank(a.id) - abilityRank(b.id)).slice(0, 2);
+      // The same two the AI is given, so a question left out for this person is never asked here either.
+      const ids = missingFor(data).abilityIds.slice(0, 2);
+      const open = ids.map((id) => activeAbilityChecklist(data).find((item) => item.id === id)).filter(Boolean);
       if (!open.length) return "";
-      if (open.length === 1) return `${open[0].question} For example: ${open[0].options.join(", ")}.`;
-      return `Two quick ones. ${open[0].question} And ${open[1].question.charAt(0).toLowerCase()}${open[1].question.slice(1)}`;
+      if (open.length === 1) return `A rough guess is fine, or just say skip. ${open[0].question} For example: ${open[0].options.join(", ")}.`;
+      return `Two quick ones, and a rough guess is fine, or just say skip. ${open[0].question} And ${open[1].question.charAt(0).toLowerCase()}${open[1].question.slice(1)}`;
     }
     case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
     case "severity": return "How much do your conditions or pain affect your daily activities: not at all, a little, moderately or severely?";
@@ -143,6 +142,7 @@ export function nextTurn({ data, messages, text, answer, firstAnswer }) {
     // The open question comes right after the name: one place to say everything.
     replies.push(`Thanks, ${after.display_name}. ${CHAT_OPEN_QUESTION}`);
   } else if (!left.length) {
+    if (told) replies.push("You're right, I'm sorry for asking again.");
     replies.push(CHAT_DONE);
   } else {
     const reply = plainReply(answer.reply);

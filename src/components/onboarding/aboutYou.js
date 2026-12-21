@@ -15,7 +15,7 @@ import {
 } from "@/lib/constants";
 import { ZONE_IDS, deriveSideZones, normalizeEquipment, normalizeRiskDetails } from "@/components/onboarding/onboardingData";
 import { FITNESS_OPTIONS, SEVERITY_OPTIONS } from "@/components/onboarding/StepAbilities";
-import { LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
+import { DONT_KNOW, LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, questionsToLeaveOut, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
 
 export const ABOUT_TITLE = "Tell us about you, in your own words";
 export const ABOUT_PROMPT =
@@ -514,8 +514,14 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
     level = about.seatChoice === "standing" ? "Limited walking" : about.seatChoice === "seated" ? "Mostly seated" : "";
   }
   about.askSeat = mobility === "mixed" && level !== "Bedridden" && !about.seatChoice;
+  // "A mix of both" is some standing, never sitting only.
+  if (mobility !== "seated" && mobility !== "mixed" && asked.includes("activity") && seated(level) && level !== "Bedridden" &&
+    /\b(both|mix|mixed|some of each)\b/i.test(text)) level = "Limited walking";
+  // Asked twice how they exercise and still unclear: start gently rather than ask a third time.
+  if (!level && !about.askSeat && asked.includes("activity") && (Number((about.askCount || {}).activity) || 0) >= 1 && !notAnAnswer(text)) level = "Limited walking";
   if ((level || "") !== (data.activity_level || "")) out.activity_level = level || undefined;
-  const lowest = mobility === "aid" || mobility === "part" ? LOWEST_WITH_AID : mobility ? LOWEST_STANDING : null;
+  const lowest = mobility === "aid" ? LOWEST_WITH_AID : mobility === "mixed" || mobility === "seated" ? LOWEST_STANDING : null;
+  about.leaveOut = questionsToLeaveOut(words);
   if (lowest && !seated(level)) {
     // Someone with a wheelchair, walker or cane is never asked to balance on one foot or to jog.
     const now = isObj(data.current_abilities) ? data.current_abilities : {};
@@ -530,7 +536,11 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   // The safety question is asked once. A doctor who wants them to exercise answers it before it is
   // asked (the owner's call, Dec 21, 2026). Otherwise any real answer does: what they did not name
   // counts as no. Only a bare "yes" leaves open which one.
-  if (typeof data.needs_clearance !== "boolean" &&
+  // "I'm not sure what my doctor said": the app reminds them to ask, and setup carries on.
+  if (typeof data.needs_clearance !== "boolean" && asked.includes("clearance") && !toldToExercise(words) &&
+    DONT_KNOW.test(text) && !/\b(no|none|nothing)\b/i.test(text)) {
+    out.needs_clearance = true;
+  } else if (typeof data.needs_clearance !== "boolean" &&
     (toldToExercise(words) || (asked.includes("clearance") && !notAnAnswer(text) && !bareYes(text)))) {
     out.needs_clearance = false;
     if (!(out.risk_factors || data.risk_factors || []).length) out.no_risk_factors = true;
@@ -540,10 +550,13 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   const counts = { ...(isObj(about.askCount) ? about.askCount : {}) };
   asked.forEach((k) => { counts[k] = (Number(counts[k]) || 0) + 1; });
   about.askCount = counts;
-  const canSkip = ["sides", "pain", "fitness", "severity", "equipment", "stats", "clearance"];
+  // "I don't know" and "skip" are answers. A "what can you do" question is only ever asked once.
+  const canSkip = ["sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  const once = ["severity", "stats", "clearance"];
+  const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
-    if (canSkip.includes(k) && (counts[k] >= 2 || told)) skip.add(k);
-    if (told && ALL_ABILITY_QUESTIONS.some((q) => q.id === k)) skip.add(k);
+    if (canSkip.includes(k) && (counts[k] >= 2 || told || (!unclear && (once.includes(k) || DONT_KNOW.test(text) || asked.length === 1)))) skip.add(k);
+    if ((!unclear || counts[k] >= 2) && ALL_ABILITY_QUESTIONS.some((q) => q.id === k)) skip.add(k);
   });
   about.skip = Array.from(skip);
   if (skip.has("clearance") && typeof data.needs_clearance !== "boolean" && out.needs_clearance === undefined) out.needs_clearance = false;
@@ -573,13 +586,15 @@ export function chatMissing(d, checklist) {
   // Someone whose arm or hand barely moves is not asked about push-ups, grip or pressing both palms.
   const armOut = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && data.side_severity[s].arm === "severe");
   const notAsked = armOut ? ["seated_push", "seated_grip", "pushups", "plank"] : [];
+  if (Array.isArray(about.leaveOut)) notAsked.push(...about.leaveOut);
   const abilityIds = (checklist || []).filter((q) => !skip.includes(q.id) && !notAsked.includes(q.id) && !q.options.includes(answered[q.id])).map((q) => q.id)
     .sort((a, b) => abilityRank(a) - abilityRank(b));
   // Which "what can you do" questions apply depends on standing or seated, so they wait for the activity answer.
   // They are asked over ABILITY_TURNS turns at most, safety questions first: a long run of fitness
   // questions is where people give up, and an unanswered one only keeps workouts gentler.
   const turns = Number(about.abilityTurns) || 0;
-  if (data.activity_level && abilityIds.length && turns < ABILITY_TURNS) missing.push("abilities");
+  // Someone whose doctor said not to exercise is never asked to try anything.
+  if (data.activity_level && data.needs_clearance !== true && abilityIds.length && turns < ABILITY_TURNS) missing.push("abilities");
   if (!data.self_reported_fitness) missing.push("fitness");
   const hasConditions = (data.marked_zones || []).length > 0 || Object.keys(data.pain_areas || {}).length > 0 ||
     (data.disabilities || []).length > 0 || !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");

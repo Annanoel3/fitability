@@ -294,10 +294,13 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     const d = getData() || {};
     const done = missingFor(d).missing.length === 0;
     if (last && last.role === "assistant") {
-      let line = last.content;
+      // Everything the app said since they last spoke, so nothing is only on the screen
+      // (for example "please talk to your doctor" before the next question).
+      const from = list.map((m) => m.role).lastIndexOf("user") + 1;
+      let line = list.slice(from).map((m) => m.content).join(" ");
       if (done) {
         const summary = chatSummaryLines(d, labelFor).map(([label, value]) => `${label}: ${value}`).join(". ");
-        line = `${last.content} ${summary}. Is that right? Say yes to save it, or tell me what to change.`;
+        line = `${line} ${summary}. Is that right? Say yes to save it, or tell me what to change.`;
       }
       if (!howToTalkSaidRef.current) {
         line = `${HOW_TO_TALK} ${line}`;

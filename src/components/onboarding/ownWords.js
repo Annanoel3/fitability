@@ -85,6 +85,7 @@ const NUMBERS = { a: 1, an: 1, one: 1, two: 2, "a couple of": 2, three: 3, "a fe
 export function recentSurgery(text) {
   return clauses(text).some((c) => {
     if (OTHER_PERSON.test(c)) return false;
+    if (/\b(no|not|never|without|haven't|hasn't|didn't|don't|none)\b[^,]*\b(surgery|surgeries|operation)\b|\bno\b.*\bor (recent )?(surgery|operation)/.test(c)) return false;
     if (!/\b(surgery|surgeries|operation|operated|\w+ectomy|bypass|c-section|cesarean|replacement|transplant)\b/.test(c)) return false;
     if (/\b(\d+|a|an|one|two|three|a few|a couple of|four|five|six|several) (day|week)s? ago\b|\blast (week|month)\b|\brecent(ly)?\b|\bjust had\b/.test(c)) return true;
     const m = /\b(\d+|a couple of|a few|an?|one|two|three|four|five|six) months? ago\b/.exec(c);
@@ -104,6 +105,8 @@ const ABILITY_WORDS = {
   cardio: /\bjog|\brun(ning)?\b/i,
   pushups: /push-?ups?/i,
   plank: /\bplank/i,
+  seated_grip: /\bgrip\b/i,
+  seated_trunk: /backrest|sit upright/i,
 };
 const CLEARANCE_WORDS = /chest pain|faint|breathless|short(ness)? of breath|pacemaker|heart condition|told you (to avoid|not to)/i;
 
@@ -128,7 +131,22 @@ export const bareYes = (text) => /^\W*(yes|yeah|yep|yup|i do|i have|some|a few|o
 
 // Standing questions nobody should be asked once they said they use a wheelchair, walker or cane.
 export const LOWEST_STANDING = { balance: "Can't", sit_to_stand: "Can't", stairs: "Less than 1", cardio: "Cannot", pushups: "None", plank: "Cannot" };
-export const LOWEST_WITH_AID = { balance: "Can't", stairs: "Less than 1", cardio: "Cannot" };
+export const LOWEST_WITH_AID = { balance: "Under 10 sec", cardio: "Cannot" };
+
+/** "I don't know", "I haven't timed it", "skip": an answer too. It is never asked again. */
+export const DONT_KNOW =
+  /\b(not (really |quite |exactly |too )?sure|don't (really )?know|do not know|no idea|no clue|dunno|unsure|haven't (really |ever )?(tried|timed|tested|counted|checked|measured|done)|never (tried|timed|tested|counted|measured)|skip|rather not|can't say|hard to say|couldn't (tell|say)|leave (that|it) (blank|out)|pass)\b/i;
+
+/** The "what can you do" questions that would make no sense, or hurt, for this person. */
+export function questionsToLeaveOut(text) {
+  const out = new Set();
+  const mine = clauses(text).filter((c) => !OTHER_PERSON.test(c)).join(". ");
+  const lost = "(?:amputat\\w*|lost|missing|prosthe\\w*|without)";
+  if (new RegExp(`\\b${lost}\\b[^.]{0,40}\\b(legs?|foot|feet|knee)\\b|\\b(legs?|foot|feet)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\b(below|above)[ -]the[ -]knee\\b`).test(mine)) ["balance", "sit_to_stand"].forEach((k) => out.add(k));
+  if (new RegExp(`\\b(amputat\\w*|missing|prosthe\\w*|lost)\\b[^.]{0,40}\\b(arms?|hands?|elbow)\\b|\\b(arms?|hands?)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\bone (arm|hand)(ed)?\\b`).test(mine)) ["pushups", "plank", "seated_push", "seated_arm_raise"].forEach((k) => out.add(k));
+  if (/\b(fell|fallen|falls|falling|osteoporosis|brittle bones|parkinson'?s?|walker|rollator|cane|crutch(es)?|walking stick|pregnant|months along|hernia|dizz\w*|vertigo)\b/.test(mine)) ["pushups", "plank", "cardio", "stairs", "sit_to_stand"].forEach((k) => out.add(k));
+  return Array.from(out);
+}
 
 /** Keeps the AI's wording easy to hear and read: no long dashes. */
 export const plainReply = (text) => String(text || "").replace(/\s*[\u2014]\s*/g, ", ").replace(/,\s*([.!?])/g, "$1").trim();
