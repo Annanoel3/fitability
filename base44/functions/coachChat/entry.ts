@@ -279,7 +279,7 @@ export default async function (req) {
     // First visit: a fixed welcome, no AI call.
     if (body.isWelcome === true) {
       const name = cleanLine((profile && profile.display_name) || body.profileName, 60) || 'there';
-      const reply = `Hi ${name}! I'm your FitAbility Coach. You can tell me how your workouts feel, what was too easy or too hard, and where it hurts. I can also answer questions about exercises.\n\nI'll keep what you tell me in mind for your future workouts. If your health or what you can do changes, please also update your profile in Settings, so your workouts stay right for you.`;
+      const reply = `Hi ${name}! I'm your FitAbility Coach. You can tell me how your workouts feel, what was too easy or too hard, and where it hurts. I can also answer questions about exercises.\n\nI'll keep what you tell me in mind for your future workouts. If your body or what you can do changes, for example a side that gets stronger, just tell me and I'll update your profile, so your workouts keep up with you.`;
       return jsonAnswer({ reply, planUpdated: false });
     }
 
@@ -342,7 +342,6 @@ export default async function (req) {
       const toolResults = [];
       let fallbackReply = '';
       let workingProfile = profile;
-      let profileChanged = false;
       const namedSide = sideThePersonNamed(messages);
       for (const call of parsedCalls) {
         if (call.name === 'record_pain') {
@@ -373,7 +372,6 @@ export default async function (req) {
           const about_me = withNote(workingProfile.about_me, note, new Date().toISOString().slice(0, 10));
           await base44.entities.UserProfile.update(workingProfile.id, { about_me });
           workingProfile = { ...workingProfile, about_me };
-          profileChanged = true;
           toolResults.push({ id: call.id, content: 'Saved to their profile for future workouts.' });
         } else if (call.name === 'update_affected_side') {
           const side = call.args.side === 'left' || call.args.side === 'right' ? call.args.side : '';
@@ -388,7 +386,6 @@ export default async function (req) {
           const side_severity = { ...current, [side]: { ...(current[side] && typeof current[side] === 'object' ? current[side] : {}), [limb]: level } };
           await base44.entities.UserProfile.update(workingProfile.id, { side_severity, easy_streak: 0 });
           workingProfile = { ...workingProfile, side_severity };
-          profileChanged = true;
           toolResults.push({ id: call.id, content: `Saved: ${side} ${limb} is now ${SIDE_WORDS[level]}.` });
         } else if (call.name === 'save_app_feedback') {
           const text = cleanText(call.args.message, 2000);
