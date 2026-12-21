@@ -258,9 +258,11 @@ export function applyAbout(value, cur) {
  * Adds what the person said about themselves to their own description (about_me), which the
  * workout AI is given every time. Nothing is added twice. Answers {} when there is nothing to add.
  */
-export function addOwnWords(cur, text) {
+// minWords: short replies to a list question ("No to all of that", "A little. No.") are answers, not
+// the person describing themselves, so the chat keeps only longer messages after the open question.
+export function addOwnWords(cur, text, minWords = 3) {
   const said = str(text).replace(/\s+/g, " ");
-  if (said.split(" ").length < 3) return {};
+  if (said.split(" ").length < minWords) return {};
   const before = str((cur || {}).about_me);
   if (before.includes(said)) return {};
   return { about_me: (before ? before + "\n" + said : said).slice(-6000) };
@@ -417,7 +419,11 @@ export function chatMissing(d, checklist) {
   const hasConditions = (data.marked_zones || []).length > 0 || Object.keys(data.pain_areas || {}).length > 0 ||
     (data.disabilities || []).length > 0 || !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
   if (hasConditions && !data.condition_severity) missing.push("severity");
-  if (!(data.equipment || []).length) missing.push("equipment");
+  // A wheelchair, cane or walker is how they get around, not exercise equipment: until they were
+  // asked about equipment, a list of only those still leaves the question open.
+  const equipment = data.equipment || [];
+  const onlyAids = equipment.length > 0 && equipment.every((id) => id === "wheelchair" || id === "cane_walker");
+  if (!equipment.length || (onlyAids && !about.equipAsked)) missing.push("equipment");
   if (typeof data.is_veteran !== "boolean") missing.push("veteran");
   if (!about.statsDone && !data.sex && !data.height_ft && !data.weight_lbs) missing.push("stats");
   return { missing, abilityIds };
@@ -454,7 +460,8 @@ export function chatSummaryLines(d, labelFor) {
     const v = data.side_severity && data.side_severity[side] && data.side_severity[side][part];
     if (words[v]) sides.push(`${side} ${part}: ${words[v]}`);
   }));
-  if (sides.length) lines.push(["One side", sides.join("; ")]);
+  if (sides.length) lines.push(["Arms and legs", sides.join("; ")]);
+  if ((data.disabilities || []).length) lines.push(["Conditions", data.disabilities.join(", ")]);
   const pain = Object.entries(data.pain_areas || {}).filter(([z]) => ZONE_IDS.includes(z)).map(([z, n]) => `${labelFor(z)} ${n}/10`);
   if (pain.length) lines.push(["Pain", pain.join(", ")]);
   if ((data.risk_factors || []).length) lines.push(["Health risks", data.risk_factors.join(", ")]);
