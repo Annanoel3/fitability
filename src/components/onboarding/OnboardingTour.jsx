@@ -827,6 +827,23 @@ export default function OnboardingTour({ profile, onComplete }) {
   if (BAR_STEPS[tourStep]) {
     return (
       <>
+        {tourStep === "workout" && (
+          <style>{`
+            @keyframes workout-btn-pulse {
+              0%, 100% { transform: scale(1); }
+              50%       { transform: scale(1.04); }
+            }
+            [data-tour-start-workout="true"] {
+              animation: workout-btn-pulse 1.2s ease-in-out infinite !important;
+              border: 2px solid var(--tour-glow) !important;
+              outline: 2px solid var(--tour-glow) !important;
+              outline-offset: 2px !important;
+              pointer-events: auto !important;
+              position: relative;
+              z-index: 50;
+            }
+          `}</style>
+        )}
         {tourStep === "library_exercise" && (
           <style>{`
             @keyframes exercise-pulse {
@@ -835,8 +852,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-first-exercise="true"] {
               animation: exercise-pulse 1.5s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid var(--tour-glow, #c4b5fd) !important;
-              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
+              border: 2px solid var(--tour-glow) !important;
+              outline: 2px solid var(--tour-glow) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -851,8 +868,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-create-exercise="true"] {
               animation: create-pulse 1.3s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid var(--tour-glow, #c4b5fd) !important;
-              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
+              border: 2px solid var(--tour-glow) !important;
+              outline: 2px solid var(--tour-glow) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -867,8 +884,8 @@ export default function OnboardingTour({ profile, onComplete }) {
             }
             [data-tour-log-button="true"] {
               animation: button-pulse 1.5s ease-in-out infinite !important; position: relative !important; z-index: 101 !important;
-              border: 2px solid var(--tour-glow, #c4b5fd) !important;
-              outline: 2px solid var(--tour-glow, #c4b5fd) !important;
+              border: 2px solid var(--tour-glow) !important;
+              outline: 2px solid var(--tour-glow) !important;
               outline-offset: 2px !important;
               pointer-events: auto !important;
             }
@@ -881,7 +898,8 @@ export default function OnboardingTour({ profile, onComplete }) {
           target={BAR_STEPS[tourStep].target}
           onBack={backFor}
           onNext={nextFor}
-          onSkip={endTour}
+          onSkip={askSkip}
+          arrow={!!BAR_STEPS[tourStep].arrow}
         />
       </>
     );
@@ -890,7 +908,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── WELCOME ──
   if (tourStep === "welcome") {
     return (
-      <TourCard tourStep={tourStep} title="Welcome to FitAbility!" primaryLabel="Show me around" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Welcome to FitAbility!" primaryLabel="Show me around" onPrimary={goNext} onSkip={askSkip}>
         <p>
           This is your Home. Here you check in each day, start your workout and see your streak. Would you like a short tour?
         </p>
@@ -921,7 +939,7 @@ export default function OnboardingTour({ profile, onComplete }) {
         primaryLabel={nextFor ? "Next" : undefined}
         onPrimary={nextFor}
         onBack={backFor}
-        onSkip={endTour}
+        onSkip={askSkip}
         autoDemoDrag
         onUserDrag={onCardMoved}
       >
@@ -936,7 +954,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── EXPLAINER ──
   if (tourStep === "intro_2") {
     return (
-      <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onBack={backFor} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onBack={backFor} onSkip={askSkip}>
         <p>
           Follow the glowing buttons and tap where they point. Each step moves on once you do it. Some buttons are paused until the tour is done. Tap Back to go back a step, or Skip tour to leave at any time.
         </p>
@@ -944,34 +962,10 @@ export default function OnboardingTour({ profile, onComplete }) {
     );
   }
 
-  // ── WORKOUT — the glowing button on Home stays tappable ──
-  if (tourStep === "workout") {
-    return (
-      <TourCard tourStep={tourStep} title="Make your first workout" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour} startAtTop focusTarget='[data-tour-start-workout="true"]'>
-        <style>{`
-          @keyframes workout-btn-pulse {
-            0%, 100% { transform: scale(1); }
-            50%       { transform: scale(1.04); }
-          }
-          [data-tour-start-workout="true"] {
-            animation: workout-btn-pulse 1.2s ease-in-out infinite !important;
-            border: 2px solid var(--tour-glow, #c4b5fd) !important;
-            outline: 2px solid var(--tour-glow, #c4b5fd) !important;
-            outline-offset: 2px !important;
-            pointer-events: auto !important;
-            position: relative;
-            z-index: 50;
-          }
-        `}</style>
-        <p>Tap the glowing button below to make a workout.</p>
-      </TourCard>
-    );
-  }
-
   // ── COACH ──
   if (tourStep === "coach") {
     return (
-      <TourCard tourStep={tourStep} title="Meet your Coach" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Meet your Coach" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={askSkip}>
         <p>
           Your Coach adjusts your workouts and remembers your conditions. Tap the glowing Coach button in the menu.
         </p>
@@ -982,7 +976,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── LIBRARY ──
   if (tourStep === "library") {
     return (
-      <TourCard tourStep={tourStep} title="Your Exercise Library" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Your Exercise Library" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={askSkip}>
         <p>
           Browse exercises that fit your abilities, and add your own. Tap the glowing Library button in the menu.
         </p>
@@ -993,7 +987,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── PROGRESS ──
   if (tourStep === "progress") {
     return (
-      <TourCard tourStep={tourStep} title="Track your progress" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Track your progress" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={askSkip}>
         <p>
           Last stop. Tap the glowing Progress button in the menu to see how to log how things are going.
         </p>
@@ -1004,7 +998,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── HOME END — the last card. Its button ends the tour. ──
   if (tourStep === "home_end") {
     return (
-      <TourCard tourStep={tourStep} title="You're all set!" primaryLabel="Finish the tour" onPrimary={endTour} onBack={backFor}>
+      <TourCard tourStep={tourStep} title="You're all set!" primaryLabel="Finish the tour" onPrimary={() => endTour("finish")} onBack={backFor}>
         <p>
           You now know the main parts of the app. Check in each day, start your workout from Home, and ask your Coach when you have a question or want to change your plan.
         </p>
@@ -1013,5 +1007,6 @@ export default function OnboardingTour({ profile, onComplete }) {
   }
 
   // An unknown step can never leave the page locked: show a way out.
-  return <TourBar tourStep={tourStep} hint="The tour is running." onBack={backFor} onSkip={endTour} />;
+  return <TourBar tourStep={tourStep} hint="The tour is running." onBack={backFor} onSkip={askSkip} />;
+  }
 }
