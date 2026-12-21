@@ -1,7 +1,7 @@
 // setupChat: the setup conversation. The person describes themselves in their own words;
 // each turn this reads what they said into the profile fields and asks, naturally, only
 // about what is still missing.
-// Who may call: any signed-in user. Limit: 150 messages a day per user (admins skip it).
+// Who may call: any signed-in user. Limit: 150 messages a day per user (admins skip it; see shared/guard.ts).
 // Request: { messages: [{ role: "user" | "assistant", content }], known: object, missing: string[], voice?: boolean }.
 // Answer: { reply, updates } or { reply, redFlag: "emergency" | "crisis" }.
 // The browser checks every value in `updates` again before using it. The system prompt is built here only.
