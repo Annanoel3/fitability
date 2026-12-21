@@ -255,7 +255,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         if (useAi) replies.push(reply);
         else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
         // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
-        const asksEquipment = useAi ? asks.includes("equipment") : left[0] === "equipment";
+        const asksEquipment = useAi ? asks.includes("equipment") || /equipment/i.test(reply) : left[0] === "equipment";
         if (asksEquipment) {
           const latest = getData() || {};
           onChange({ _about: { ...(latest._about || {}), equipAsked: true } });
