@@ -1,30 +1,32 @@
 {
   "name": "DeletedExercise",
-  "type": "object",
-  "rls": {
-    "create": true,
-    "read": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
-      "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
-    }
-  },
   "properties": {
     "exercise_id": {
-      "type": "string",
-      "description": "ID of the deleted exercise"
+      "description": "ID of the deleted exercise",
+      "type": "string"
     },
     "exercise_name": {
-      "type": "string",
-      "description": "Name of the deleted exercise"
+      "description": "Name of the deleted exercise",
+      "type": "string"
     }
   },
   "required": [
     "exercise_id",
     "exercise_name"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    }
+  },
+  "type": "object"
 }
