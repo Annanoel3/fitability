@@ -3,6 +3,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Check } from "lucide-react";
 import { zoneLabel } from "@/components/onboarding/onboardingData";
 import SpeakButton from "@/components/onboarding/SpeakButton";
+import SideSeverityPicker from "@/components/onboarding/SideSeverityPicker";
 
 const ZONE_ICONS = {
   head: "🧠", neck: "🔙",
@@ -97,6 +98,10 @@ export default function StepZoneConditions({ data, onChange }) {
     ? renderBox("_extra", "Additional notes", "📝", "Anything else about your body or health that we should know.")
     : null;
 
+  const sidePicker = (
+    <SideSeverityPicker value={data.side_severity} onChange={(next) => onChange({ side_severity: next })} idPrefix="onb-side" />
+  );
+
   if (markedZones.length === 0) {
     return (
       <div className="space-y-5">
@@ -108,6 +113,7 @@ export default function StepZoneConditions({ data, onChange }) {
           </p>
         </div>
         {notesBox}
+        {sidePicker}
       </div>
     );
   }
@@ -131,6 +137,7 @@ export default function StepZoneConditions({ data, onChange }) {
           )
         )}
         {notesBox}
+        {sidePicker}
       </div>
 
       <p className="text-xs text-muted-foreground text-center">

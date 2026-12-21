@@ -523,7 +523,7 @@ export function buildFinalProfile(data) {
 const HEALTH_FIELDS = [
   "disabilities", "body_limitations", "marked_zones", "zone_descriptions", "pain_areas", "current_abilities",
   "risk_factors", "risk_factor_details", "risk_factor_other", "needs_clearance",
-  "self_reported_fitness", "condition_severity",
+  "self_reported_fitness", "condition_severity", "side_severity",
 ];
 
 // Saved from edit mode. Only the fields that edit link covers are written.
