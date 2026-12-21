@@ -1,57 +1,19 @@
 {
   "name": "UserProfile",
-  "type": "object",
-  "rls": {
-    "create": true,
-    "read": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
-      "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
-    }
-  },
   "properties": {
-    "display_name": {
-      "type": "string",
-      "description": "User's display name"
+    "about_me": {
+      "description": "The person's own description of themselves from the setup chat (goals, conditions, what they can and cannot do), in their own words, plus dated updates they gave later. Sent to the workout AI and the coach.",
+      "type": "string"
     },
-    "date_of_birth": {
-      "type": "string",
-      "format": "date",
-      "description": "Date of birth"
+    "accessibility_preferences": {
+      "description": "Large text, high contrast, simplified mode preferences",
+      "type": "object"
     },
-    "age": {
-      "type": "number"
-    },
-    "sex": {
-      "type": "string",
-      "enum": [
-        "Male",
-        "Female",
-        "Non-binary",
-        "Prefer not to say"
-      ]
-    },
-    "height_inches": {
-      "type": "number",
-      "description": "Height in inches"
-    },
-    "weight_lbs": {
-      "type": "number",
-      "description": "Current weight in pounds"
-    },
-    "goals": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Selected fitness goals"
+    "account_reminder_last_shown": {
+      "description": "Local day the 'create an account to keep your progress' reminder was last shown",
+      "type": "string"
     },
     "activity_level": {
-      "type": "string",
       "enum": [
         "Bedridden",
         "Mostly seated",
@@ -60,183 +22,223 @@
         "Light activity",
         "Moderate activity",
         "Active"
-      ]
+      ],
+      "type": "string"
     },
-    "disabilities": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "List of disabilities/conditions"
+    "age": {
+      "type": "number"
     },
     "body_limitations": {
-      "type": "array",
+      "description": "Specific body limitations",
       "items": {
         "type": "string"
       },
-      "description": "Specific body limitations"
+      "type": "array"
     },
-    "marked_zones": {
-      "type": "array",
+    "capability_tags": {
+      "description": "Computed exercise capability tags for exercises this user is well-suited for",
       "items": {
         "type": "string"
       },
-      "description": "Body zone IDs marked during onboarding body map step"
+      "type": "array"
     },
-    "zone_descriptions": {
-      "type": "object",
-      "description": "Per-zone description text from onboarding zone conditions step"
+    "clearance_ack_date": {
+      "description": "Local day (YYYY-MM-DD) the person confirmed their doctor says they can exercise",
+      "type": "string"
     },
-    "pain_areas": {
-      "type": "object",
-      "description": "Body area pain ratings 0-10"
+    "coach_memory": {
+      "description": "Persistent memory string summarizing user preferences and requests for the AI coach",
+      "type": "string"
+    },
+    "condition_severity": {
+      "description": "How much user's conditions or pain limit daily activities (e.g. Not at all, A little, Moderately, Severely)",
+      "type": "string"
     },
     "current_abilities": {
-      "type": "object",
-      "description": "Map of ability checks (true/false)"
+      "description": "Map of ability checks (true/false)",
+      "type": "object"
     },
-    "risk_factors": {
-      "type": "array",
+    "date_of_birth": {
+      "description": "Date of birth",
+      "format": "date",
+      "type": "string"
+    },
+    "difficulty_shift": {
+      "default": 0,
+      "description": "From -2 to 2. Moved by how workouts felt (too easy or too hard); eases or raises the next workouts.",
+      "type": "number"
+    },
+    "disabilities": {
+      "description": "List of disabilities/conditions",
       "items": {
         "type": "string"
       },
-      "description": "Selected preset risk factors"
+      "type": "array"
     },
-    "risk_factor_details": {
-      "type": "object",
-      "description": "Per risk factor { severity: string, note: string }"
+    "display_name": {
+      "description": "User's display name",
+      "type": "string"
     },
-    "risk_factor_other": {
-      "type": "string",
-      "description": "Free-text 'Other' risk factor not in the preset list",
-      "default": ""
+    "easy_streak": {
+      "default": 0,
+      "description": "How many workouts in a row felt too easy. Used to ask, in the app, whether an affected side has got stronger.",
+      "type": "number"
     },
-    "is_veteran": {
-      "type": "boolean",
-      "default": false
-    },
-    "veteran_details": {
-      "type": "object",
-      "description": "Combat injury details, service-connected disability info"
+    "equipment": {
+      "description": "Available equipment list",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     },
     "fitness_mode": {
-      "type": "string",
+      "default": "Standard",
       "enum": [
         "Standard",
         "Wheelchair",
         "Chair",
         "Recovery"
       ],
-      "default": "Standard"
+      "type": "string"
     },
-    "accessibility_preferences": {
-      "type": "object",
-      "description": "Large text, high contrast, simplified mode preferences"
-    },
-    "equipment": {
-      "type": "array",
+    "goals": {
+      "description": "Selected fitness goals",
       "items": {
         "type": "string"
       },
-      "description": "Available equipment list"
+      "type": "array"
     },
-    "restriction_tags": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Computed exercise restriction tags based on user's profile (updated whenever profile changes)"
+    "height_inches": {
+      "description": "Height in inches",
+      "type": "number"
     },
-    "capability_tags": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Computed exercise capability tags for exercises this user is well-suited for"
-    },
-    "self_reported_fitness": {
-      "type": "string",
-      "description": "User's self-reported current fitness level (e.g. Just starting out, Light, Medium, Strong, Athletic)"
-    },
-    "condition_severity": {
-      "type": "string",
-      "description": "How much user's conditions or pain limit daily activities (e.g. Not at all, A little, Moderately, Severely)"
-    },
-    "needs_clearance": {
-      "type": "boolean",
-      "description": "True when the person said a doctor advised them not to exercise, or that they get chest pain, fainting or severe breathlessness with activity"
-    },
-    "clearance_ack_date": {
-      "type": "string",
-      "description": "Local day (YYYY-MM-DD) the person confirmed their doctor says they can exercise"
-    },
-    "account_reminder_last_shown": {
-      "type": "string",
-      "description": "Local day the 'create an account to keep your progress' reminder was last shown"
-    },
-    "onboarding_completed": {
-      "type": "boolean",
-      "default": false
-    },
-    "onboarding_step": {
-      "type": "number",
-      "default": 0
-    },
-    "onboarding_tour_completed": {
-      "type": "boolean",
+    "is_veteran": {
       "default": false,
-      "description": "Whether the post-onboarding guided tour has been completed"
-    },
-    "coach_memory": {
-      "type": "string",
-      "description": "Persistent memory string summarizing user preferences and requests for the AI coach"
-    },
-    "about_me": {
-      "type": "string",
-      "description": "The person's own description of themselves from the setup chat (goals, conditions, what they can and cannot do), in their own words, plus dated updates they gave later. Sent to the workout AI and the coach."
-    },
-    "side_severity": {
-      "type": "object",
-      "description": "One side of the body affected (for example after a stroke): { left: { arm, leg }, right: { arm, leg } }, each none, mild, moderate or severe. severe means it barely moves or cannot move."
-    },
-    "difficulty_shift": {
-      "type": "number",
-      "default": 0,
-      "description": "From -2 to 2. Moved by how workouts felt (too easy or too hard); eases or raises the next workouts."
-    },
-    "easy_streak": {
-      "type": "number",
-      "default": 0,
-      "description": "How many workouts in a row felt too easy. Used to ask, in the app, whether an affected side has got stronger."
+      "type": "boolean"
     },
     "last_activity_date": {
-      "type": "string",
+      "description": "Last time user opened the app",
       "format": "date-time",
-      "description": "Last time user opened the app"
-    },
-    "last_inactivity_notification_3d": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "last_inactivity_notification_5d": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "last_inactivity_notification_weekly": {
-      "type": "string",
-      "format": "date-time"
+      "type": "string"
     },
     "last_coach_reminder_notification": {
-      "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "type": "string"
+    },
+    "last_inactivity_notification_3d": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "last_inactivity_notification_5d": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "last_inactivity_notification_weekly": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "marked_zones": {
+      "description": "Body zone IDs marked during onboarding body map step",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "needs_clearance": {
+      "description": "True when the person said a doctor advised them not to exercise, or that they get chest pain, fainting or severe breathlessness with activity",
+      "type": "boolean"
+    },
+    "onboarding_completed": {
+      "default": false,
+      "type": "boolean"
+    },
+    "onboarding_step": {
+      "default": 0,
+      "type": "number"
+    },
+    "onboarding_tour_completed": {
+      "default": false,
+      "description": "Whether the post-onboarding guided tour has been completed",
+      "type": "boolean"
+    },
+    "pain_areas": {
+      "description": "Body area pain ratings 0-10",
+      "type": "object"
+    },
+    "restriction_tags": {
+      "description": "Computed exercise restriction tags based on user's profile (updated whenever profile changes)",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "risk_factor_details": {
+      "description": "Per risk factor { severity: string, note: string }",
+      "type": "object"
+    },
+    "risk_factor_other": {
+      "default": "",
+      "description": "Free-text 'Other' risk factor not in the preset list",
+      "type": "string"
+    },
+    "risk_factors": {
+      "description": "Selected preset risk factors",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "self_reported_fitness": {
+      "description": "User's self-reported current fitness level (e.g. Just starting out, Light, Medium, Strong, Athletic)",
+      "type": "string"
+    },
+    "sex": {
+      "enum": [
+        "Male",
+        "Female",
+        "Non-binary",
+        "Prefer not to say"
+      ],
+      "type": "string"
+    },
+    "side_severity": {
+      "description": "One side of the body affected (for example after a stroke): { left: { arm, leg }, right: { arm, leg } }, each none, mild, moderate or severe. severe means it barely moves or cannot move.",
+      "type": "object"
     },
     "timezone": {
-      "type": "string",
+      "default": "America/Chicago",
       "description": "User's timezone (IANA timezone string)",
-      "default": "America/Chicago"
+      "type": "string"
+    },
+    "veteran_details": {
+      "description": "Combat injury details, service-connected disability info",
+      "type": "object"
+    },
+    "weight_lbs": {
+      "description": "Current weight in pounds",
+      "type": "number"
+    },
+    "zone_descriptions": {
+      "description": "Per-zone description text from onboarding zone conditions step",
+      "type": "object"
     }
   },
   "required": [
     "display_name"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    }
+  },
+  "type": "object"
 }
