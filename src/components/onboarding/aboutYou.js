@@ -377,7 +377,11 @@ export function applyChat(v, cur) {
     updates.no_risk_factors = true;
     updates.risk_factors = [];
   }
-  if (typeof v.clearance === "boolean") updates.needs_clearance = v.clearance;
+  if (typeof v.clearance === "boolean") {
+    updates.needs_clearance = v.clearance;
+    // Anything on the risk list they did not mention counts as no once the safety question is answered.
+    if (!v.risks.length && !(c.risk_factors || []).length) updates.no_risk_factors = true;
+  }
   // "No injuries or health problems" answers the whole group: no health-risk list and no doctor
   // question after it (the owner's call, Dec 20, 2026: asking a healthy person about a long list
   // of conditions makes people quit). Anything they did name still counts.
@@ -431,10 +435,9 @@ export function chatMissing(d, checklist) {
   if (zonesNeedingPain(data).length) missing.push("pain");
   if (!data.activity_level) missing.push("activity");
   if (typeof data.needs_clearance !== "boolean") missing.push("clearance");
-  // The health-risk list is a safety check, so it is always asked once: one risk said in passing
-  // ("I nearly fell") must not skip the rest (a heart condition, dizziness, osteoporosis...).
-  const risksGiven = (data.risk_factors || []).length > 0 || !!str(data.risk_factor_other);
-  if (!data.no_risk_factors && !(risksGiven && about.risksAsked)) missing.push("risks");
+  // The health-risk list is never read out (the owner's call, Dec 20, 2026: walking a long list of
+  // conditions makes people quit, and their own words already answer most of it). Risks come from
+  // what they say; the one short safety question ("clearance") covers the ones that matter most.
   const answered = isObj(data.current_abilities) ? data.current_abilities : {};
   const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id)
     .sort((a, b) => abilityRank(a) - abilityRank(b));

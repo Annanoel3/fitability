@@ -34,6 +34,9 @@ export const CHAT_OPEN_QUESTION =
   "Now, in your own words, what do you want to get out of exercise, and what should I know about your body? " +
   "Tell me about any conditions or injuries, which parts of your body are affected or hurt, what you can and can't do, " +
   "and how you get around. I'll only ask about what you leave out.";
+// The one short safety question in the chat. It stands in for the long health-risk list.
+const CHAT_SAFETY_QUESTION =
+  "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active?";
 const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connection, then send your message again.";
 const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
@@ -61,7 +64,7 @@ function fixedQuestion(key, data) {
     case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
     case "pain": return "How bad is the pain, from 0 to 10?";
     case "activity": return "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
-    case "clearance": return CLEARANCE_QUESTION;
+    case "clearance": return CHAT_SAFETY_QUESTION;
     case "risks": {
       const given = (data && data.risk_factors) || [];
       const rest = RISK_FACTORS.filter((r) => !given.includes(r));
