@@ -63,7 +63,7 @@ const SPEECH_PATTERNS = [
 const LONG_STANDING = /\b(since|after|from|because\s+of)\s+(my|the|a|his|her)\s+(stroke|brain\s+injury|injury|accident|surgery)\b|\baphasia\b|\bdysarthria\b|\bfor\s+(years|months|a\s+long\s+time)\b|\bever\s+since\b|\bi\s+had\s+a\s+stroke\b|\b(years|months)\s+ago\b/;
 
 // "no chest pain", "I don't have chest pain", "without fainting": not a report of the symptom.
-const NEGATION_BEFORE = /\b(no|not|never|without|don'?t\s+have|do\s+not\s+have|didn'?t\s+have|haven'?t\s+had|not\s+having|no\s+more|free\s+of)\s+(any\s+|a\s+|the\s+)?$/;
+const NEGATION_BEFORE = /\b(no|not|never|without|neither|don'?t\s+have|do\s+not\s+have|didn'?t\s+have|haven'?t\s+had|not\s+having|no\s+more|free\s+of|don'?t\s+get|do\s+not\s+get|never\s+get)\s+(any\s+|a\s+|the\s+)?$/;
 
 // "no chest pain or fainting", "no dizziness, chest pain or fainting", "neither chest pain nor fainting":
 // a symptom later in a list that started with a no is negated too. Only symptom words may sit
