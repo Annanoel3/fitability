@@ -32,6 +32,7 @@ import { difficultyAllowed } from "./userTags.js";
 export const RESTRICTION_LABELS = {
   cannot_stand: "cannot stand",
   holding_on: "can only stand while holding on to something",
+  no_standing_frame: "should ask their therapist before standing in a frame",
   no_legs: "cannot move their legs",
   single_leg_amputation: "have one working leg",
   no_arms: "cannot use their arms",

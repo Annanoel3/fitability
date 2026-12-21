@@ -365,7 +365,21 @@ function orderForFlow(list) {
   return out;
 }
 
-function assemble({ picks, pools, ctx, prefs, title, description, usedAi }) {
+// Getting into a standing frame takes effort and a helper, so its exercises go together, in the order
+// a therapist teaches them: posture first, then leaning, then letting go to use the arms.
+const FRAME_ORDER = [/posture/i, /lean/i, /arm/i];
+function groupFrame(picks) {
+  const inFrame = (p) => (p.ex.equipment_tags || []).includes("standing_frame");
+  const first = picks.findIndex(inFrame);
+  if (first < 0) return picks;
+  const step = (p) => { const i = FRAME_ORDER.findIndex((re) => re.test(p.ex.name)); return i < 0 ? FRAME_ORDER.length : i; };
+  const frame = picks.filter(inFrame).sort((a, b) => step(a) - step(b));
+  const rest = picks.filter((p) => !inFrame(p));
+  return [...rest.slice(0, first), ...frame, ...rest.slice(first)];
+}
+
+function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi }) {
+  const picks = groupFrame(chosen);
   const { level, warm, cool } = pools;
   const used = new Set(picks.map((p) => moveKey(p.ex.name)));
   const warmEx = warm.find((e) => !used.has(moveKey(e.name)));

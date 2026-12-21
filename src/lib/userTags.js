@@ -143,6 +143,11 @@ const CONDITION_RULES = [
   ["anxiety_ptsd", /\b(ptsd|anxiety|depress\w*|panic attacks?)\b/i],
 ];
 
+// Reasons not to put weight through the legs in a standing frame without a therapist's say-so.
+// From the SCIRE supported standing guide and the exclusions in the SUMS standing frame trial (Dec 21, 2026).
+const NO_FRAME = /\b(pressure (sores?|ulcers?|injur\w*|wounds?)|bed ?sores?|(foot|leg|heel|skin) (ulcers?|ulceration|wounds?)|open (sores?|wounds?)|(broken|fractured) (my |a |the )?(left |right )?(legs?|hips?|ankles?|foot|feet|femur|tibia|pelvis|knees?|spine|back)|(broke|fractured) (my |a |the )?(left |right )?(legs?|hips?|ankles?|foot|femur|tibia|pelvis|knees?|back)|(leg|hip|ankle|foot|femur|tibia|pelvi[sc]|knee|stress|spine|spinal|vertebral) fractures?|contractures?|heterotopic ossification|orthostatic\w*|postural hypotension|low blood pressure|blood pressure drops?|faint(s|ed|ing)?|pass(es|ed|ing)? out|syncope|pots|dysautonomia)\b/i;
+const NO_FRAME_CONDITIONS = ["osteoporosis", "seizures", "vertigo", "recent_surgery", "chest_pain_on_exertion", "blood_clot"];
+
 // Things a person says they cannot do. Each adds tags directly.
 const ABILITY_RULES = [
   [cant("kneel\\w*"), ["no_kneeling"]],
@@ -478,6 +483,10 @@ export function buildUserTags(profile) {
   if (fewLimits) addC("general_fitness");
 
   const noPush = [...conditions].some((k) => NO_PUSH.has(k)) || restriction.has("no_exhaustive") || restriction.has("no_strain");
+
+  // Only for someone who says they own a standing frame, so it changes nothing for anyone else.
+  if ((Array.isArray(p.equipment) ? p.equipment : []).includes("standing_frame") &&
+    (NO_FRAME_CONDITIONS.some((k) => conditions.has(k)) || p.needs_clearance === true || pieces.some(({ text }) => has(text, NO_FRAME)))) addR("no_standing_frame");
 
   return { restriction, capability, conditions, clearance, noPush };
 }
