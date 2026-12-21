@@ -51,8 +51,9 @@ const ANIM_STYLE = `
   }
   .tour-point-arrow { animation: tour-arrow-bounce 1s ease-in-out infinite; }
   @keyframes tour-demo-pulse {
-    0%, 100% { opacity: 0.6; transform: scale(1); }
-    50%      { opacity: 1;   transform: scale(1.08); }
+    /* Size pulses only: fading it made the white text too faint to read. */
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.08); }
   }
   .tour-demo-label, .tour-tour-label {
     display: flex;
