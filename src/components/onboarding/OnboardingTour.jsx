@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Bot, BookOpen, TrendingUp, ArrowRight, ArrowLeft, Move } from "lucide-react";
+import { Bot, BookOpen, TrendingUp, ArrowRight, ArrowLeft, ArrowDown, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Shared tour styles, injected once
@@ -31,18 +31,25 @@ const ANIM_STYLE = `
   .tour-overlay {
     animation: tour-fade-in 0.25s ease both;
   }
-  /* Tour action buttons — violet, dark enough for white text to be easy to read */
+  /* Tour action buttons — deep navy with white text (contrast 10:1) */
   .tour-card button.tour-primary,
-  .tour-bar button.tour-primary {
-    background-color: #6d28d9 !important;
+  .tour-bar button.tour-primary,
+  .tour-skip-dialog button.tour-primary {
+    background-color: var(--tour-navy) !important;
     color: #ffffff !important;
-    box-shadow: 0 0 14px 3px rgba(196, 181, 253, 0.45) !important;
+    box-shadow: 0 0 14px 3px var(--tour-navy-glow) !important;
     border: none !important;
   }
   .tour-card button.tour-primary:hover,
-  .tour-bar button.tour-primary:hover {
-    background-color: #5b21b6 !important;
+  .tour-bar button.tour-primary:hover,
+  .tour-skip-dialog button.tour-primary:hover {
+    background-color: var(--tour-navy-hover) !important;
   }
+  @keyframes tour-arrow-bounce {
+    0%, 100% { transform: translate(-50%, 0); }
+    50%      { transform: translate(-50%, 8px); }
+  }
+  .tour-point-arrow { animation: tour-arrow-bounce 1s ease-in-out infinite; }
   @keyframes tour-demo-pulse {
     0%, 100% { opacity: 0.6; transform: scale(1); }
     50%      { opacity: 1;   transform: scale(1.08); }
@@ -58,12 +65,13 @@ const ANIM_STYLE = `
     animation: tour-demo-pulse 1.5s ease-in-out infinite;
     padding: 0.2rem 0.5rem;
     margin: 0.375rem auto 0.25rem auto;
-    background: rgba(196, 181, 253, 0.18);
+    background: var(--tour-navy) !important;
+    color: #ffffff !important;
     border-radius: 0.375rem;
     width: fit-content;
   }
   @media (prefers-reduced-motion: reduce) {
-    .tour-card, .tour-overlay, .tour-demo-label, .tour-tour-label { animation: none !important; }
+    .tour-card, .tour-overlay, .tour-demo-label, .tour-tour-label, .tour-point-arrow { animation: none !important; }
   }
 `;
 
@@ -111,6 +119,17 @@ function removeBackdrop() {
 
 // Records that the tour is finished. Runs after the tour has already closed on screen,
 // and tries a few times so a short network problem does not bring the tour back.
+// Keeps the last few ways the tour closed (Skip, Finish, the tour being taken off the screen)
+// on this device, with the step and the time, so an unexpected close can be traced.
+function logTourClose(how, step) {
+  try {
+    const key = "fitability_tour_close_log";
+    const list = JSON.parse(localStorage.getItem(key) || "[]");
+    list.push({ how, step, at: new Date().toISOString(), page: window.location.pathname });
+    localStorage.setItem(key, JSON.stringify(list.slice(-10)));
+  } catch { /* storage full or blocked: nothing to do */ }
+}
+
 function saveTourDone(profileId, attempt = 0) {
   if (!profileId) return;
   base44.entities.UserProfile.update(profileId, { onboarding_tour_completed: true }).catch((e) => {
@@ -137,6 +156,7 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
   const dragMoved = useRef(false);
   const autoAnimating = useRef(false);
   const userDraggedFired = useRef(false);
+  const demoTimersRef = useRef([]);
   const onUserDragRef = useRef(onUserDrag);
   const cardRef = useRef(null);
   const dialogRef = useRef(null);
@@ -194,11 +214,21 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
       autoAnimating.current = false;
       setDemoAnimating(false);
     }, 4100);
+    demoTimersRef.current = [t1, t2, t3, t4];
     return () => {
       [t1, t2, t3, t4].forEach(clearTimeout);
       autoAnimating.current = false;
     };
   }, [autoDemoDrag]);
+
+  // The person touched the move button while the card was still moving by itself: the
+  // self-moving demo stops right there, so the button stays under their finger.
+  const stopSelfMove = () => {
+    demoTimersRef.current.forEach(clearTimeout);
+    demoTimersRef.current = [];
+    autoAnimating.current = false;
+    setDemoAnimating(false);
+  };
 
   useEffect(() => {
     const doMove = (clientX, clientY) => {
@@ -256,8 +286,7 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
   }, []);
 
   const startDrag = (clientX, clientY) => {
-    autoAnimating.current = false;
-    setDemoAnimating(false);
+    stopSelfMove();
     isDragging.current = true;
     dragMoved.current = false;
     dragStart.current = { x: clientX, y: clientY, offsetX: dragOffset.x, offsetY: dragOffset.y };
@@ -269,8 +298,7 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
       dragMoved.current = false; // this click is the end of a drag
       return;
     }
-    autoAnimating.current = false;
-    setDemoAnimating(false);
+    stopSelfMove();
     const card = cardRef.current;
     const height = card ? card.getBoundingClientRect().height : 0;
     const room = Math.max(0, (window.innerHeight - height) / 2);
@@ -308,15 +336,24 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
           tabIndex={-1}
           className="tour-card bg-card rounded-3xl border border-border shadow-2xl pointer-events-auto outline-none"
         >
-          <div className="flex items-center justify-between">
-            <span className="w-11" aria-hidden="true" />
+          {/* Skip tour always sits in this top corner, never where Next or the main button goes. */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+            {onSkip ? (
+              <button
+                type="button"
+                onClick={onSkip}
+                className="justify-self-start min-h-11 -ml-2 px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground"
+              >
+                Skip tour
+              </button>
+            ) : <span aria-hidden="true" />}
             <div className="tour-tour-label" aria-hidden="true">DEMO MODE</div>
             <button
               type="button"
               onClick={moveByTap}
               onTouchStart={(e) => { e.stopPropagation(); const t = e.touches[0]; startDrag(t.clientX, t.clientY); }}
               onMouseDown={(e) => { e.stopPropagation(); startDrag(e.clientX, e.clientY); }}
-              className="w-11 h-11 -mr-3 flex items-center justify-center rounded-lg cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+              className="justify-self-end w-11 h-11 -mr-3 flex items-center justify-center rounded-lg cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
               style={{ touchAction: "none" }}
               aria-label={`Move this card. It is at ${SPOT_NAMES[spot]} of the screen. Tap to move it.`}
             >
@@ -333,26 +370,15 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
                   {primaryLabel} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
               )}
-              {(onBack || onSkip) && (
-                <div className="flex items-center justify-between gap-2">
-                  {onBack ? (
-                    <button
-                      type="button"
-                      onClick={onBack}
-                      className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
-                    >
-                      <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
-                    </button>
-                  ) : <span />}
-                  {onSkip ? (
-                    <button
-                      type="button"
-                      onClick={onSkip}
-                      className="min-h-11 px-3 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
-                    >
-                      Skip tour
-                    </button>
-                  ) : <span />}
+              {onBack && (
+                <div className="flex items-center justify-start gap-2">
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
+                  >
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
+                  </button>
                 </div>
               )}
             </div>
