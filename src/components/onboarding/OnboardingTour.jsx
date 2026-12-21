@@ -743,7 +743,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     const stepHandler = (e) => {
       if (endedRef.current) return;
       const newStep = e.detail?.tourStep;
-      // "done" from outside never ends this tour: only Leave and the last card do (endTour).
+      // A "done" from outside never ends this tour: only Leave and the last card do (endTour).
       // When the editor swaps code while the tour is open, React re-runs this tour's effects
       // and the cleanup's "done" would otherwise reach this listener and close the tour.
       if (newStep === "done") return;
