@@ -9,7 +9,9 @@ const MIN_RMS = 0.012;      // quieter than this is never talking
 const SETTLE_MS = 350;      // the start holds the app's own beep, so it is not judged
 const WINDOW_MS = 1500;     // talking goes up and down inside this window; hum stays level
 const TALK_SWING = 2.2;     // how much louder the loud parts are than the soft parts when talking
-const QUIET_SHARE = 0.28;   // under this share of the person's own loudness counts as quiet
+const STEADY_SWING = 1.9;   // sound that changes less than this for the whole pause is hum, not talking
+const KEEP_MS = 6000;       // how much is remembered
+const QUIET_SHARE = 0.32;   // under this share of the person's own loudness counts as quiet
 const LEVEL_FADE_MS = 15000; // how slowly the remembered loudness fades
 
 export function createTalkDetector() {
@@ -21,6 +23,12 @@ export function createTalkDetector() {
   let previousAt = 0;
   let loudest = 0;
 
+  // The soft and the loud parts of the sound since a moment.
+  function spread(since) {
+    const sorted = recent.filter((r) => r.at >= since).map((r) => r.rms).sort((a, b) => a - b);
+    return { soft: sorted[Math.floor(sorted.length * 0.15)] || 0, loud: sorted[Math.floor(sorted.length * 0.9)] || 0 };
+  }
+
   return {
     // rms: loudness of this piece of sound. at: milliseconds since the recording started.
     push(rms, at) {
@@ -29,12 +37,10 @@ export function createTalkDetector() {
       const gap = previousAt ? Math.max(0, at - previousAt) : 0;
       previousAt = at;
       recent.push({ at, rms });
-      while (recent.length && at - recent[0].at > WINDOW_MS) recent.shift();
+      while (recent.length && at - recent[0].at > KEEP_MS) recent.shift();
 
       if (!spoke) {
-        const sorted = recent.map((r) => r.rms).sort((a, b) => a - b);
-        const soft = sorted[Math.floor(sorted.length * 0.15)];
-        const loud = sorted[Math.floor(sorted.length * 0.9)];
+        const { soft, loud } = spread(at - WINDOW_MS);
         loudRun = rms > MIN_RMS && rms >= loud * 0.5 ? loudRun + 1 : 0;
         if (loudRun >= 2 && loud > Math.max(soft, MIN_RMS / 3) * TALK_SWING) {
           spoke = true;
@@ -54,7 +60,14 @@ export function createTalkDetector() {
     spoke: () => spoke,
     loudest: () => loudest,
     // True once they have talked and then been quiet for quietMs.
-    finished: (at, quietMs) => spoke && at - lastVoiceAt >= quietMs,
+    finished(at, quietMs) {
+      if (!spoke) return false;
+      if (at - lastVoiceAt >= quietMs) return true;
+      // Hum that grew loud: as level as a fan for the whole pause, and softer than they were.
+      if (!recent.length || recent[0].at > at - quietMs - 200) return false;
+      const { soft, loud } = spread(at - quietMs);
+      return loud < level * 0.7 && loud < Math.max(soft, MIN_RMS / 3) * STEADY_SWING;
+    },
   };
 }
 
