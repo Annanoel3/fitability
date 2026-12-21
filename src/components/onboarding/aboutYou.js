@@ -396,6 +396,19 @@ const sideNamed = (d) => isObj(d.side_severity) && Object.keys(d.side_severity).
  * What the setup chat still needs, most important first. The chat ends when this is empty.
  * `checklist` is the set of "what can you do" questions for this person (standing or seated).
  */
+// The "what can you do" questions, safety first (balance, getting up, impact), then strength.
+export const ABILITY_TURNS = 2;
+const ABILITY_ORDER = [
+  "balance", "sit_to_stand", "stairs", "cardio", "pushups", "plank", "lift",
+  "seated_trunk", "seated_grip", "seated_endurance", "seated_arm_raise", "seated_lift", "seated_push",
+];
+export function abilityRank(id) {
+  const i = ABILITY_ORDER.indexOf(id);
+  return i === -1 ? ABILITY_ORDER.length : i;
+}
+// True when the message shown to them asked one of the "what can you do" questions.
+export const ASKS_ABILITY = /push-?ups?|plank|\bjog|\brun\b|stairs|balance on|stand up from a chair|how much can you (comfortably )?lift|lift and hold|shoulder height|grip|backrest|arm circles|palms together/i;
+
 export function chatMissing(d, checklist) {
   const data = d || {};
   const about = isObj(data._about) ? data._about : {};
@@ -415,9 +428,13 @@ export function chatMissing(d, checklist) {
   const risksGiven = (data.risk_factors || []).length > 0 || !!str(data.risk_factor_other);
   if (!data.no_risk_factors && !(risksGiven && about.risksAsked)) missing.push("risks");
   const answered = isObj(data.current_abilities) ? data.current_abilities : {};
-  const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id);
+  const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id)
+    .sort((a, b) => abilityRank(a) - abilityRank(b));
   // Which "what can you do" questions apply depends on standing or seated, so they wait for the activity answer.
-  if (data.activity_level && abilityIds.length) missing.push("abilities");
+  // They are asked over ABILITY_TURNS turns at most, safety questions first: a long run of fitness
+  // questions is where people give up, and an unanswered one only keeps workouts gentler.
+  const turns = Number(about.abilityTurns) || 0;
+  if (data.activity_level && abilityIds.length && turns < ABILITY_TURNS) missing.push("abilities");
   if (!data.self_reported_fitness) missing.push("fitness");
   const hasConditions = (data.marked_zones || []).length > 0 || Object.keys(data.pain_areas || {}).length > 0 ||
     (data.disabilities || []).length > 0 || !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");

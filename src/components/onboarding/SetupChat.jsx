@@ -16,6 +16,8 @@ import {
   readChatUpdates,
   applyChat,
   chatMissing,
+  abilityRank,
+  ASKS_ABILITY,
   chatSummaryLines,
   addOwnWords,
 } from "@/components/onboarding/aboutYou";
@@ -67,7 +69,8 @@ function fixedQuestion(key, data) {
     }
     case "abilities": {
       const answered = data.current_abilities || {};
-      const q = activeAbilityChecklist(data).find((item) => !item.options.includes(answered[item.id]));
+      const q = activeAbilityChecklist(data).filter((item) => !item.options.includes(answered[item.id]))
+        .sort((a, b) => abilityRank(a.id) - abilityRank(b.id))[0];
       return q ? `${q.question} For example: ${q.options.join(", ")}.` : "";
     }
     case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
@@ -249,8 +252,13 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       const askedText = lastAsked ? String(lastAsked.content || "") : "";
       const equipAsked = /equipment|exercise gear|dumbbell|resistance band/i.test(askedText);
       const risksAsked = /osteoporosis|blood clot|pacemaker|seizure/i.test(askedText);
-      if (equipAsked || risksAsked) {
-        updates._about = { ...(updates._about || current._about || {}), ...(equipAsked ? { equipAsked: true } : {}), ...(risksAsked ? { risksAsked: true } : {}) };
+      const abilityAsked = ASKS_ABILITY.test(askedText);
+      if (equipAsked || risksAsked || abilityAsked) {
+        const about = { ...(updates._about || current._about || {}) };
+        if (equipAsked) about.equipAsked = true;
+        if (risksAsked) about.risksAsked = true;
+        if (abilityAsked) about.abilityTurns = (Number(about.abilityTurns) || 0) + 1;
+        updates._about = about;
       }
       onChange(updates);
       const after = getData() || {};
