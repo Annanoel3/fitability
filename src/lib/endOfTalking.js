@@ -11,7 +11,7 @@ const WINDOW_MS = 1500;     // talking goes up and down inside this window; hum 
 const TALK_SWING = 2.2;     // how much louder the loud parts are than the soft parts when talking
 const STEADY_SWING = 1.9;   // sound that changes less than this for the whole pause is hum, not talking
 const KEEP_MS = 6000;       // how much is remembered
-const QUIET_SHARE = 0.32;   // under this share of the person's own loudness counts as quiet
+const QUIET_SHARE = 0.28;   // under this share of the person's own loudness counts as quiet
 const LEVEL_FADE_MS = 15000; // how slowly the remembered loudness fades
 
 export function createTalkDetector() {
@@ -22,6 +22,7 @@ export function createTalkDetector() {
   let loudRun = 0;
   let previousAt = 0;
   let loudest = 0;
+  let spokeAt = 0;
 
   // The soft and the loud parts of the sound since a moment.
   function spread(since) {
@@ -44,6 +45,7 @@ export function createTalkDetector() {
         loudRun = rms > MIN_RMS && rms >= loud * 0.5 ? loudRun + 1 : 0;
         if (loudRun >= 2 && loud > Math.max(soft, MIN_RMS / 3) * TALK_SWING) {
           spoke = true;
+          spokeAt = at;
           level = loud;
           lastVoiceAt = at;
         }
@@ -64,8 +66,11 @@ export function createTalkDetector() {
       if (!spoke) return false;
       if (at - lastVoiceAt >= quietMs) return true;
       // Hum that grew loud: as level as a fan for the whole pause, and softer than they were.
-      if (!recent.length || recent[0].at > at - quietMs - 200) return false;
+      if (at - spokeAt < quietMs || !recent.length || recent[0].at > at - quietMs - 200) return false;
       const { soft, loud } = spread(at - quietMs);
+      // Never while the newest sound stands out: that is someone starting to talk again.
+      const newest = Math.max(...recent.filter((r) => r.at > at - 450).map((r) => r.rms));
+      if (newest > loud * 1.35) return false;
       return loud < level * 0.7 && loud < Math.max(soft, MIN_RMS / 3) * STEADY_SWING;
     },
   };
