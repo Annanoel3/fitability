@@ -81,7 +81,13 @@ export default function ExerciseLibrary() {
       const ctx = buildContext(profile, { hiddenIds });
       // Same rule the workout builder uses: nothing that conflicts with the person's limits,
       // their equipment or the level that is safe for them.
-      const fits = all.filter((ex) => exerciseAllowed(ex, ctx));
+      // Versions written for one group ("AKA: ..." for above-knee amputation, "PD: ..." for
+      // Parkinson's) are listed only for people in that group, as in their workouts.
+      const forThem = (ex) => {
+        const audience = Array.isArray(ex.audience) ? ex.audience : [];
+        return ex.is_custom === true || audience.length === 0 || audience.some((a) => ctx.conditions.has(a));
+      };
+      const fits = all.filter((ex) => exerciseAllowed(ex, ctx) && forThem(ex));
       if (!mountedRef.current) return;
       setExercises(fits);
       setHiddenCount(all.filter((ex) => ex.retired !== true).length - fits.length);
