@@ -1,4 +1,5 @@
-// coachChat: the in-app coach conversation.
+// coachChat: the in-app coach conversation. It can also note what the person says about their body
+// (save_profile_note) and how their affected side moves now (update_affected_side).
 // Who may call: any signed-in user. Limit: 60 messages a day per user (admins skip it).
 // Request: { messages: [{ role: "user" | "assistant", content }], workoutPlanId?, isWelcome?, profileName? }.
 // Answer: { reply, planUpdated: false, updatedMemory?, redFlag?: "emergency" | "crisis" }.
