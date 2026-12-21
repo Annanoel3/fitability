@@ -79,23 +79,47 @@ const AFTER = {
 
 const CANNOT_START = "That cannot be done on this phone right now. Close the app, open it again, and try once more.";
 
-function createdMs(user) {
-  const raw = String(user?.created_date || "");
-  const ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`);
-  return Number.isFinite(ms) ? ms : NaN;
-}
-
-// Is the popup due? (Exported so it can be checked on its own.)
-export function promptDue(user, now = Date.now(), lastShown = 0) {
-  if (!needsSignIn(user) || !localIdentity()) return false;
-  const made = createdMs(user);
-  if (!Number.isFinite(made) || now - made < PROMPT_FIRST_DAYS * DAY) return false;
-  return !lastShown || now - lastShown >= PROMPT_EVERY_DAYS * DAY;
-}
-
-const lastShownAt = () => {
-  try { return Number(localStorage.getItem(SEEN_KEY) || 0) || 0; } catch { return 0; }
+const readNumber = (key) => {
+  try { return Number(localStorage.getItem(key) || 0) || 0; } catch { return 0; }
 };
+const writeNumber = (key, value) => {
+  try { localStorage.setItem(key, String(value)); } catch { /* asked again next open */ }
+};
+
+// What this phone remembers about the reminders. A phone that saw the older reminder (a time but
+// no count) has had one full pop-up.
+export function promptState() {
+  const lastShown = readNumber(SEEN_KEY);
+  const stored = readNumber(COUNT_KEY);
+  return {
+    count: stored || (lastShown ? 1 : 0),
+    lastShown,
+    cardAt: readNumber(CARD_KEY),
+    finishedAt: readNumber(FINISHED_KEY),
+  };
+}
+
+const noAccountYet = (user) => needsSignIn(user) && !!localIdentity();
+
+// Is the full pop-up due? (Exported so it can be checked on its own.)
+export function promptDue(user, now = Date.now(), state = promptState()) {
+  if (!noAccountYet(user)) return false;
+  if (state.count >= FULL_PROMPTS) return false;
+  if (state.count === 0) return state.finishedAt > 0; // first: once they have finished a workout
+  return now - state.lastShown >= PROMPT_EVERY_DAYS * DAY;
+}
+
+// Is the small Home card due? Only after the three pop-ups, about once a month.
+export function cardDue(user, now = Date.now(), state = promptState()) {
+  if (!noAccountYet(user)) return false;
+  if (state.count < FULL_PROMPTS) return false;
+  return now - Math.max(state.lastShown, state.cardAt) >= CARD_EVERY_DAYS * DAY;
+}
+
+// Called when a workout is saved as finished (WorkoutPage). Starts the first pop-up.
+export function noteWorkoutFinished(now = Date.now()) {
+  if (!readNumber(FINISHED_KEY)) writeNumber(FINISHED_KEY, now);
+}
 
 function isQuietPath(pathname) {
   const path = (pathname || "").toLowerCase();
