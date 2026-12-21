@@ -37,9 +37,18 @@ function affectedLimbs(sideSeverity) {
 }
 
 /** True when the app should ask whether the affected side got stronger. */
+// Only for one-side weakness (the two sides differ, as after a stroke): someone whose legs are both
+// paralysed (for example a spinal cord injury) is never asked whether a leg got stronger.
+export function oneSided(sideSeverity) {
+  const s = sideSeverity && typeof sideSeverity === "object" ? sideSeverity : {};
+  const lvl = (side, limb) => (s[side] && LEVELS.includes(s[side][limb]) ? s[side][limb] : "none");
+  return ["arm", "leg"].some((limb) => lvl("left", limb) !== lvl("right", limb));
+}
+
 export function shouldAskStronger(profile) {
   const p = profile || {};
-  return (Number(p.easy_streak) || 0) >= EASY_STREAK_TO_ASK && affectedLimbs(p.side_severity).length > 0;
+  return (Number(p.easy_streak) || 0) >= EASY_STREAK_TO_ASK && affectedLimbs(p.side_severity).length > 0 &&
+    oneSided(p.side_severity);
 }
 
 /** "your right arm and right leg", for the question. */
