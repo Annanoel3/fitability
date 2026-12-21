@@ -365,6 +365,7 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     let voicedRun = 0;
     let spoke = false;
     let lastVoiceAt = 0;
+    let loudest = 0;
 
     source = ctx.createMediaStreamSource(stream);
     proc = ctx.createScriptProcessor(4096, 1, 1);
@@ -376,6 +377,7 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
       let sum = 0;
       for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
       const rms = Math.sqrt(sum / input.length);
+      if (rms > loudest) loudest = rms;
       // The first moments set how loud the room is; talking is clearly louder than that.
       if (floorFrames < 4) { floor = floorFrames ? Math.min(floor, rms) : rms; floorFrames++; return; }
       // Capped, so a loud moment while the room was measured cannot hide quiet talking.
@@ -412,8 +414,11 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     if (!takenOver) _activeSession = null;
     if (noAudio && !takenOver) return null; // the stream gave no sound at all here: use the recorder plugin
     if (takenOver) return "";
-    if (onStopped) { try { onStopped(spoke); } catch { /* the screen handles its own errors */ } }
-    if (!spoke) return "";
+    // A tap means the person was talking: quiet talking that stayed under the room-based
+    // level is still written down when anything was louder than the bare minimum.
+    const heardSomething = spoke || (session.aborted && loudest > LIVE_MIN_RMS);
+    if (onStopped) { try { onStopped(heardSomething); } catch { /* the screen handles its own errors */ } }
+    if (!heardSomething) return "";
 
     let total = 0;
     chunks.forEach((c) => { total += c.length; });
