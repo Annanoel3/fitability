@@ -161,8 +161,8 @@ public class MainActivity extends BridgeActivity {
                         + "</style></head><body><div class='card'>"
                         + "<div class='icon'>&#128246;</div>"
                         + "<h1>No Internet Connection</h1>"
-                        + "<p>FitAbility needs an internet connection the first time it opens. Check your signal and try again.</p>"
-                        + "<button onclick='window.location.href=\"" + retryUrl.replace("\"", "") + "\"'> Try Again</button>"
+                        + "<p>FitAbility couldn't reach the internet. Check your signal and try again.</p>"
+                        + "<button onclick='window.location.href=\"" + retryUrl.replace("\"", "%22").replace("'", "%27") + "\"'> Try Again</button>"
                         + "</div></body></html>";
                     view.loadData(offlinePage, "text/html", "UTF-8");
                 }
