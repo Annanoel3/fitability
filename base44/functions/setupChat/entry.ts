@@ -3,6 +3,7 @@
 // about what is still missing.
 // Who may call: any signed-in user. Limit: 150 messages a day per user (admins skip it; see shared/guard.ts).
 // The red-flag check (shared/safety.ts) reads "no chest pain or fainting" as a no, not as an emergency.
+// A real red flag gets a gentle check (SETUP_EMERGENCY_REPLY) and setup carries on (owner's OK, Dec 20, 2026).
 // Request: { messages: [{ role: "user" | "assistant", content }], known: object, missing: string[], voice?: boolean }.
 // Answer: { reply, updates } or { reply, redFlag: "emergency" | "crisis" }.
 // The browser checks every value in `updates` again before using it. The system prompt is built here only.
