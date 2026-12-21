@@ -378,6 +378,14 @@ export function applyChat(v, cur) {
     updates.risk_factors = [];
   }
   if (typeof v.clearance === "boolean") updates.needs_clearance = v.clearance;
+  // "No injuries or health problems" answers the whole group: no health-risk list and no doctor
+  // question after it (the owner's call, Dec 20, 2026: asking a healthy person about a long list
+  // of conditions makes people quit). Anything they did name still counts.
+  if (v.nothingWrong && !v.risks.length && !(c.risk_factors || []).length) {
+    updates.no_risk_factors = true;
+    updates.risk_factors = [];
+    if (typeof v.clearance !== "boolean" && typeof c.needs_clearance !== "boolean") updates.needs_clearance = false;
+  }
   updates._about = about;
   return updates;
 }
