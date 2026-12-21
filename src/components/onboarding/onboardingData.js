@@ -4,7 +4,7 @@
 import {
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
-  ACTIVITY_LEVELS,
+  ALL_ACTIVITY_VALUES,
   EQUIPMENT_OPTIONS,
   RISK_FACTORS,
 } from "@/lib/constants";
@@ -378,7 +378,25 @@ export function applyDetection(parsed, data, options = {}) {
 /* ───────────────────────── profile <-> form ───────────────────────── */
 
 const SEX_VALUES = ["Male", "Female", "Non-binary", "Prefer not to say"];
-const ACTIVITY_VALUES = ACTIVITY_LEVELS.map((l) => l.value);
+// Older profiles can still hold "Wheelchair user"; it is accepted when saved and shown as the
+// merged "Seated or wheelchair" choice (see constants.js).
+const ACTIVITY_VALUES = ALL_ACTIVITY_VALUES;
+
+// One side of the body affected: { left: { arm, leg }, right: { arm, leg } }, each one of
+// SIDE_LEVELS. Anything else is dropped. An empty object means no side was named.
+export const SIDE_LEVELS = ["none", "mild", "moderate", "severe"];
+export function cleanSideSeverity(value) {
+  const out = {};
+  if (!isObj(value)) return out;
+  ["left", "right"].forEach((side) => {
+    const src = isObj(value[side]) ? value[side] : null;
+    if (!src) return;
+    const limb = {};
+    ["arm", "leg"].forEach((part) => { if (SIDE_LEVELS.includes(src[part])) limb[part] = src[part]; });
+    if (Object.keys(limb).length) out[side] = limb;
+  });
+  return out;
+}
 
 // Loads a saved profile (finished or half-finished) into the form state.
 export function profileToForm(profile) {
@@ -414,7 +432,8 @@ export function profileToForm(profile) {
     height_in: inches ? Math.round(inches % 12) : undefined,
     weight_lbs: num(p.weight_lbs),
     goals: strings(p.goals),
-    activity_level: ACTIVITY_VALUES.includes(p.activity_level) ? p.activity_level : undefined,
+    // An older "Wheelchair user" becomes the merged seated choice, and the wheelchair is kept as equipment.
+    activity_level: p.activity_level === "Wheelchair user" ? "Mostly seated" : ACTIVITY_VALUES.includes(p.activity_level) ? p.activity_level : undefined,
     disabilities: uniq(strings(p.disabilities)),
     body_limitations: olderBodyLimitations(p, body),
     ...body,
@@ -429,15 +448,19 @@ export function profileToForm(profile) {
     is_veteran: typeof p.is_veteran === "boolean" && (p.is_veteran || reached("veteran")) ? p.is_veteran : undefined,
     veteran_details: isObj(p.veteran_details) ? p.veteran_details : {},
     fitness_mode: p.fitness_mode,
-    equipment: normalizeEquipment(p.equipment),
+    equipment: normalizeEquipment(p.activity_level === "Wheelchair user" ? [...strings(p.equipment), "wheelchair"] : p.equipment),
     self_reported_fitness: p.self_reported_fitness || undefined,
     condition_severity: p.condition_severity || undefined,
+    about_me: typeof p.about_me === "string" ? p.about_me : "",
+    side_severity: cleanSideSeverity(p.side_severity),
   };
 }
 
 export function computeFitnessMode(data) {
   const limitations = data.body_limitations || [];
-  if (data.activity_level === "Wheelchair user" || limitations.includes("Uses wheelchair")) return "Wheelchair";
+  const seated = data.activity_level === "Mostly seated";
+  const hasWheelchair = Array.isArray(data.equipment) && data.equipment.includes("wheelchair");
+  if (data.activity_level === "Wheelchair user" || limitations.includes("Uses wheelchair") || (seated && hasWheelchair)) return "Wheelchair";
   if (data.activity_level === "Mostly seated" || limitations.includes("Cannot stand at all")) return "Chair";
   return "Standard";
 }
@@ -470,7 +493,11 @@ function profileFields(data) {
     equipment: normalizeEquipment(d.equipment),
     self_reported_fitness: d.self_reported_fitness || undefined,
     condition_severity: d.condition_severity || undefined,
+    side_severity: cleanSideSeverity(d.side_severity),
   };
+  // The person's own description is only written when there is one, so an edit that never
+  // showed it can never wipe it.
+  if (typeof d.about_me === "string" && d.about_me.trim()) fields.about_me = d.about_me.trim().slice(0, 6000);
   if (typeof d.needs_clearance === "boolean") fields.needs_clearance = d.needs_clearance;
   return fields;
 }
