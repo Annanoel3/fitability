@@ -1,33 +1,35 @@
 {
   "name": "ExerciseImage",
-  "type": "object",
-  "rls": {
-    "read": true,
-    "create": true,
-    "update": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
-    "delete": {
-      "user_condition": {
-        "role": "admin"
-      }
-    }
-  },
   "properties": {
     "exercise_name_key": {
-      "type": "string",
-      "description": "Normalized lowercase exercise name used as lookup key"
+      "description": "Normalized lowercase exercise name used as lookup key",
+      "type": "string"
     },
     "image_url": {
-      "type": "string",
+      "description": "Generated image URL for this exercise",
       "format": "uri",
-      "description": "Generated image URL for this exercise"
+      "type": "string"
     }
   },
   "required": [
     "exercise_name_key",
     "image_url"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": true,
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  },
+  "type": "object"
 }
