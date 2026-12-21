@@ -9,6 +9,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { announce } from "@/components/shared/announce";
 import { buildContext } from "@/lib/workoutBuilder";
 import { exerciseAllowed, restrictionWords, equipmentWords, AUDIENCE_LABELS } from "@/lib/exerciseTags";
+import { shownName } from "@/lib/workoutData";
 
 const CATEGORIES = ["All", "Warmup", "Strength", "Cardio", "Balance", "Flexibility", "Cooldown", "Breathing", "Recovery"];
 const POSITIONS = ["All", "Seated", "Standing", "Wheelchair", "Lying down"];
@@ -140,10 +141,10 @@ export default function ExerciseLibrary() {
   const sorted = [...filtered].sort((a, b) => {
     if (sortBy === "Difficulty") {
       const order = ["Beginner", "Easy", "Moderate", "Advanced"];
-      return order.indexOf(a.difficulty) - order.indexOf(b.difficulty) || String(a.name).localeCompare(String(b.name));
+      return order.indexOf(a.difficulty) - order.indexOf(b.difficulty) || shownName(a.name).localeCompare(shownName(b.name));
     }
-    if (sortBy === "Category") return String(a.category).localeCompare(String(b.category)) || String(a.name).localeCompare(String(b.name));
-    return String(a.name).localeCompare(String(b.name));
+    if (sortBy === "Category") return String(a.category).localeCompare(String(b.category)) || shownName(a.name).localeCompare(shownName(b.name));
+    return shownName(a.name).localeCompare(shownName(b.name));
   });
 
   const removeExercise = async () => {
@@ -159,7 +160,7 @@ export default function ExerciseLibrary() {
       }
       setExercises((prev) => prev.filter((e) => e.id !== ex.id));
       setOpenId(null);
-      announce(ex.is_custom ? ex.name + " was deleted." : ex.name + " is now hidden from your library and your workouts.");
+      announce(ex.is_custom ? shownName(ex.name) + " was deleted." : shownName(ex.name) + " is now hidden from your library and your workouts.");
       setConfirmRemove(null);
     } catch {
       setActionError("That did not work. Check your internet connection and try again.");
@@ -290,7 +291,7 @@ export default function ExerciseLibrary() {
                   <Dumbbell className="w-5 h-5 text-primary" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block font-semibold text-foreground text-sm">{ex.name}</span>
+                  <span className="block font-semibold text-foreground text-sm">{shownName(ex.name)}</span>
                   <span className="flex flex-wrap items-center gap-2 mt-1">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${DIFFICULTY_STYLE[ex.difficulty] || "bg-muted text-foreground"}`}>
                       {ex.difficulty || "Level not set"}
