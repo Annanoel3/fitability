@@ -273,3 +273,169 @@ export function aboutSummary(value, labelFor) {
   if (!parts.length && value.notes.length) parts.push(value.notes.join(", "));
   return parts.join(". ");
 }
+
+/* ───────────────────────── the setup chat ───────────────────────── */
+
+const SIDE_LEVELS = ["none", "mild", "moderate", "severe"];
+const SEX_VALUES = ["Male", "Female", "Non-binary", "Prefer not to say"];
+const intIn = (v, min, max) => {
+  const n = Math.round(Number(v));
+  return v !== undefined && v !== null && v !== "" && Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+};
+const yesNo = (v) => (v === "yes" || v === true ? true : v === "no" || v === false ? false : undefined);
+
+/**
+ * Checks one turn's `updates` from the setupChat function. Everything that is not one of
+ * the app's own values is dropped. Answers a value for applyChat.
+ */
+export function readChatUpdates(u) {
+  const src = isObj(u) ? u : {};
+  // The fields shared with "tell us about you" are read the same way.
+  const base = readAboutAnswer({
+    goals: src.goals,
+    activity_level: src.activity_level,
+    marked_zones: src.marked_zones,
+    zone_descriptions: src.zone_descriptions,
+    pain_zones: src.pain_zones,
+    pain_levels: src.pain_levels,
+    notes: src.notes,
+    risk_factors: src.risk_factors,
+    self_reported_fitness: src.self_reported_fitness,
+    condition_severity: src.condition_severity,
+    abilities: src.abilities,
+    equipment: src.equipment,
+    summary: "",
+    said_nothing_wrong: src.nothing_wrong === true,
+  }) || {
+    goals: [], activity: "", zones: [], descriptions: {}, painZones: [], painLevels: {}, notes: [], risks: [],
+    fitness: "", severity: "", abilities: {}, equipment: [], summary: "", nothingWrong: false,
+  };
+  const name = str(src.display_name).replace(/[^\p{L}' -]/gu, "").trim().slice(0, 40);
+  const sides = {};
+  if (isObj(src.side_severity)) {
+    ["left", "right"].forEach((side) => {
+      const s = isObj(src.side_severity[side]) ? src.side_severity[side] : null;
+      if (!s) return;
+      const limb = {};
+      ["arm", "leg"].forEach((part) => { if (SIDE_LEVELS.includes(s[part])) limb[part] = s[part]; });
+      if (Object.keys(limb).length) sides[side] = limb;
+    });
+  }
+  const heightFt = intIn(src.height_ft, 1, 8);
+  return {
+    ...base,
+    name: name ? name.charAt(0).toUpperCase() + name.slice(1) : "",
+    age: intIn(src.age, 1, 120),
+    sex: SEX_VALUES.find((s) => s.toLowerCase() === str(src.sex).toLowerCase()) || "",
+    heightFt,
+    heightIn: heightFt ? intIn(src.height_in, 0, 11) || 0 : undefined,
+    weight: intIn(src.weight_lbs, 30, 1000),
+    statsDeclined: src.stats_declined === true,
+    veteran: yesNo(src.is_veteran),
+    oneSide: src.one_side_affected === true,
+    sides,
+    noRisks: src.no_risk_factors === true,
+    clearance: yesNo(src.needs_clearance),
+  };
+}
+
+/** The form updates for one chat turn (added to what is there, like applyAbout). */
+export function applyChat(v, cur) {
+  const c = cur || {};
+  const updates = applyAbout(v, c);
+  const about = { ...updates._about };
+  if (v.name) updates.display_name = v.name;
+  if (v.age) updates.age = v.age;
+  if (v.sex) updates.sex = v.sex;
+  if (v.heightFt) { updates.height_ft = v.heightFt; updates.height_in = v.heightIn || 0; }
+  if (v.weight) updates.weight_lbs = v.weight;
+  if (v.sex || v.heightFt || v.weight || v.statsDeclined) about.statsDone = true;
+  if (typeof v.veteran === "boolean") updates.is_veteran = v.veteran;
+  if (v.oneSide) about.oneSide = true;
+  if (Object.keys(v.sides).length) {
+    const prev = isObj(c.side_severity) ? c.side_severity : {};
+    const next = { ...prev };
+    Object.entries(v.sides).forEach(([side, limb]) => { next[side] = { ...(isObj(prev[side]) ? prev[side] : {}), ...limb }; });
+    updates.side_severity = next;
+    about.oneSide = true;
+  }
+  if (v.noRisks && !v.risks.length && !(c.risk_factors || []).length) {
+    updates.no_risk_factors = true;
+    updates.risk_factors = [];
+  }
+  if (typeof v.clearance === "boolean") updates.needs_clearance = v.clearance;
+  updates._about = about;
+  return updates;
+}
+
+// Three or more areas on one side only (\u201cmy right side\u201d) points to one side being affected.
+function looksOneSided(d) {
+  const zones = Array.isArray(d.marked_zones) ? d.marked_zones : [];
+  const left = zones.filter((z) => z.startsWith("left_")).length;
+  const right = zones.filter((z) => z.startsWith("right_")).length;
+  return (left >= 3 && right === 0) || (right >= 3 && left === 0);
+}
+
+const sideNamed = (d) => isObj(d.side_severity) && Object.keys(d.side_severity).length > 0;
+
+/**
+ * What the setup chat still needs, most important first. The chat ends when this is empty.
+ * `checklist` is the set of "what can you do" questions for this person (standing or seated).
+ */
+export function chatMissing(d, checklist) {
+  const data = d || {};
+  const about = isObj(data._about) ? data._about : {};
+  const missing = [];
+  if (!str(data.display_name)) missing.push("name");
+  if (!Number(data.age)) missing.push("age");
+  if (!(data.goals || []).length) missing.push("goals");
+  const hasBody = (data.marked_zones || []).length > 0 || data.no_body_areas === true ||
+    !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
+  if (!hasBody) missing.push("body");
+  if ((about.oneSide || looksOneSided(data)) && !sideNamed(data)) missing.push("sides");
+  if (zonesNeedingPain(data).length) missing.push("pain");
+  if (!data.activity_level) missing.push("activity");
+  if (typeof data.needs_clearance !== "boolean") missing.push("clearance");
+  if (!(data.risk_factors || []).length && !data.no_risk_factors && !str(data.risk_factor_other)) missing.push("risks");
+  const answered = isObj(data.current_abilities) ? data.current_abilities : {};
+  const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id);
+  if (abilityIds.length) missing.push("abilities");
+  if (!data.self_reported_fitness) missing.push("fitness");
+  const hasConditions = (data.marked_zones || []).length > 0 || Object.keys(data.pain_areas || {}).length > 0 ||
+    (data.disabilities || []).length > 0 || !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
+  if (hasConditions && !data.condition_severity) missing.push("severity");
+  if (!(data.equipment || []).length) missing.push("equipment");
+  if (typeof data.is_veteran !== "boolean") missing.push("veteran");
+  if (!about.statsDone && !data.sex && !data.height_ft && !data.weight_lbs) missing.push("stats");
+  return { missing, abilityIds };
+}
+
+/** A short, plain list of what the chat understood, shown before saving. */
+export function chatSummaryLines(d, labelFor) {
+  const data = d || {};
+  const lines = [];
+  if (str(data.display_name)) lines.push(["Name", data.display_name + (data.age ? ", " + data.age : "")]);
+  if ((data.goals || []).length) lines.push(["Goals", data.goals.join(", ")]);
+  const activity = ACTIVITY_LEVELS.find((l) => l.value === data.activity_level);
+  if (activity) lines.push(["How you exercise", activity.label]);
+  const zones = (data.marked_zones || []).map(labelFor);
+  const extra = str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
+  if (zones.length || extra) lines.push(["Your body", [zones.join(", "), extra].filter(Boolean).join(". ")]);
+  else if (data.no_body_areas) lines.push(["Your body", "No pain, injuries or conditions"]);
+  const words = { mild: "a little weaker", moderate: "clearly weaker", severe: "barely moves" };
+  const sides = [];
+  ["left", "right"].forEach((side) => ["arm", "leg"].forEach((part) => {
+    const v = data.side_severity && data.side_severity[side] && data.side_severity[side][part];
+    if (words[v]) sides.push(`${side} ${part}: ${words[v]}`);
+  }));
+  if (sides.length) lines.push(["One side", sides.join("; ")]);
+  const pain = Object.entries(data.pain_areas || {}).filter(([z]) => ZONE_IDS.includes(z)).map(([z, n]) => `${labelFor(z)} ${n}/10`);
+  if (pain.length) lines.push(["Pain", pain.join(", ")]);
+  if ((data.risk_factors || []).length) lines.push(["Health risks", data.risk_factors.join(", ")]);
+  if (data.needs_clearance === true) lines.push(["Doctor", "Check with your doctor before exercising"]);
+  if (data.self_reported_fitness) lines.push(["Fitness", data.self_reported_fitness + (data.condition_severity ? ". Affects daily life: " + data.condition_severity.toLowerCase() : "")]);
+  if ((data.equipment || []).length) {
+    lines.push(["Equipment", data.equipment.includes("none") ? "No equipment" : data.equipment.map((id) => (EQUIPMENT_OPTIONS.find((e) => e.id === id) || {}).label || id).join(", ")]);
+  }
+  return lines;
+}
