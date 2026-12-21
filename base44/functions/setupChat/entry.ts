@@ -83,7 +83,7 @@ const MISSING_TEXT: Record<string, string> = {
   pain: 'how bad the pain is, from 0 to 10, in the areas they said hurt but gave no number for',
   activity: 'whether they can exercise standing up or only sitting down (in a chair or a wheelchair), or are in bed most of the day; only if they exercise standing up, also how active they are now',
   clearance: 'whether a doctor has told them not to exercise, or whether they get chest pain, fainting or severe breathlessness with activity (yes or no)',
-  risks: 'whether they have any of these, or none: ' + RISKS.join(', '),
+  risks: 'whether they have any of these, or none (ask even if they already mentioned one, and name the others): ' + RISKS.join(', '),
   fitness: 'how they would describe their fitness: just starting out, light, medium, strong or athletic',
   severity: 'how much their conditions or pain affect their daily activities: not at all, a little, moderately or severely',
   equipment: 'what exercise equipment they have, for example resistance bands or dumbbells, or none (a chair and a wall are always fine). A wheelchair, cane or walker is not exercise equipment, so still ask',

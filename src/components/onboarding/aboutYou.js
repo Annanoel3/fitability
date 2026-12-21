@@ -410,7 +410,10 @@ export function chatMissing(d, checklist) {
   if (zonesNeedingPain(data).length) missing.push("pain");
   if (!data.activity_level) missing.push("activity");
   if (typeof data.needs_clearance !== "boolean") missing.push("clearance");
-  if (!(data.risk_factors || []).length && !data.no_risk_factors && !str(data.risk_factor_other)) missing.push("risks");
+  // The health-risk list is a safety check, so it is always asked once: one risk said in passing
+  // ("I nearly fell") must not skip the rest (a heart condition, dizziness, osteoporosis...).
+  const risksGiven = (data.risk_factors || []).length > 0 || !!str(data.risk_factor_other);
+  if (!data.no_risk_factors && !(risksGiven && about.risksAsked)) missing.push("risks");
   const answered = isObj(data.current_abilities) ? data.current_abilities : {};
   const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id);
   // Which "what can you do" questions apply depends on standing or seated, so they wait for the activity answer.

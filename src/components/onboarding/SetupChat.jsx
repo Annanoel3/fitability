@@ -258,9 +258,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
         // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
         const asksEquipment = useAi ? asks.includes("equipment") || /equipment/i.test(reply) : left[0] === "equipment";
-        if (asksEquipment) {
+        const asksRisks = useAi ? asks.includes("risks") || /osteoporosis|blood clot|pacemaker/i.test(reply) : left[0] === "risks";
+        if (asksEquipment || asksRisks) {
           const latest = getData() || {};
-          onChange({ _about: { ...(latest._about || {}), equipAsked: true } });
+          onChange({ _about: { ...(latest._about || {}), ...(asksEquipment ? { equipAsked: true } : {}), ...(asksRisks ? { risksAsked: true } : {}) } });
         }
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
