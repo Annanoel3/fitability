@@ -460,7 +460,12 @@ export default function Onboarding() {
     try {
       await chainRef.current;
       if (profileIdRef.current) {
-        await base44.entities.UserProfile.delete(profileIdRef.current);
+        // Already gone (deleted on another screen or an earlier try) is what we wanted, not a failure.
+        await base44.entities.UserProfile.delete(profileIdRef.current).catch((e) => {
+          const status = e && (e.status || (e.response && e.response.status));
+          if (status === 404 || /not found/i.test(String((e && e.message) || ""))) return;
+          throw e;
+        });
       }
       profileIdRef.current = null;
       createUnsureRef.current = false;
