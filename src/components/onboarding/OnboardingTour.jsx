@@ -94,20 +94,24 @@ function broadcastStep(step) {
   window.dispatchEvent(new CustomEvent("fitability-tour-step-change", { detail: { tourStep: step } }));
 }
 
-let tourRunning = false;
-let guardInstalled = false;
+// Kept on window, not in this file: when this file is swapped while the app is open (the
+// Base44 editor does that on every code change), an old copy's unlock guard would otherwise
+// still see "not running" and close the new tour. One flag and one guard for every copy.
+const TOUR_FLAGS = typeof window !== "undefined"
+  ? (window.__fitabilityTourFlags = window.__fitabilityTourFlags || { running: false, guard: false })
+  : { running: false, guard: false };
 
 // A page can still send a tour step a moment after the tour has ended (its own timer
 // was already running). Without this, that late event would lock the navigation again
 // with no tour on screen. The guard answers any such event with "done".
 function installUnlockGuard() {
-  if (guardInstalled || typeof window === "undefined") return;
-  guardInstalled = true;
+  if (TOUR_FLAGS.guard || typeof window === "undefined") return;
+  TOUR_FLAGS.guard = true;
   window.addEventListener("fitability-tour-step-change", (e) => {
     const step = e.detail && e.detail.tourStep;
-    if (tourRunning || !step || step === "done") return;
+    if (TOUR_FLAGS.running || !step || step === "done") return;
     setTimeout(() => {
-      if (!tourRunning) broadcastStep("done");
+      if (!TOUR_FLAGS.running) broadcastStep("done");
     }, 0);
   });
 }
@@ -660,7 +664,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     if (endedRef.current) return;
     logTourClose(typeof how === "string" ? how : "finish", tourStepRef.current);
     endedRef.current = true;
-    tourRunning = false;
+    TOUR_FLAGS.running = false;
     clearResumeStop();
     clearTimers();
     setAskingSkip(false);
@@ -697,7 +701,7 @@ export default function OnboardingTour({ profile, onComplete }) {
 
   // Start: tell the other pages the tour is on. Leaving without finishing unlocks them again.
   useEffect(() => {
-    tourRunning = true;
+    TOUR_FLAGS.running = true;
     installUnlockGuard();
     broadcastStep(tourStepRef.current);
     // The tour always starts on Home, where its first card belongs.
@@ -708,7 +712,7 @@ export default function OnboardingTour({ profile, onComplete }) {
       if (!endedRef.current) {
         // The tour was taken off the screen without Skip or Finish: note it, so it can be traced.
         logTourClose("closed without Skip or Finish", tourStepRef.current);
-        tourRunning = false;
+        TOUR_FLAGS.running = false;
         broadcastStep("done");
       }
     };
