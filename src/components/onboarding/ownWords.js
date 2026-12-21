@@ -141,9 +141,9 @@ export const DONT_KNOW =
 export function questionsToLeaveOut(text) {
   const out = new Set();
   const mine = clauses(text).filter((c) => !OTHER_PERSON.test(c)).join(". ");
-  const lost = "(?:amputat\\w*|lost|missing|prosthe\\w*|without)";
+  const lost = "(?:amputat\\w*|lost (?:my|a|one|both|part of my)|missing (?:my|a|one|both)|prosthe\\w*)";
   if (new RegExp(`\\b${lost}\\b[^.]{0,40}\\b(legs?|foot|feet|knee)\\b|\\b(legs?|foot|feet)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\b(below|above)[ -]the[ -]knee\\b`).test(mine)) ["balance", "sit_to_stand"].forEach((k) => out.add(k));
-  if (new RegExp(`\\b(amputat\\w*|missing|prosthe\\w*|lost)\\b[^.]{0,40}\\b(arms?|hands?|elbow)\\b|\\b(arms?|hands?)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\bone (arm|hand)(ed)?\\b`).test(mine)) ["pushups", "plank", "seated_push", "seated_arm_raise"].forEach((k) => out.add(k));
+  if (new RegExp(`\\b(amputat\\w*|missing (?:my|a|one|both)|prosthe\\w*|lost (?:my|a|one|both))\\b[^.]{0,40}\\b(arms?|hands?|elbow)\\b|\\b(arms?|hands?)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\bone (arm|hand)(ed)?\\b`).test(mine)) ["pushups", "plank", "seated_push", "seated_arm_raise"].forEach((k) => out.add(k));
   if (/\b(fell|fallen|falls|falling|osteoporosis|brittle bones|parkinson'?s?|walker|rollator|cane|crutch(es)?|walking stick|pregnant|months along|hernia|dizz\w*|vertigo)\b/.test(mine)) ["pushups", "plank", "cardio", "stairs", "sit_to_stand"].forEach((k) => out.add(k));
   return Array.from(out);
 }
