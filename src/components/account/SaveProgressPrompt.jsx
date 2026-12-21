@@ -159,7 +159,8 @@ export default function SaveProgressPrompt({ user }) {
   useEffect(() => {
     if (!user?.id || shownThisOpen.current) return undefined;
     if (isQuietPath(location.pathname)) return undefined;
-    if (!promptDue(user, Date.now(), lastShownAt())) return undefined;
+    const state = promptState();
+    if (!promptDue(user, Date.now(), state)) return undefined;
     let timer = null;
     let looks = 0;
     const look = () => {
@@ -168,12 +169,15 @@ export default function SaveProgressPrompt({ user }) {
         if (looks++ < 5) timer = setTimeout(look, LOOK_AGAIN_MS);
         return;
       }
-      try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* asked again next open */ }
+      const fresh = promptState();
+      writeNumber(SEEN_KEY, Date.now());
+      writeNumber(COUNT_KEY, fresh.count + 1);
       shownThisOpen.current = true;
       setProblem("");
       setOpen(true);
     };
-    timer = setTimeout(look, SETTLE_MS);
+    // The first one comes soon after they leave their finished workout; later ones once the app settles.
+    timer = setTimeout(look, state.count === 0 ? AFTER_WORKOUT_MS : SETTLE_MS);
     return () => clearTimeout(timer);
   }, [user?.id, user?.signin_added_at, user?.created_date, user?.email, location.pathname]);
 
