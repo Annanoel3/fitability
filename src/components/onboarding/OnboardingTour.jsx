@@ -96,7 +96,8 @@ function broadcastStep(step) {
 
 // Kept on window, not in this file: when this file is swapped while the app is open (the
 // Base44 editor does that on every code change), an old copy's unlock guard would otherwise
-// still see "not running" and close the new tour. One flag and one guard for every copy.
+// still see "not running" and close the new tour (this was the tour "closing by itself" in
+// the editor preview). One flag and one guard for every copy.
 const TOUR_FLAGS = typeof window !== "undefined"
   ? (window.__fitabilityTourFlags = window.__fitabilityTourFlags || { running: false, guard: false })
   : { running: false, guard: false };
