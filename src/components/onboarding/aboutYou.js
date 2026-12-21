@@ -15,6 +15,7 @@ import {
 } from "@/lib/constants";
 import { ZONE_IDS, deriveSideZones, normalizeEquipment, normalizeRiskDetails } from "@/components/onboarding/onboardingData";
 import { FITNESS_OPTIONS, SEVERITY_OPTIONS } from "@/components/onboarding/StepAbilities";
+import { LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
 
 export const ABOUT_TITLE = "Tell us about you, in your own words";
 export const ABOUT_PROMPT =
@@ -485,6 +486,65 @@ export function abilityRank(id) {
 // True when the message shown to them asked one of the "what can you do" questions.
 export const ASKS_ABILITY = /push-?ups?|plank|\bjog|\brun\b|stairs|balance on|stand up from a chair|how much can you (comfortably )?lift|lift and hold|shoulder height|grip|backrest|arm circles|palms together/i;
 
+/**
+ * Checks what the AI filled in against the person's own words, after every chat message.
+ * words: everything they said so far. text: their newest message. asked: the keys of the question
+ * it answers. told: they say they already answered it. Answers the form updates to add.
+ */
+export function checkOwnWords(d, { words, text, asked = [], told = false }) {
+  const data = d || {};
+  const about = { ...(isObj(data._about) ? data._about : {}) };
+  const out = {};
+  const skip = new Set(Array.isArray(about.skip) ? about.skip : []);
+  const seated = (level) => level === "Mostly seated" || level === "Bedridden";
+
+  // How they get around. Their words win over the AI's choice.
+  const mobility = mobilityFromWords(words);
+  let level = data.activity_level;
+  if (mobility === "seated" && !seated(level)) level = "Mostly seated";
+  if (mobility === "mixed" && level !== "Bedridden") {
+    if (asked.includes("seat")) about.seatChoice = readSeatAnswer(text) || (notAnAnswer(text) ? "" : "seated");
+    else if (about.seatChoice && told && mobilityFromWords(text) === "seated") about.seatChoice = "seated";
+    level = about.seatChoice === "standing" ? "Limited walking" : about.seatChoice === "seated" ? "Mostly seated" : "";
+  }
+  about.askSeat = mobility === "mixed" && level !== "Bedridden" && !about.seatChoice;
+  if ((level || "") !== (data.activity_level || "")) out.activity_level = level || undefined;
+  const lowest = mobility === "aid" || mobility === "part" ? LOWEST_WITH_AID : mobility ? LOWEST_STANDING : null;
+  if (lowest && !seated(level)) {
+    // Someone with a wheelchair, walker or cane is never asked to balance on one foot or to jog.
+    const now = isObj(data.current_abilities) ? data.current_abilities : {};
+    const add = Object.fromEntries(Object.entries(lowest).filter(([id]) => now[id] === undefined));
+    if (Object.keys(add).length) out.current_abilities = { ...now, ...add };
+  }
+
+  if (recentSurgery(words) && !(data.risk_factors || []).includes("Recent surgery (last 6 months)")) {
+    out.risk_factors = [...(data.risk_factors || []), "Recent surgery (last 6 months)"];
+    out.no_risk_factors = false;
+  }
+  // The safety question is asked once. A doctor who wants them to exercise answers it before it is
+  // asked (the owner's call, Dec 21, 2026). Otherwise any real answer does: what they did not name
+  // counts as no. Only a bare "yes" leaves open which one.
+  if (typeof data.needs_clearance !== "boolean" &&
+    (toldToExercise(words) || (asked.includes("clearance") && !notAnAnswer(text) && !bareYes(text)))) {
+    out.needs_clearance = false;
+    if (!(out.risk_factors || data.risk_factors || []).length) out.no_risk_factors = true;
+  }
+
+  // Nothing is asked a third time, and nothing again once they say they already answered it.
+  const counts = { ...(isObj(about.askCount) ? about.askCount : {}) };
+  asked.forEach((k) => { counts[k] = (Number(counts[k]) || 0) + 1; });
+  about.askCount = counts;
+  const canSkip = ["sides", "pain", "fitness", "severity", "equipment", "stats", "clearance"];
+  asked.forEach((k) => {
+    if (canSkip.includes(k) && (counts[k] >= 2 || told)) skip.add(k);
+    if (told && ALL_ABILITY_QUESTIONS.some((q) => q.id === k)) skip.add(k);
+  });
+  about.skip = Array.from(skip);
+  if (skip.has("clearance") && typeof data.needs_clearance !== "boolean" && out.needs_clearance === undefined) out.needs_clearance = false;
+  out._about = about;
+  return out;
+}
+
 export function chatMissing(d, checklist) {
   const data = d || {};
   const about = isObj(data._about) ? data._about : {};
@@ -503,7 +563,11 @@ export function chatMissing(d, checklist) {
   // conditions makes people quit, and their own words already answer most of it). Risks come from
   // what they say; the one short safety question ("clearance") covers the ones that matter most.
   const answered = isObj(data.current_abilities) ? data.current_abilities : {};
-  const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id)
+  const skip = Array.isArray(about.skip) ? about.skip : [];
+  // Someone whose arm or hand barely moves is not asked about push-ups, grip or pressing both palms.
+  const armOut = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && data.side_severity[s].arm === "severe");
+  const notAsked = armOut ? ["seated_push", "seated_grip", "pushups", "plank"] : [];
+  const abilityIds = (checklist || []).filter((q) => !skip.includes(q.id) && !notAsked.includes(q.id) && !q.options.includes(answered[q.id])).map((q) => q.id)
     .sort((a, b) => abilityRank(a) - abilityRank(b));
   // Which "what can you do" questions apply depends on standing or seated, so they wait for the activity answer.
   // They are asked over ABILITY_TURNS turns at most, safety questions first: a long run of fitness
@@ -521,7 +585,7 @@ export function chatMissing(d, checklist) {
   if (!equipment.length || (onlyAids && !about.equipAsked)) missing.push("equipment");
   if (typeof data.is_veteran !== "boolean") missing.push("veteran");
   if (!about.statsDone && !data.sex && !data.height_ft && !data.weight_lbs) missing.push("stats");
-  return { missing, abilityIds };
+  return { missing: missing.filter((k) => !skip.includes(k)), abilityIds };
 }
 
 /** A short, plain list of what the chat understood, shown before saving. */

@@ -22,7 +22,9 @@ import {
   ASKS_ABILITY,
   chatSummaryLines,
   addOwnWords,
+  checkOwnWords,
 } from "@/components/onboarding/aboutYou";
+import { SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply } from "@/components/onboarding/ownWords";
 
 // First-time setup as a conversation, by typing or by voice (owner's request, Dec 20, 2026).
 // The person describes themselves in their own words. Each message goes to the setupChat
@@ -38,7 +40,7 @@ export const CHAT_OPEN_QUESTION =
   "and how you get around. I'll only ask about what you leave out.";
 // The one short safety question in the chat. It stands in for the long health-risk list.
 const CHAT_SAFETY_QUESTION =
-  "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active?";
+  "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active? Tell me which, or just say none.";
 const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connection, then send your message again.";
 // The AI behind the chat and the voice answers is down (it answered with an error, for example when
@@ -84,7 +86,7 @@ function fixedQuestion(key, data) {
       const areas = zonesNeedingPain(data).map((id) => zoneLabel(id).toLowerCase());
       return areas.length ? `How bad is the pain in your ${areas.join(" and ")}, from 0 to 10?` : "How bad is the pain, from 0 to 10?";
     }
-    case "activity": return "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
+    case "activity": return data && data._about && data._about.askSeat ? SEAT_QUESTION : "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
     case "clearance": return CHAT_SAFETY_QUESTION;
     case "risks": {
       const given = (data && data.risk_factors) || [];
@@ -123,6 +125,20 @@ function knownFor(d) {
     if (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) return;
     out[k] = v;
   });
+  return out;
+}
+
+// Which items a question asks about, read from its words (a message with no saved "asks").
+function askedIn(text) {
+  const t = String(text || "");
+  const out = [];
+  if (t.includes(SEAT_QUESTION)) out.push("seat", "activity");
+  if (/chest pain|pacemaker|told you to avoid/i.test(t)) out.push("clearance");
+  if (/describe your fitness/i.test(t)) out.push("fitness");
+  if (/affect your d(aily|ay)/i.test(t)) out.push("severity");
+  if (/equipment/i.test(t)) out.push("equipment");
+  if (/0 to 10/i.test(t)) out.push("pain");
+  if (/height and weight/i.test(t)) out.push("stats");
   return out;
 }
 
@@ -261,8 +277,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           messages: withMine.slice(-40),
           known: knownFor(before),
           missing: needed,
-          // Only the next three "what can you do" questions, safety ones first, so those are the ones asked.
-          abilityIds: abilityIds.slice(0, 3),
+          // Only the next two "what can you do" questions, safety ones first, so those are the ones asked.
+          abilityIds: abilityIds.slice(0, 2),
           voice: voiceRef.current,
         }),
         70000
@@ -299,6 +315,12 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         updates._about = about;
       }
       onChange(updates);
+      // Their own words are checked against what the AI filled in, and the question they just
+      // answered is crossed off, so nobody is asked again or asked something that cannot fit them.
+      const words = withMine.filter((m) => m.role === "user").map((m) => m.content).join("\n");
+      const told = SAYS_ALREADY_TOLD.test(text);
+      const asked = lastAsked ? (Array.isArray(lastAsked.asks) ? lastAsked.asks : askedIn(askedText)) : [];
+      onChange(checkOwnWords(getData() || {}, { words, text, asked, told }));
       const after = getData() || {};
       const { missing: left, abilityIds: leftAbilities } = missingFor(after);
       // The AI wrote its question from the list made before this message. If its question is about
@@ -309,8 +331,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       const stillOpen = (k) => left.includes(k) || (left.includes("abilities") && leftAbilities.includes(k));
       // If any part of its question is already answered (or no longer asked), the app's own question
       // for the next open item goes instead: the person never sees a question they have answered.
-      const asksAnswered = asks.some((k) => !stillOpen(k));
+      const asksAnswered = asks.some((k) => !stillOpen(k)) || asksSettled(answer.reply, { missing: left, abilityIds: leftAbilities, words });
       if (updates.needs_clearance === true && before.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
+      let nextAsks = [];
+      const askSeat = left[0] === "activity" && !!(after._about && after._about.askSeat);
       const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
       if (firstAnswer && after.display_name && goalsAndBodyOpen && !left.includes("name")) {
         // The open question comes right after the name: one place to say everything.
@@ -318,17 +342,26 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       } else if (!left.length) {
         replies.push(CHAT_DONE);
       } else {
-        const reply = String(answer.reply || "").trim();
-        const useAi = reply && !answer.done && !asksAnswered;
-        if (useAi) replies.push(reply);
-        else {
+        const reply = plainReply(answer.reply);
+        const useAi = reply && !answer.done && !asksAnswered && !askSeat;
+        if (useAi) {
+          replies.push(reply);
+          nextAsks = asks.length ? asks : askedIn(reply);
+        } else {
           // Two short questions go together, as the AI would ask them, so this never adds a turn.
           const SHORT = ["fitness", "severity", "equipment", "veteran", "stats"];
           const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
-          replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after) + pair);
+          // Keep the AI's kind words about what they shared, without its question.
+          const kind = (reply.match(/^[^.!?]{4,140}[.!](?=\s|$)/) || [""])[0];
+          const lead = told ? "You're right, you did tell me that. I'm sorry. " : kind && !/sorry|right,/i.test(kind) ? kind + " " : asksAnswered ? "Got it. " : "";
+          const question = fixedQuestion(left[0], after) + pair;
+          replies.push(lead + question);
+          nextAsks = askSeat ? ["seat", "activity"] : left[0] === "abilities" ? leftAbilities.slice(0, 2) : pair ? left.slice(0, 2) : [left[0]];
         }
       }
-      setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
+      const shown = replies.filter(Boolean).map((content) => ({ role: "assistant", content }));
+      if (shown.length && nextAsks.length) shown[shown.length - 1].asks = nextAsks;
+      setMessageList([...withMine, ...shown]);
       if (onSaveProgress) onSaveProgress();
       setDataVersion((n) => n + 1);
     } catch (e) {
@@ -643,14 +676,14 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Heart className="w-6 h-6 text-primary fill-[hsl(var(--primary))] flex-shrink-0" aria-hidden="true" />
-            <h1 className="font-heading font-bold text-lg truncate">Let's set you up</h1>
+            <h1 className="font-heading font-bold text-lg leading-tight">Let's set you up</h1>
           </div>
           {supported && voice && (
             // Setup starts by voice for people who chose it, so the way out is easy to see.
             <button
               type="button"
               onClick={switchToTyping}
-              className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-semibold border-2 border-primary bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none select-none"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 min-h-11 px-3 py-2 rounded-full text-sm font-semibold border-2 border-primary bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none select-none"
             >
               <Keyboard className="w-4 h-4" aria-hidden="true" /> Switch to typing
             </button>
@@ -684,7 +717,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
               </li>
             ))}
           </ol>
-          {thinking && <p role="status" className="text-sm text-muted-foreground">Working on your answer…</p>}
+          {thinking && !voice && <p role="status" className="text-sm text-muted-foreground">Working on your answer…</p>}
 
           {complete && (
             <section aria-label="What I have so far" className="rounded-2xl border-2 border-primary/40 bg-card p-4 space-y-3">
