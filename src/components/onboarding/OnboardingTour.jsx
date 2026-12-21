@@ -581,6 +581,8 @@ export default function OnboardingTour({ profile, onComplete }) {
     tourRunning = true;
     installUnlockGuard();
     broadcastStep(tourStepRef.current);
+    // The tour always starts on Home, where its first card belongs.
+    goTo(STEP_PAGE[tourStepRef.current]);
     return () => {
       clearTimers();
       removeBackdrop();
@@ -589,6 +591,8 @@ export default function OnboardingTour({ profile, onComplete }) {
         broadcastStep("done");
       }
     };
+    // Runs once, when the tour starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clearTimers]);
 
   // Escape closes the tour from any step.
