@@ -1,52 +1,54 @@
 {
   "name": "CaregiverLink",
-  "type": "object",
-  "rls": {
-    "create": true,
-    "read": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
-      "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
-    }
-  },
   "properties": {
-    "patient_user_id": {
-      "type": "string",
-      "description": "The user being cared for"
-    },
     "caregiver_user_id": {
-      "type": "string",
-      "description": "The caregiver user"
+      "description": "The caregiver user",
+      "type": "string"
+    },
+    "is_active": {
+      "default": true,
+      "type": "boolean"
+    },
+    "patient_user_id": {
+      "description": "The user being cared for",
+      "type": "string"
+    },
+    "permissions": {
+      "description": "view_progress, assist_workouts, receive_reminders",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     },
     "relationship": {
-      "type": "string",
       "enum": [
         "Spouse",
         "Adult child",
         "Parent",
         "Caregiver",
         "Other"
-      ]
-    },
-    "permissions": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "view_progress, assist_workouts, receive_reminders"
-    },
-    "is_active": {
-      "type": "boolean",
-      "default": true
+      ],
+      "type": "string"
     }
   },
   "required": [
     "patient_user_id",
     "caregiver_user_id",
     "relationship"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    }
+  },
+  "type": "object"
 }
