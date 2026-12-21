@@ -34,7 +34,7 @@
     },
     "kind": {
       "type": "string",
-      "description": "Which feature was used: openaiChat, coachChat, setupChat, openaiTTS, transcribeAudio, openaiImage or notifyDeveloper"
+      "description": "Which feature was used: openaiChat, coachChat, setupChat (the setup conversation), openaiTTS, transcribeAudio, openaiImage or notifyDeveloper"
     },
     "count": {
       "type": "number",
