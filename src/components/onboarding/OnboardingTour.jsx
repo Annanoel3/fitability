@@ -117,8 +117,6 @@ function removeBackdrop() {
   if (el) el.remove();
 }
 
-// Records that the tour is finished. Runs after the tour has already closed on screen,
-// and tries a few times so a short network problem does not bring the tour back.
 // Keeps the last few ways the tour closed (Skip, Finish, the tour being taken off the screen)
 // on this device, with the step and the time, so an unexpected close can be traced.
 function logTourClose(how, step) {
@@ -130,6 +128,8 @@ function logTourClose(how, step) {
   } catch { /* storage full or blocked: nothing to do */ }
 }
 
+// Records that the tour is finished. Runs after the tour has already closed on screen,
+// and tries a few times so a short network problem does not bring the tour back.
 function saveTourDone(profileId, attempt = 0) {
   if (!profileId) return;
   base44.entities.UserProfile.update(profileId, { onboarding_tour_completed: true }).catch((e) => {
@@ -392,9 +392,20 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
 // Steps where the person has to tap one glowing thing on the page get this small bar
 // instead of a card. It sits at the top or the bottom, whichever is away from the
 // glowing thing, so it never covers what it points at.
-function TourBar({ tourStep, hint, target, onBack, onNext, onSkip }) {
+function TourBar({ tourStep, hint, target, onBack, onNext, onSkip, arrow = false }) {
   const barRef = useRef(null);
   const [place, setPlace] = useState("top");
+  const [arrowAt, setArrowAt] = useState(null); // where the bouncing arrow points: just above the target
+
+  // The glowing thing is brought into view (between the bar and the bottom menu) when the step opens.
+  useEffect(() => {
+    if (!target) return undefined;
+    const t = setTimeout(() => {
+      const el = document.querySelector(target);
+      if (el) el.scrollIntoView({ block: "center", behavior: "auto" });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [target, tourStep]);
 
   useEffect(() => {
     const t = setTimeout(() => barRef.current?.focus({ preventScroll: true }), 60);
@@ -405,9 +416,10 @@ function TourBar({ tourStep, hint, target, onBack, onNext, onSkip }) {
     if (!target) { setPlace("top"); return undefined; }
     const check = () => {
       const el = document.querySelector(target);
-      if (!el) return;
+      if (!el) { setArrowAt(null); return; }
       const r = el.getBoundingClientRect();
       setPlace(r.top + r.height / 2 < window.innerHeight / 2 ? "bottom" : "top");
+      setArrowAt(r.width > 0 ? { x: r.left + r.width / 2, y: r.top - 52 } : null);
     };
     check();
     const id = setInterval(check, 400);
@@ -419,42 +431,83 @@ function TourBar({ tourStep, hint, target, onBack, onNext, onSkip }) {
     : { top: 0, paddingTop: "0.5rem" };
 
   return (
-    <div className="fixed left-0 right-0 z-[110] flex justify-center px-3 pointer-events-none" style={spotStyle}>
-      <div
-        ref={barRef}
-        role="region"
-        aria-label="App tour"
-        tabIndex={-1}
-        className="tour-bar pointer-events-auto w-full max-w-md bg-card border border-border rounded-2xl shadow-xl px-3 py-2 outline-none"
-      >
-        <div className="flex items-center gap-2">
-          <span className="tour-demo-label !m-0 flex-shrink-0" aria-hidden="true">DEMO MODE</span>
-          <p role="status" aria-live="polite" className="flex-1 text-sm text-foreground">{hint}</p>
+    <>
+      {arrow && arrowAt && (
+        <div
+          className="tour-point-arrow fixed z-[105] pointer-events-none"
+          style={{ left: arrowAt.x, top: arrowAt.y }}
+          aria-hidden="true"
+        >
+          <ArrowDown className="w-11 h-11 tour-arrow-icon" strokeWidth={2.75} />
         </div>
-        <div className="flex items-center justify-between gap-2 mt-1">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
-            </button>
-          ) : <span />}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onSkip}
-              className="min-h-11 px-3 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
-            >
-              Skip tour
-            </button>
-            {onNext && (
-              <Button type="button" className="tour-primary h-11 gap-2" onClick={onNext}>
-                Next <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Button>
-            )}
+      )}
+      <div className="fixed left-0 right-0 z-[110] flex justify-center px-3 pointer-events-none" style={spotStyle}>
+        <div
+          ref={barRef}
+          role="region"
+          aria-label="App tour"
+          tabIndex={-1}
+          className="tour-bar pointer-events-auto w-full max-w-md bg-card border border-border rounded-2xl shadow-xl px-3 py-2 outline-none"
+        >
+          {/* Skip tour always sits in this top corner, never where Next goes. */}
+          <div className="flex items-center justify-between gap-2">
+            {onSkip ? (
+              <button
+                type="button"
+                onClick={onSkip}
+                className="min-h-11 -ml-1 px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground"
+              >
+                Skip tour
+              </button>
+            ) : <span />}
+            <span className="tour-demo-label !m-0 flex-shrink-0" aria-hidden="true">DEMO MODE</span>
           </div>
+          <p role="status" aria-live="polite" className="text-sm text-foreground">{hint}</p>
+          {(onBack || onNext) && (
+            <div className="flex items-center justify-between gap-2 mt-1">
+              {onBack ? (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
+                </button>
+              ) : <span />}
+              {onNext ? (
+                <Button type="button" className="tour-primary h-11 gap-2" onClick={onNext}>
+                  Next <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              ) : <span />}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Pressing Skip tour asks first, and reminds them the tour can be taken again from Settings.
+function SkipTourDialog({ onKeepGoing, onLeave }) {
+  const keepRef = useRef(null);
+  useEffect(() => {
+    const t = setTimeout(() => keepRef.current?.focus(), 30);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[140] flex items-center justify-center px-6 bg-black/45">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="tour-skip-title"
+        aria-describedby="tour-skip-text"
+        className="tour-skip-dialog w-full max-w-xs bg-card border border-border rounded-3xl shadow-2xl p-5 text-center space-y-3"
+      >
+        <h2 id="tour-skip-title" className="font-heading font-bold text-foreground text-lg">Leave the tour?</h2>
+        <p id="tour-skip-text" className="text-sm text-muted-foreground">You can take it anytime in Settings.</p>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <Button type="button" variant="outline" className="h-11" onClick={onLeave}>Leave</Button>
+          <Button ref={keepRef} type="button" className="tour-primary h-11" onClick={onKeepGoing}>Keep going</Button>
         </div>
       </div>
     </div>
