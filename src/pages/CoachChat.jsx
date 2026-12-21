@@ -258,7 +258,12 @@ export default function CoachChat() {
   // Coming back to this step (Back from the next step) starts it fresh: the demo message and
   // its reply are taken out, so the person can send it again.
   useEffect(() => {
-    if (!isTourCoachMessage) return;
+    if (!isTourCoachMessage) {
+      // Leaving this step (Leave, Back, or the tour moving on) takes the tour's typed
+      // "Sounds good!" back out of the box, so it isn't left there as if the person wrote it.
+      setInput((cur) => (cur === "Sounds good!" || "Sounds good!".startsWith(cur) && cur ? "" : cur));
+      return;
+    }
     setTourSent(false);
     setTourTyping(false);
     setMessages((prev) => (prev.some((m) => m.tourDemo) ? prev.filter((m) => !m.tourDemo) : prev));
