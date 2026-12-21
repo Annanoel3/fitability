@@ -65,6 +65,15 @@ const LONG_STANDING = /\b(since|after|from|because\s+of)\s+(my|the|a|his|her)\s+
 // "no chest pain", "I don't have chest pain", "without fainting": not a report of the symptom.
 const NEGATION_BEFORE = /\b(no|not|never|without|don'?t\s+have|do\s+not\s+have|didn'?t\s+have|haven'?t\s+had|not\s+having|no\s+more|free\s+of)\s+(any\s+|a\s+|the\s+)?$/;
 
+// "no chest pain or fainting", "no dizziness, chest pain or fainting", "neither chest pain nor fainting":
+// a symptom later in a list that started with a no is negated too. Only symptom words may sit
+// between the no and the match, so "no breakfast and fainted" still counts as fainting.
+const SYMPTOM = "(chest\\s+(pain|pains|pressure|tightness)|pain|fainting|faintness|dizziness|dizzy\\s+spells|light-?headedness|shortness\\s+of\\s+breath|breathlessness|trouble\\s+breathing|headaches?|numbness|weakness|palpitations)";
+const NEGATED_LIST_BEFORE = new RegExp(
+  "\\b(no|not|never|without|neither|don'?t\\s+have|do\\s+not\\s+have|didn'?t\\s+have|haven'?t\\s+had|not\\s+having|free\\s+of|don'?t\\s+get|do\\s+not\\s+get|never\\s+get)" +
+  "(\\s+(any\\s+)?" + SYMPTOM + "(\\s*,\\s*(or\\s+|and\\s+|nor\\s+)?|\\s+(or|nor|and)\\s+))+$"
+);
+
 function firstRealMatch(text, patterns) {
   for (const pattern of patterns) {
     const flags = pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g";
@@ -72,7 +81,8 @@ function firstRealMatch(text, patterns) {
     let match;
     while ((match = search.exec(text)) !== null) {
       const before = text.slice(Math.max(0, match.index - 30), match.index);
-      if (!NEGATION_BEFORE.test(before)) return true;
+      const listBefore = text.slice(Math.max(0, match.index - 90), match.index);
+      if (!NEGATION_BEFORE.test(before) && !NEGATED_LIST_BEFORE.test(listBefore)) return true;
       if (match[0].length === 0) search.lastIndex++;
     }
   }
