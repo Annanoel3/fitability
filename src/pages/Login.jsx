@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
-import { pagesInsideApp } from "@/lib/phonePlatform";
+import { isNativeApp } from "@/lib/phonePlatform";
 import { canBrowserSignIn, startBrowserSignIn, browserSignInProblem } from "@/lib/browserSignIn";
 
 // Shown once after "Delete my account" sends the person here.
@@ -24,8 +24,10 @@ export default function Login() {
   // Inside the phone app the pages are not at a web address Google could send the person
   // back to, so there "Continue with Google" opens the website's sign-in page in a browser
   // sheet on top of the app and the sign-in comes back locked (src/lib/browserSignIn.js).
-  // An app build that cannot open that sheet does not show the button at all.
-  const inApp = pagesInsideApp();
+  // An app build that cannot open that sheet does not show the button at all. Since Dec 21
+  // 2026 the Android app loads the website, and Google still refuses sign-ins inside an
+  // app's built-in browser, so "in the phone app" is what counts.
+  const inApp = isNativeApp();
   const showGoogle = !inApp || canBrowserSignIn();
   const [googleBusy, setGoogleBusy] = useState(false);
 
