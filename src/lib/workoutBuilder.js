@@ -140,8 +140,11 @@ function intensityFor(prefs, checkin, ctx) {
   else if (shift >= 2 && !easedForToday && day.kind !== "lighter") maxRank = Math.min(4, maxRank + 1);
   if (ctx.noPush) maxRank = Math.min(maxRank, 3);
   // "fuller" never applies to someone who must not be pushed, or on a Gentle session.
-  const amount = day.kind === "fuller" && (ctx.noPush || key === "gentle") ? 1 : day.amount;
-  return { key, maxRank, count, label: INTENSITY[key].label, easedForToday, day: { ...day, amount } };
+  const neutral = day.kind === "fuller" && (ctx.noPush || key === "gentle");
+  return {
+    key, maxRank, count, label: INTENSITY[key].label, easedForToday,
+    day: neutral ? { ...day, kind: "usual", amount: 1 } : day,
+  };
 }
 
 const GOAL_HINTS = {
