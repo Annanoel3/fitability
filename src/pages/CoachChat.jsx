@@ -561,13 +561,13 @@ export default function CoachChat() {
           {isTourCoachMessage && !tourSent && (
             <style>{`
               @keyframes coach-send-pulse {
-                0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0   rgba(196, 181, 253, 0.5); }
-                50%      { transform: scale(1.04); box-shadow: 0 0 16px 4px rgba(196, 181, 253, 0.5); }
+                0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0   var(--tour-navy-glow); }
+                50%      { transform: scale(1.04); box-shadow: 0 0 16px 4px var(--tour-navy-glow); }
               }
               [data-tour-send-btn="true"] {
                 animation: coach-send-pulse 1.1s ease-in-out infinite !important;
-                border: 2px solid var(--tour-glow, #c4b5fd) !important;
-                outline: 2px solid var(--tour-glow, #c4b5fd) !important;
+                border: 2px solid var(--tour-glow) !important;
+                outline: 2px solid var(--tour-glow) !important;
                 outline-offset: 2px !important;
                 pointer-events: auto !important;
               }
@@ -583,7 +583,7 @@ export default function CoachChat() {
           <div className="relative flex-shrink-0">
             {isTourCoachMessage && !tourSent && (
               <div className="tour-send-arrow absolute z-[100] pointer-events-none" style={{ right: "3rem", bottom: "3.0625rem" }} aria-hidden="true">
-                <ArrowDownRight className="w-12 h-12 text-[color:var(--tour-glow,#c4b5fd)] drop-shadow-[0_0_12px_rgba(196,181,253,0.7)]" />
+                <ArrowDownRight className="w-12 h-12 tour-arrow-icon" />
               </div>
             )}
             <Button

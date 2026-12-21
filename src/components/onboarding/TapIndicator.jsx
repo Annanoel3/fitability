@@ -52,7 +52,7 @@ export default function TapIndicator({ targetRef, active }) {
         style={{
           fontSize: "1.75rem",
           animation: "tap-finger-fade 0.9s ease-in-out",
-          filter: "drop-shadow(0 0 6px rgba(196, 181, 253, 0.7))",
+          filter: "drop-shadow(0 0 6px var(--tour-navy-glow))",
         }}
       >
         👆

@@ -301,11 +301,11 @@ export default function AppLayout() {
         nav a[data-tour-progress-nav],
         nav a[data-tour-home-nav] {
           animation: icon-pulse 1.1s ease-in-out infinite !important;
-          border: 2px solid var(--tour-glow, #c4b5fd) !important;
-          outline: 2px solid var(--tour-glow, #c4b5fd) !important;
+          border: 2px solid var(--tour-glow) !important;
+          outline: 2px solid var(--tour-glow) !important;
           outline-offset: 2px !important;
           border-radius: 14px !important;
-          color: var(--tour-glow, #c4b5fd) !important;
+          color: var(--tour-glow) !important;
         }
       `}</style>
     </div>);
