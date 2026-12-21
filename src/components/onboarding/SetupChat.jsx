@@ -481,7 +481,14 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           if (speechDownRef.current) { await new Promise((r) => setTimeout(r, 15000)); continue; }
           if (!words) continue;
           if (parseCommand(words) === "type") { switchToTyping(); return; }
-          if (/^\W*(ok(ay)?|yes|yeah)?\W*(please )?(go on|carry on|continue|keep going|i'?m ready|ready)\b/i.test(words)) { goOn(); return; }
+          if (/^\W*(ok(ay)?|yes|yeah)?\W*(please )?(go on|carry on|continue|keep going|i'?m ready|ready)\b/i.test(words)) {
+            // Carry on with the next open question instead of saying the same message again.
+            const d = getData() || {};
+            const { missing: open } = missingFor(d);
+            setMessageList([...messagesRef.current, { role: "assistant", content: open.length ? `Okay. ${fixedQuestion(open[0], d)}` : CHAT_DONE }]);
+            goOn();
+            return;
+          }
           // Anything else they say is answered, not skipped over.
           send(words);
           setVoicePaused("");
