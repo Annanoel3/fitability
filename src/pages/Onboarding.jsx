@@ -375,7 +375,7 @@ export default function Onboarding() {
       const res = await withTimeout(base44.functions.invoke("openaiChat", req), 35000);
       const value = readAboutAnswer(res && res.data);
       if (value) {
-        handleChange(applyAbout(value, dataRef.current));
+        handleChange(applyAbout({ ...value, saidText: text }, dataRef.current));
         lastAboutRef.current = text;
       }
     } catch (e) {
