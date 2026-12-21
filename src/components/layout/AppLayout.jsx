@@ -52,12 +52,15 @@ export default function AppLayout() {
 
   useEffect(() => {
     let cancelled = false;
-    const initTour = async () => {
+    const initTour = async (attempt = 0) => {
       let profiles = [];
       try {
         profiles = await base44.entities.UserProfile.filter({});
       } catch {
-        // The profile could not be read (for example no internet). Stay on the page: each page shows its own message.
+        // The profile could not be read (for example a short network drop as the app wakes up).
+        // Try again a few times, so an unfinished tour still comes back instead of quietly
+        // not showing. Each page shows its own message meanwhile.
+        if (!cancelled && attempt < 4) setTimeout(() => { if (!cancelled) initTour(attempt + 1); }, 2000 * (attempt + 1));
         return;
       }
       if (cancelled) return;
