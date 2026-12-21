@@ -221,8 +221,12 @@ export function applyAbout(value, cur) {
     known.add("goals");
     steps.add("goals");
   }
-  if (value.activity) {
-    updates.activity_level = value.activity;
+  // "I'm in a wheelchair" is never filed as walking. If they can also walk a little, it is asked.
+  const mobility = value.saidText ? mobilityFromWords(value.saidText) : "";
+  const standing = value.activity && value.activity !== "Bedridden" && value.activity !== "Mostly seated";
+  const activity = standing && mobility === "seated" ? "Mostly seated" : standing && mobility === "mixed" ? "" : value.activity;
+  if (activity) {
+    updates.activity_level = activity;
     known.add("activity");
     steps.add("activity");
   }
@@ -503,8 +507,10 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   let level = data.activity_level;
   if (mobility === "seated" && !seated(level)) level = "Mostly seated";
   if (mobility === "mixed" && level !== "Bedridden") {
-    if (asked.includes("seat")) about.seatChoice = readSeatAnswer(text) || (notAnAnswer(text) ? "" : "seated");
-    else if (about.seatChoice && told && mobilityFromWords(text) === "seated") about.seatChoice = "seated";
+    if (!about.seatChoice && (asked.includes("seat") || asked.includes("activity"))) {
+      about.seatChoice = readSeatAnswer(text) || (!asked.includes("seat") || notAnAnswer(text) ? "" : "seated");
+    }
+    if (about.seatChoice && told && mobilityFromWords(text) === "seated") about.seatChoice = "seated";
     level = about.seatChoice === "standing" ? "Limited walking" : about.seatChoice === "seated" ? "Mostly seated" : "";
   }
   about.askSeat = mobility === "mixed" && level !== "Bedridden" && !about.seatChoice;
