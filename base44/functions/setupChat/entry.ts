@@ -86,7 +86,7 @@ const MISSING_TEXT: Record<string, string> = {
   risks: 'whether they have any of these, or none: ' + RISKS.join(', '),
   fitness: 'how they would describe their fitness: just starting out, light, medium, strong or athletic',
   severity: 'how much their conditions or pain affect their daily activities: not at all, a little, moderately or severely',
-  equipment: 'what exercise equipment they have, or none (a chair and a wall are always fine)',
+  equipment: 'what exercise equipment they have, for example resistance bands or dumbbells, or none (a chair and a wall are always fine). A wheelchair, cane or walker is not exercise equipment, so still ask',
   veteran: 'whether they have served in the military (ask plainly, for example "Have you served in the military?"; never mention benefits, perks or ads)',
   stats: 'their sex, height and weight, only if they want to share them (they may say no)',
 };
@@ -111,7 +111,7 @@ function systemPrompt(missing: string[], abilityIds: string[], voice: boolean) {
 YOUR TWO JOBS EACH TURN
 1. Read everything the person said in this chat into "updates" (fields below). Fill only what their words clearly say. Never guess. Leave out fields they did not talk about.
 2. Write "reply": a short, warm, natural message that asks about the next one or two items in STILL NEEDED below that their last message did not answer, in that order. STILL NEEDED was made before their last message, so first cross off everything that message answered. ${voice ? 'It is read out loud, so use one to three short spoken sentences and no lists.' : 'Use one to four short sentences. No lists.'}
-   - First, if they told you something new about their body or health, acknowledge it in a few kind words (for example "Thank you for telling me about your stroke."). Do not repeat it all back.
+   - First, if they told you something new about their body or health, acknowledge it in a few kind words (for example "Thank you for telling me about your stroke."). Do not repeat it all back. Otherwise go straight to the question: do not start every message with "Thanks" or their name.
    - Do not ask about anything they already answered, including in their last message. Use their own words when you ask.
    - Ask like a person would. For the "what they can do" questions, you may ask two or three in one natural question, and you may say the choices in plain words.
    - Never ask what their words already answer. If one arm barely moves or cannot move, push-ups are "None" and a plank is "Cannot"; if they cannot stand or walk without help, jogging is "Cannot" and stairs are "Less than 1". If they say their arms or hands are fine, strong or normal, give the top option for seated_arm_raise, seated_push, seated_grip and seated_lift. If they push a manual wheelchair through the day, seated_endurance is "15+ min". Someone who says they use a wheelchair full time, or cannot stand, is "Mostly seated": never ask how active they are. Fill those in "abilities" and do not ask them. Asking again about something they already told you makes people give up.
