@@ -3,7 +3,7 @@ import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronUp, Circle, PlayC
 import { Button } from "@/components/ui/button";
 import ExercisePicture from "@/components/workout/ExercisePicture";
 import ExerciseTimer from "@/components/workout/ExerciseTimer";
-import { exerciseCountText, instructionSteps } from "@/lib/workoutData";
+import { exerciseCountText, instructionSteps, shownName } from "@/lib/workoutData";
 
 /**
  * One exercise in the workout player.
@@ -51,7 +51,7 @@ export default function ExerciseCard({
           <StatusIcon className={`h-7 w-7 shrink-0 ${isCurrent || done ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium text-muted-foreground">Exercise {index + 1} of {total}</span>
-            <span className={`block text-lg font-semibold text-foreground ${skipped ? "line-through" : ""}`}>{exercise.name}</span>
+            <span className={`block text-lg font-semibold text-foreground ${skipped ? "line-through" : ""}`}>{shownName(exercise.name)}</span>
             {countText ? <span className="block text-base text-foreground">{countText}</span> : null}
             {exercise.added_by_you ? <span className="block text-sm font-medium text-foreground">Added by you</span> : null}
             <span className="mt-1 inline-block rounded-full border border-border bg-background px-2 py-0.5 text-sm font-semibold text-foreground">{statusText}</span>
@@ -64,7 +64,7 @@ export default function ExerciseCard({
 
       {expanded && (
         <div id={bodyId} className="space-y-4 border-t border-border px-4 pb-4 pt-4">
-          <ExercisePicture name={exercise.name} picture={picture} onShow={onShowPicture} onBroken={onPictureBroken} />
+          <ExercisePicture name={shownName(exercise.name)} picture={picture} onShow={onShowPicture} onBroken={onPictureBroken} />
 
           {timed ? (
             <ExerciseTimer

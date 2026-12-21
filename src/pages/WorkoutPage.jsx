@@ -11,7 +11,7 @@ import {
 import { useWorkoutAudio } from "@/hooks/useWorkoutAudio";
 import { useExerciseTimer, cuePoints } from "@/lib/useExerciseTimer";
 import { useExercisePictures } from "@/lib/useExercisePictures";
-import { clockTime, exercisePictureKey, formatDuration, parseWorkoutData, withTimeout } from "@/lib/workoutData";
+import { clockTime, exercisePictureKey, formatDuration, parseWorkoutData, shownName, withTimeout } from "@/lib/workoutData";
 import { commandsHelpLines, cooldownSpeechLines, countSentence, exerciseSpeechLines, warmupSpeechLines, welcomeLines } from "@/lib/workoutSpeech";
 import { playBeeps, vibrate } from "@/lib/workoutSignals";
 import { scrollBehavior } from "@/lib/motion";
@@ -341,7 +341,7 @@ export default function WorkoutPage() {
     timer.clear();
     let where = "You are back at the start of the workout.";
     if (typeof snapshot.current === "number" && exercises[snapshot.current]) {
-      where = `You are back on exercise ${snapshot.current + 1}: ${exercises[snapshot.current].name}.`;
+      where = `You are back on exercise ${snapshot.current + 1}: ${shownName(exercises[snapshot.current].name)}.`;
     } else if (snapshot.current === "end") {
       where = "You are back at the end of the workout.";
     }
@@ -991,7 +991,7 @@ export default function WorkoutPage() {
             <>
               <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
                 <Sunrise className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-                Warm-up{warmup.name ? `: ${warmup.name}` : ""}
+                Warm-up{warmup.name ? `: ${shownName(warmup.name)}` : ""}
               </h2>
               {warmup.duration_minutes ? <p className="mt-1 text-base font-medium text-foreground">About {formatDuration(warmup.duration_minutes * 60)}</p> : null}
               {warmup.instructions ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{warmup.instructions}</p> : null}
@@ -1045,7 +1045,7 @@ export default function WorkoutPage() {
         <div className={`mt-4 rounded-xl border-2 p-4 ${scrollClass} ${current === "end" ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
           <h2 ref={endHeadingRef} tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-foreground focus:outline-none">
             <Flag className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-            {cooldown ? `Cool-down${cooldown.name ? `: ${cooldown.name}` : ""}` : "All exercises are finished"}
+            {cooldown ? `Cool-down${cooldown.name ? `: ${shownName(cooldown.name)}` : ""}` : "All exercises are finished"}
           </h2>
           {cooldown && cooldown.duration_minutes ? <p className="mt-1 text-base font-medium text-foreground">About {formatDuration(cooldown.duration_minutes * 60)}</p> : null}
           {cooldown && cooldown.instructions ? <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{cooldown.instructions}</p> : null}

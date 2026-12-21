@@ -4,7 +4,7 @@
 // Rule: for an exercise the coach says only the name, the count or time,
 // the steps and the safety note. Internal tag names are never spoken.
 
-import { exerciseCountText, formatDuration, instructionSteps, plainWords } from "./workoutData.js";
+import { exerciseCountText, formatDuration, instructionSteps, plainWords, shownName } from "./workoutData.js";
 
 const MAX_LINE = 170;
 
@@ -64,7 +64,7 @@ export function exerciseSpeechLines(ex, index, total, options) {
   const opts = options || {};
   if (!ex) return [];
   const lines = [];
-  lines.push(endSentence("Exercise " + (index + 1) + " of " + total + ": " + cleanForSpeech(ex.name)));
+  lines.push(endSentence("Exercise " + (index + 1) + " of " + total + ": " + cleanForSpeech(shownName(ex.name))));
   // The same words the screen shows for an exercise the person made themselves.
   if (ex.added_by_you) lines.push("You added this exercise yourself. It has not been checked against the limits in your profile.");
   const count = countSentence(ex);
@@ -115,7 +115,7 @@ export function warmupSpeechLines(warmup, options) {
   const opts = options || {};
   const lines = [];
   if (warmup) {
-    lines.push(endSentence("First, the warm-up" + (warmup.name ? ": " + cleanForSpeech(warmup.name) : "")));
+    lines.push(endSentence("First, the warm-up" + (warmup.name ? ": " + cleanForSpeech(shownName(warmup.name)) : "")));
     sectionLines(warmup).forEach((l) => lines.push(l));
   }
   lines.push(opts.voiceOn
@@ -129,7 +129,7 @@ export function cooldownSpeechLines(cooldown, options) {
   const opts = options || {};
   const lines = ["That was the last exercise."];
   if (cooldown) {
-    lines.push(endSentence("Now the cool-down" + (cooldown.name ? ": " + cleanForSpeech(cooldown.name) : "")));
+    lines.push(endSentence("Now the cool-down" + (cooldown.name ? ": " + cleanForSpeech(shownName(cooldown.name)) : "")));
     sectionLines(cooldown).forEach((l) => lines.push(l));
   }
   lines.push(opts.voiceOn

@@ -163,6 +163,16 @@ export function instructionSteps(instructions) {
     .filter(Boolean);
 }
 
+/**
+ * The name a person sees or hears. Library versions written for one group carry a short code
+ * in front ("STR: Heel Raise", "BAA: Sit to Stand"); the code means nothing to the person, so it
+ * is left off. The saved name, and the picture key below, keep it.
+ */
+export function shownName(name) {
+  const raw = text(name);
+  return raw.replace(/^[A-Z]{2,4}:\s+/, "").trim() || raw;
+}
+
 /** Key used to look up a saved picture for an exercise. */
 export function exercisePictureKey(name) {
   return text(name).toLowerCase().trim();
