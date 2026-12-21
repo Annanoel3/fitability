@@ -329,7 +329,7 @@ export default function CoachChat() {
     if (isTourCoachMessage && !isRetry && userText === "Sounds good!") {
       setMessages((prev) => [...prev, {
         role: "assistant",
-        content: "Perfect! Tell me any time how your workouts feel, and I'll keep it in mind for your future workouts. If your health or what you can do changes, please update your profile in Settings too."
+        content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
       }]);
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
