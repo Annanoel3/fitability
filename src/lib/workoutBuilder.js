@@ -195,6 +195,9 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   const needsGear = (ex.equipment_tags || []).some((e) => e !== "chair" && e !== "wall");
   if (!needsGear) s += 1;
   else if (ctx.floor >= 2 && !ctx.noPush) s += 2;
+  // Someone who said they own a treadmill or a standing frame expects to use it. Without this, the many
+  // plain walks and seated moves in the library crowd it out. Order only: never what is allowed.
+  if ((ex.equipment_tags || []).some((e) => e === "treadmill" || e === "standing_frame")) s += 4;
   // Someone who exercises standing, with steady balance and no low mobility, is not handed
   // seated work for the main part (it reads as too easy). Stretches and breathing are left alone.
   const canStand = !ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden");
