@@ -228,7 +228,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       }
       const value = readChatUpdates(answer.updates);
       const current = getData() || {};
-      const updates = { ...applyChat(value, current), ...addOwnWords(current, text) };
+      // The answer to the open question is kept whole as their own words; later, only longer messages.
+      const lastAsked = [...messagesRef.current].reverse().find((m) => m.role === "assistant");
+      const answersOpen = !!(lastAsked && lastAsked.content.includes(CHAT_OPEN_QUESTION));
+      const updates = { ...applyChat(value, current), ...addOwnWords(current, text, answersOpen ? 3 : 8) };
       onChange(updates);
       const after = getData() || {};
       const { missing: left, abilityIds: leftAbilities } = missingFor(after);
@@ -248,8 +251,15 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         replies.push(CHAT_DONE);
       } else {
         const reply = String(answer.reply || "").trim();
-        if (reply && !answer.done && !asksAnswered) replies.push(reply);
+        const useAi = reply && !answer.done && !asksAnswered;
+        if (useAi) replies.push(reply);
         else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
+        // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
+        const asksEquipment = useAi ? asks.includes("equipment") : left[0] === "equipment";
+        if (asksEquipment) {
+          const latest = getData() || {};
+          onChange({ _about: { ...(latest._about || {}), equipAsked: true } });
+        }
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
       if (onSaveProgress) onSaveProgress();
