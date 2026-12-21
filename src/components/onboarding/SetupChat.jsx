@@ -290,7 +290,12 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         const reply = String(answer.reply || "").trim();
         const useAi = reply && !answer.done && !asksAnswered;
         if (useAi) replies.push(reply);
-        else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
+        else {
+          // Two short questions go together, as the AI would ask them, so this never adds a turn.
+          const SHORT = ["fitness", "severity", "equipment", "veteran", "stats"];
+          const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
+          replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after) + pair);
+        }
         // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
