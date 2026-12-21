@@ -72,9 +72,12 @@ function fixedQuestion(key, data) {
     }
     case "abilities": {
       const answered = data.current_abilities || {};
-      const q = activeAbilityChecklist(data).filter((item) => !item.options.includes(answered[item.id]))
-        .sort((a, b) => abilityRank(a.id) - abilityRank(b.id))[0];
-      return q ? `${q.question} For example: ${q.options.join(", ")}.` : "";
+      // Two at a time, safety ones first, the way the AI asks them, so this never adds turns.
+      const open = activeAbilityChecklist(data).filter((item) => !item.options.includes(answered[item.id]))
+        .sort((a, b) => abilityRank(a.id) - abilityRank(b.id)).slice(0, 2);
+      if (!open.length) return "";
+      if (open.length === 1) return `${open[0].question} For example: ${open[0].options.join(", ")}.`;
+      return `Two quick ones. ${open[0].question} And ${open[1].question.charAt(0).toLowerCase()}${open[1].question.slice(1)}`;
     }
     case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
     case "severity": return "How much do your conditions or pain affect your daily activities: not at all, a little, moderately or severely?";
