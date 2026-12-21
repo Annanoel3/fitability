@@ -136,19 +136,20 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => toggleType(t.id)}
-                    className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${
+                    className={`relative flex flex-col items-start gap-1.5 p-3 pr-9 rounded-xl border-2 text-left transition-all ${
                       selected
                         ? "border-primary bg-primary/10 text-foreground"
                         : "border-border bg-background text-muted-foreground hover:border-primary/40"
                     } ${t.id === "mixed" ? "col-span-2" : ""}`}
                   >
                     <Icon className={`w-5 h-5 flex-shrink-0 ${selected ? "text-primary" : ""}`} aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
+                    {/* Icon above the words, so the words get the whole width and never break in the middle. */}
+                    <div className="min-w-0 w-full">
                       <div className={`text-sm font-semibold ${selected ? "text-foreground" : ""}`}>{t.label}</div>
                       <div className="text-xs text-muted-foreground">{t.desc}</div>
                     </div>
                     {/* A tick as well as the colour, so the choice does not depend on colour alone. */}
-                    {selected && <Check className="w-5 h-5 flex-shrink-0 text-primary" aria-hidden="true" />}
+                    {selected && <Check className="absolute top-2.5 right-2.5 w-5 h-5 text-primary" aria-hidden="true" />}
                   </button>
                 );
               })}
