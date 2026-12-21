@@ -130,6 +130,10 @@ export default function CoachChat() {
   const [tourStep, setTourStep] = useState(null);
   // The tour's "Sounds good!" was sent: the arrow and the glow on Send go away.
   const [tourSent, setTourSent] = useState(false);
+  // Tour demo: typing dots show for a moment before the Coach's reply, so the reply isn't missed.
+  const [tourTyping, setTourTyping] = useState(false);
+  const tourTimersRef = useRef([]);
+  useEffect(() => () => tourTimersRef.current.forEach(clearTimeout), []);
   const [textareaHeight, setTextareaHeight] = useState(44);
   const [notice, setNotice] = useState(null); // { text, canRetry?, needsSignIn? }
   const [retryText, setRetryText] = useState(null);
@@ -256,6 +260,7 @@ export default function CoachChat() {
   useEffect(() => {
     if (!isTourCoachMessage) return;
     setTourSent(false);
+    setTourTyping(false);
     setMessages((prev) => (prev.some((m) => m.tourDemo) ? prev.filter((m) => !m.tourDemo) : prev));
     const full = "Sounds good!";
     setInput("");
@@ -338,16 +343,21 @@ export default function CoachChat() {
       setTourSent(true);
       setMessages((prev) => {
         const last = prev[prev.length - 1];
-        const head = last && last.role === "user" && last.content === userText ? [...prev.slice(0, -1), { ...last, tourDemo: true }] : prev;
-        return [...head, {
+        return last && last.role === "user" && last.content === userText ? [...prev.slice(0, -1), { ...last, tourDemo: true }] : prev;
+      });
+      // The Coach "types" for a moment first, so the reply doesn't appear before anyone looks.
+      setTourTyping(true);
+      tourTimersRef.current.push(setTimeout(() => {
+        setTourTyping(false);
+        setMessages((prev) => [...prev, {
           role: "assistant",
           tourDemo: true,
           content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
-        }];
-      });
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
-      }, 4000);
+        }]);
+        tourTimersRef.current.push(setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
+        }, 4000));
+      }, 1000));
       return;
     }
 
@@ -462,6 +472,19 @@ export default function CoachChat() {
           <MessageBubble key={i} message={msg} />
           )}
         </div>
+
+        {tourTyping &&
+        <div role="status" aria-label="Your coach is writing" className="flex items-end gap-2 mt-3">
+            <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0" aria-hidden="true">
+              <Bot className="w-4 h-4 text-primary" />
+            </div>
+            <div className="bg-card border border-border rounded-2xl px-4 py-3 flex gap-1.5" aria-hidden="true">
+              <span className="w-2 h-2 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: "0ms" }} />
+              <span className="w-2 h-2 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: "150ms" }} />
+              <span className="w-2 h-2 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: "300ms" }} />
+            </div>
+          </div>
+        }
 
         {(sending || !ready) &&
         <div role="status" className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
