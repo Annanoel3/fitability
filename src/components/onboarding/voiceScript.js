@@ -29,6 +29,7 @@ import {
   applyAbout,
   aboutSummary,
   zonesNeedingPain,
+  addOwnWords,
 } from "@/components/onboarding/aboutYou";
 
 /* ───────────────────────── text helpers ───────────────────────── */
