@@ -7,28 +7,32 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 180 20% 99%;
+    /* Warm tinted page, so the white cards stand out from it. */
+    --background: 36 45% 94%;
     --foreground: 210 25% 15%;
     --card: 0 0% 100%;
     --card-foreground: 210 25% 15%;
     --popover: 0 0% 100%;
     --popover-foreground: 210 25% 15%;
-    /* Contrast: white text on this teal is 5.1:1 (the earlier 174 58% 39% was 3.3:1, below the 4.5:1 needed for text). */
-    --primary: 174 60% 30%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 174 30% 95%;
-    --secondary-foreground: 174 58% 25%;
-    --muted: 210 15% 96%;
-    --muted-foreground: 210 10% 45%;
+    /* Sunburst orange-yellow. Text and icons ON it are near-black (9:1).
+       Orange as a text, border or ring colour on white uses --primary-strong (6:1), because the
+       bright orange itself is only 2:1 on white. */
+    --primary: 38 95% 54%;
+    --primary-foreground: 222 47% 11%;
+    --primary-strong: 28 90% 32%;
+    --secondary: 40 90% 92%;
+    --secondary-foreground: 28 85% 25%;
+    --muted: 36 30% 95%;
+    --muted-foreground: 215 14% 38%;
     --accent: 32 90% 55%;
     /* Contrast: dark text on the orange is 6.6:1 (white text on it was 2.3:1). */
     --accent-foreground: 210 25% 15%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 210 15% 90%;
-    --input: 210 15% 90%;
-    --ring: 174 60% 30%;
-    --chart-1: 174 58% 39%;
+    --border: 30 18% 80%;
+    --input: 30 18% 76%;
+    --ring: 28 90% 32%;
+    --chart-1: 38 95% 54%;
     --chart-2: 32 90% 55%;
     --chart-3: 210 60% 50%;
     --chart-4: 150 50% 45%;
@@ -38,14 +42,14 @@
     --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --sidebar-background: 174 30% 97%;
+    --sidebar-background: 36 45% 96%;
     --sidebar-foreground: 210 25% 20%;
-    --sidebar-primary: 174 60% 30%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 174 25% 93%;
-    --sidebar-accent-foreground: 174 58% 25%;
-    --sidebar-border: 210 15% 90%;
-    --sidebar-ring: 174 60% 30%;
+    --sidebar-primary: 38 95% 54%;
+    --sidebar-primary-foreground: 222 47% 11%;
+    --sidebar-accent: 40 90% 92%;
+    --sidebar-accent-foreground: 28 85% 25%;
+    --sidebar-border: 30 18% 80%;
+    --sidebar-ring: 28 90% 32%;
   }
 
   .dark {
@@ -56,11 +60,12 @@
     --card-foreground: 210 15% 95%;
     --popover: 210 25% 11%;
     --popover-foreground: 210 15% 95%;
-    --primary: 174 58% 45%;
-    /* Contrast: dark text on this teal is 7.3:1 (white text on it was 2.5:1). */
+    /* Sunburst with dark text on it (9.6:1); as text on the dark page it reads at 10:1. */
+    --primary: 38 95% 56%;
     --primary-foreground: 210 25% 8%;
-    --secondary: 174 20% 18%;
-    --secondary-foreground: 174 40% 80%;
+    --primary-strong: 38 95% 62%;
+    --secondary: 30 25% 18%;
+    --secondary-foreground: 38 90% 78%;
     --muted: 210 15% 15%;
     --muted-foreground: 210 10% 55%;
     --accent: 32 90% 55%;
@@ -69,20 +74,20 @@
     --destructive-foreground: 0 0% 98%;
     --border: 210 15% 18%;
     --input: 210 15% 18%;
-    --ring: 174 58% 45%;
-    --chart-1: 174 58% 45%;
+    --ring: 38 95% 62%;
+    --chart-1: 38 95% 56%;
     --chart-2: 32 90% 60%;
     --chart-3: 210 60% 55%;
     --chart-4: 150 50% 50%;
     --chart-5: 280 50% 60%;
     --sidebar-background: 210 25% 10%;
     --sidebar-foreground: 210 15% 90%;
-    --sidebar-primary: 174 58% 45%;
+    --sidebar-primary: 38 95% 56%;
     --sidebar-primary-foreground: 210 25% 8%;
     --sidebar-accent: 210 20% 15%;
-    --sidebar-accent-foreground: 174 40% 80%;
+    --sidebar-accent-foreground: 38 90% 78%;
     --sidebar-border: 210 15% 18%;
-    --sidebar-ring: 174 58% 45%;
+    --sidebar-ring: 38 95% 62%;
   }
 
   /*
@@ -99,8 +104,9 @@
     --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
-    --primary: 174 100% 16%;
+    --primary: 28 100% 24%;
     --primary-foreground: 0 0% 100%;
+    --primary-strong: 28 100% 24%;
     --secondary: 0 0% 92%;
     --secondary-foreground: 0 0% 0%;
     --muted: 0 0% 94%;
@@ -112,14 +118,14 @@
     --border: 0 0% 0%;
     --input: 0 0% 0%;
     --ring: 220 100% 35%;
-    --chart-1: 174 100% 16%;
+    --chart-1: 28 100% 24%;
     --chart-2: 25 100% 22%;
     --chart-3: 220 100% 30%;
     --chart-4: 140 100% 17%;
     --chart-5: 280 80% 30%;
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 0%;
-    --sidebar-primary: 174 100% 16%;
+    --sidebar-primary: 28 100% 24%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 92%;
     --sidebar-accent-foreground: 0 0% 0%;
@@ -134,8 +140,9 @@
     --card-foreground: 0 0% 100%;
     --popover: 0 0% 4%;
     --popover-foreground: 0 0% 100%;
-    --primary: 174 75% 60%;
+    --primary: 38 100% 62%;
     --primary-foreground: 0 0% 0%;
+    --primary-strong: 38 100% 62%;
     --secondary: 0 0% 14%;
     --secondary-foreground: 0 0% 100%;
     --muted: 0 0% 12%;
@@ -147,14 +154,14 @@
     --border: 0 0% 85%;
     --input: 0 0% 85%;
     --ring: 55 100% 60%;
-    --chart-1: 174 75% 60%;
+    --chart-1: 38 100% 62%;
     --chart-2: 40 100% 60%;
     --chart-3: 205 100% 70%;
     --chart-4: 130 70% 65%;
     --chart-5: 285 100% 80%;
     --sidebar-background: 0 0% 0%;
     --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 174 75% 60%;
+    --sidebar-primary: 38 100% 62%;
     --sidebar-primary-foreground: 0 0% 0%;
     --sidebar-accent: 0 0% 14%;
     --sidebar-accent-foreground: 0 0% 100%;
@@ -224,16 +231,48 @@ html[data-text-size="xlarge"] {
 }
 
 /*
- * Guided tour: the colour of the outline around the button the tour points at
- * (and of the name of the highlighted navigation button).
- * The tour's light violet shows well on dark backgrounds but is too faint on white,
- * so light mode uses the darker violet of the tour's own buttons. Each value has a
- * contrast of at least 4.5:1 against the page it is drawn on.
+ * Guided tour: deep navy for the tour's buttons, its DEMO MODE tag, the outline around the
+ * button the tour points at, the name of the highlighted menu button and the bouncing arrows.
+ * Navy goes with the sunburst orange. White text on the navy buttons is 10:1 (8.7:1 in dark
+ * mode). The outline and arrows use the navy on light pages and a light blue on dark pages,
+ * each at least 9:1 against the page.
  */
-:root { --tour-glow: #6d28d9; }
-.dark { --tour-glow: #c4b5fd; }
-.high-contrast { --tour-glow: #4c1d95; }
-.dark.high-contrast { --tour-glow: #ddd6fe; }
+:root {
+  --tour-navy: #1e3a8a;
+  --tour-navy-hover: #172554;
+  --tour-navy-glow: rgba(30, 58, 138, 0.35);
+  --tour-glow: #1e3a8a;
+}
+.dark {
+  --tour-navy: #1e40af;
+  --tour-navy-hover: #1e3a8a;
+  --tour-navy-glow: rgba(147, 197, 253, 0.4);
+  --tour-glow: #93c5fd;
+}
+.high-contrast { --tour-glow: #172554; --tour-navy: #172554; }
+.dark.high-contrast { --tour-glow: #bfdbfe; }
+.tour-arrow-icon {
+  color: var(--tour-glow);
+  filter: drop-shadow(0 0 8px var(--tour-navy-glow));
+}
+/* The demo's pressed button ("Got it!", "Saved") */
+.tour-done-btn,
+.tour-done-btn:hover {
+  background-color: var(--tour-navy) !important;
+  color: #ffffff !important;
+}
+
+/*
+ * Clearer sections (light mode): white cards with a defined edge and a soft shadow on the
+ * tinted page, and bolder section titles.
+ */
+:root:not(.dark):not(.high-contrast) .bg-card.border {
+  box-shadow: 0 1px 3px rgba(80, 50, 10, 0.08), 0 1px 2px rgba(80, 50, 10, 0.04);
+}
+main h2:not(.sr-only),
+main h3.font-semibold {
+  font-weight: 700;
+}
 
 /* High contrast: placeholder text keeps full strength. */
 .high-contrast ::placeholder {
