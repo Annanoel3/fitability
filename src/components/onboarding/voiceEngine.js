@@ -178,16 +178,18 @@ export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameB
   };
 
   const done = [];
+  let askedAny = false;
   if (cameBack) {
     // "Go back" from the next step lands on this step's last question that is asked.
     const asked = buildParts(stepKey, io.getData()).filter((p) => !answered(p));
-    if (!asked.length) return "back"; // nothing is asked here: go back one more step
+    if (!asked.length) return isFirstStep ? "advance" : "back"; // nothing is asked here: go back one more step
     asked.slice(0, -1).forEach((p) => done.push(p.id));
   }
 
   for (;;) {
     const part = buildParts(stepKey, io.getData()).find((p) => !done.includes(p.id) && !answered(p));
     if (!part) break;
+    askedAny = true;
     const result = await askPart(io, part);
     if (result === "cancelled") return "cancelled";
     if (result === "type") {
@@ -215,7 +217,8 @@ export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameB
   if (isLastStep) {
     await io.say(lastLine || VOICE_LINES.lastQuestion);
     if (!io.alive()) return "cancelled";
-  } else {
+  } else if (askedAny) {
+    // A step whose questions were all answered already moves on quietly.
     io.chime();
   }
   return "advance";
