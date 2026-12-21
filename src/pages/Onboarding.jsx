@@ -15,6 +15,9 @@ import StepRiskFactors from "@/components/onboarding/StepRiskFactors";
 import StepVeteran from "@/components/onboarding/StepVeteran";
 import StepEquipment from "@/components/onboarding/StepEquipment";
 import VoiceOnboarding from "@/components/onboarding/VoiceOnboarding";
+import StepAboutYou from "@/components/onboarding/StepAboutYou";
+import SetupChat from "@/components/onboarding/SetupChat";
+import { buildAboutRequest, readAboutAnswer, applyAbout } from "@/components/onboarding/aboutYou";
 import {
   STEP_KEYS,
   EDIT_STEP_KEYS,
@@ -36,6 +39,7 @@ import {
 const STEP_META = {
   veteran: { label: "Veteran", component: StepVeteran },
   basic: { label: "About You", component: StepBasicInfo },
+  about: { label: "In Your Words", component: StepAboutYou },
   goals: { label: "Goals", component: StepGoals },
   activity: { label: "Activity", component: StepActivityLevel },
   disabilities: { label: "Body Map", component: StepBodyMap },
@@ -66,7 +70,8 @@ export default function Onboarding() {
   // ?edit=all | goals | health comes from Settings. Read once when the page opens.
   const requestedEdit = useMemo(() => readEditMode(window.location.search), []);
 
-  const [phase, setPhase] = useState("loading"); // loading | error | resume | steps
+  const [phase, setPhase] = useState("loading"); // loading | error | resume | chat | steps
+  const [resumeChat, setResumeChat] = useState(false); // the half-finished setup was the chat
   const [editMode, setEditMode] = useState(null); // null = first-time onboarding
   const [step, setStep] = useState(0);
   const [data, setData] = useState({});
@@ -93,6 +98,7 @@ export default function Onboarding() {
   const pendingSyncRef = useRef(false);
   const finishingRef = useRef(false);
   const lastDetectTextRef = useRef("");
+  const lastAboutRef = useRef(""); // the "in your own words" text that was last read into the steps
   const detectingRef = useRef(false);
   const voiceModeRef = useRef(false);
   const bodyMapRef = useRef(null);
@@ -187,12 +193,16 @@ export default function Onboarding() {
       clearDraft(userId);
     }
     profileIdRef.current = profile ? profile.id : null;
+    lastAboutRef.current = typeof form.about_me === "string" ? form.about_me.trim() : "";
     dataRef.current = form;
     setData(form);
     setEditMode(null);
     setStep(0);
     setSavedStep(resumeAt);
-    setPhase(hasSaved ? "resume" : "steps");
+    // A setup that has not reached the step-by-step screens goes back to the chat.
+    const wasChat = draftFits && !serverIsAhead ? draft.phase === "chat" : resumeAt === 0;
+    setResumeChat(wasChat);
+    setPhase(hasSaved ? "resume" : "chat");
   }, [userId, requestedEdit, navigate]);
 
   useEffect(() => {
@@ -219,10 +229,11 @@ export default function Onboarding() {
   // Keep the answers on the device as they change, so nothing typed is lost if the
   // network fails or the app closes. The draft is removed after a good save or Cancel.
   useEffect(() => {
-    if (phase !== "steps" || !dirtyRef.current || !userId) return;
+    if ((phase !== "steps" && phase !== "chat") || !dirtyRef.current || !userId) return;
     writeDraft(userId, {
       mode: editMode || "new",
       profileId: profileIdRef.current,
+      phase,
       step,
       data,
     });
@@ -354,6 +365,24 @@ export default function Onboarding() {
     }
   }, [handleChange]);
 
+  // "In your own words": one AI call reads what was written and fills in the later steps.
+  // Runs only when the text changed. If it fails, setup carries on and the steps are answered by hand.
+  const readAboutText = useCallback(async () => {
+    const text = typeof dataRef.current.about_me === "string" ? dataRef.current.about_me.trim() : "";
+    if (!text || text === lastAboutRef.current) return;
+    try {
+      const req = buildAboutRequest(text);
+      const res = await withTimeout(base44.functions.invoke("openaiChat", req), 35000);
+      const value = readAboutAnswer(res && res.data);
+      if (value) {
+        handleChange(applyAbout(value, dataRef.current));
+        lastAboutRef.current = text;
+      }
+    } catch (e) {
+      console.error("Reading the own-words answer failed (continuing without it):", e);
+    }
+  }, [handleChange]);
+
   const goNext = useCallback(async () => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -362,7 +391,8 @@ export default function Onboarding() {
     const index = stepIndexRef.current;
     const key = keys[index];
     try {
-      if (key === "limitations") await runDetection(true);
+      if (key === "about") await readAboutText();
+      else if (key === "limitations") await runDetection(true);
       else if (key === "risk") await runDetection(false);
     } finally {
       busyRef.current = false;
@@ -372,7 +402,7 @@ export default function Onboarding() {
         setBusy("");
       }
     }
-  }, [runDetection, queueProgressSave]);
+  }, [runDetection, readAboutText, queueProgressSave]);
 
   const finish = useCallback(async () => {
     if (busyRef.current) return;
@@ -437,12 +467,13 @@ export default function Onboarding() {
       pendingSyncRef.current = false;
       dirtyRef.current = false;
       lastDetectTextRef.current = "";
+      lastAboutRef.current = "";
       clearDraft(userId);
       dataRef.current = {};
       setData({});
       setStep(0);
       setConfirmStartOver(false);
-      setPhase("steps");
+      setPhase("chat");
     } catch (e) {
       console.error("Start over failed:", e);
       setStartOverError("Your saved answers could not be deleted. Check your internet connection, then tap the button again.");
@@ -491,6 +522,17 @@ export default function Onboarding() {
   }, []);
 
   const getData = useCallback(() => dataRef.current, []);
+
+  // From the chat: carry on with the step-by-step screens at the first one that still needs an answer.
+  const goStepByStep = useCallback(() => {
+    const d = dataRef.current;
+    lastAboutRef.current = typeof d.about_me === "string" ? d.about_me.trim() : "";
+    const open = STEP_KEYS.findIndex((key) => stepProblem(key, d));
+    setStep(open === -1 ? STEP_KEYS.length - 1 : open);
+    setPhase("steps");
+  }, []);
+
+  const saveChatProgress = useCallback(() => queueProgressSave(0), [queueProgressSave]);
 
   /* ───────────── screens ───────────── */
 
@@ -573,6 +615,21 @@ export default function Onboarding() {
           )}
         </div>
       </div>
+    );
+  }
+
+  if (phase === "chat") {
+    return (
+      <SetupChat
+        getData={getData}
+        onChange={handleChange}
+        onSaveProgress={saveChatProgress}
+        onFinish={finish}
+        onStepByStep={goStepByStep}
+        onVoiceModeChange={handleVoiceMode}
+        saving={busy === "save"}
+        saveError={saveError}
+      />
     );
   }
 
