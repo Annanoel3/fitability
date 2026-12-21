@@ -8,7 +8,7 @@
 //    workout without it, so the person always gets one.
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
-import { exerciseAllowed, audienceKeysFor, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
+import { exerciseAllowed, audienceKeysFor, audienceOf, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
 import { oneSided } from "./recovery.js";
 
 const TYPE_CATEGORIES = {
@@ -165,7 +165,7 @@ function scoreExercise(ex, ctx, goals, level, recent) {
     && !ctx.capability.has("low_mobility") && !ctx.capability.has("seated_only");
   if (canStand && steady && (ex.position === "Seated" || ex.position === "Wheelchair")
     && ["Strength", "Cardio", "Balance"].includes(ex.category)) s -= 3;
-  if ((ex.audience || []).length > 0) s += 1; // a version written for this person's group
+  if (audienceOf(ex).length > 0) s += 1; // a version written for this person's group
   if (ex.is_custom) s += 1;
   return s;
 }
