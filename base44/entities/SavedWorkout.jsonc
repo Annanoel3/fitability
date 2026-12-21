@@ -1,54 +1,56 @@
 {
   "name": "SavedWorkout",
-  "type": "object",
-  "rls": {
-    "create": true,
-    "read": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
-      "created_by_id": "{{user.id}}"
-    },
-    "delete": {
-      "created_by_id": "{{user.id}}"
-    }
-  },
   "properties": {
-    "title": {
-      "type": "string",
-      "description": "Workout title"
-    },
     "description": {
       "type": "string"
     },
-    "plan_type": {
-      "type": "string",
-      "enum": [
-        "Custom"
-      ]
-    },
-    "exercises": {
-      "type": "string",
-      "description": "JSON stringified exercise list"
-    },
-    "total_duration_minutes": {
-      "type": "number"
-    },
     "difficulty_level": {
-      "type": "string",
       "enum": [
         "Gentle",
         "Easy",
         "Moderate",
         "Challenging"
-      ]
+      ],
+      "type": "string"
+    },
+    "exercises": {
+      "description": "JSON stringified exercise list",
+      "type": "string"
+    },
+    "plan_type": {
+      "enum": [
+        "Custom"
+      ],
+      "type": "string"
+    },
+    "title": {
+      "description": "Workout title",
+      "type": "string"
+    },
+    "total_duration_minutes": {
+      "type": "number"
     },
     "workout_data": {
-      "type": "string",
-      "description": "Full JSON workout data"
+      "description": "Full JSON workout data",
+      "type": "string"
     }
   },
   "required": [
     "title"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    }
+  },
+  "type": "object"
 }
