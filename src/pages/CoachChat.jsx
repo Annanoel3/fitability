@@ -327,6 +327,8 @@ export default function CoachChat() {
     // Guided tour step: the tour types this exact message itself (the box is locked), so the
     // fixed tour reply is shown here on the page. Every message a person writes goes to the coach.
     if (isTourCoachMessage && !isRetry && userText === "Sounds good!") {
+      // The tour hides its bar while the reply shows, so nothing covers it.
+      window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
       setMessages((prev) => [...prev, {
         role: "assistant",
         content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
