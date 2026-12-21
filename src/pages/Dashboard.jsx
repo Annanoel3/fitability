@@ -383,7 +383,7 @@ export default function Dashboard() {
               variant={tourStep === "workout" ? "default" : "outline"}
               className="w-full h-12"
             >
-              <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" /> {hasTodaysWorkout ? "Make another workout" : "Choose today's workout"}
+              <Sparkles className="w-4 h-4 mr-2" aria-hidden="true" /> Make a workout
             </Button>
           )}
           {!hasTodaysWorkout && !todayCheckin && tourStep !== "workout" && (
