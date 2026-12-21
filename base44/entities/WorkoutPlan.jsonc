@@ -120,6 +120,19 @@
     "user_feedback": {
       "type": "string",
       "description": "Raw voice or text feedback from user after workout"
+    },
+    "felt": {
+      "type": "string",
+      "enum": [
+        "too_easy",
+        "about_right",
+        "too_hard"
+      ],
+      "description": "How the workout felt, picked after the workout"
+    },
+    "hurt": {
+      "type": "boolean",
+      "description": "The person said something hurt during the workout"
     }
   },
   "required": [
