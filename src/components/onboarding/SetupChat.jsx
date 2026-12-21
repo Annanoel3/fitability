@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Mic, Keyboard, Send, Heart } from "lucide-react";
-import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError, SPEECH_SERVICE_PROBLEM } from "@/lib/speechEngine";
+import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError } from "@/lib/speechEngine";
 import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 import { readVoiceChoice, storeVoiceChoice } from "@/lib/voiceChoice";
 import { vibrate } from "@/lib/workoutSignals";
@@ -40,6 +40,12 @@ const CHAT_SAFETY_QUESTION =
   "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active?";
 const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connection, then send your message again.";
+// The AI behind the chat and the voice answers is down (it answered with an error, for example when
+// the OpenAI credit has run out). The step-by-step screens need neither, so people are sent there.
+const CHAT_DOWN = "The setup chat isn't working right now. Tap Answer step by step instead, at the bottom of the screen, or try again in a little while.";
+const SPEECH_SERVICE_PROBLEM =
+  "Voice answers aren't working right now. It's not you or your microphone. Tap Answer step by step instead, at the bottom of the screen, or try again in a little while.";
+const ASK_DOWN = "Voice answers aren't working right now. It's not you or your microphone. Tap Type to carry on.";
 const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
 const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
 export const ASK_TALK_OR_TYPE =
@@ -317,10 +323,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         setLimitReached(true);
         setProblem(LIMIT_PROBLEM);
       } else {
-        setProblem(NETWORK_PROBLEM);
+        setProblem(status >= 500 ? CHAT_DOWN : NETWORK_PROBLEM);
         if (!voiceRef.current) setInput(text);
       }
-      if (voiceRef.current) setVoicePaused(status === 429 ? LIMIT_PROBLEM : NETWORK_PROBLEM);
+      if (voiceRef.current) setVoicePaused(status === 429 ? LIMIT_PROBLEM : status >= 500 ? CHAT_DOWN : NETWORK_PROBLEM);
     } finally {
       busyRef.current = false;
       if (mountedRef.current) {
@@ -486,7 +492,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           if (isSpeechServiceError(e)) {
             if (!live()) return;
             setAskState("down");
-            await speakText(forSpeech(SPEECH_SERVICE_PROBLEM));
+            await speakText(forSpeech(ASK_DOWN));
             return;
           }
         }
@@ -538,7 +544,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
               I can read my questions out loud and you answer by speaking, or you can type. Everything is also shown as text. You can switch at any time.
             </p>
             <p role="status" className="text-sm font-semibold text-primary mb-3 min-h-5">
-              {askState === "listening" ? "Listening… say talk or type." : askState === "thinking" ? "One moment…" : askState === "down" ? SPEECH_SERVICE_PROBLEM : ""}
+              {askState === "listening" ? "Listening… say talk or type." : askState === "thinking" ? "One moment…" : askState === "down" ? ASK_DOWN : ""}
             </p>
             <div className="flex gap-3">
               <button ref={promptYesRef} type="button" onClick={startVoice} className="flex-1 min-h-11 py-3 rounded-xl bg-primary text-primary-foreground font-semibold">
