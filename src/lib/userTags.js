@@ -377,6 +377,9 @@ export function buildUserTags(profile) {
     addC("bed_friendly", "low_mobility");
   } else if (activity === "Wheelchair user" || p.fitness_mode === "Wheelchair") {
     conditions.add("wheelchair_user");
+  } else if (activity === "Mostly seated" && Array.isArray(p.equipment) && p.equipment.includes("wheelchair")) {
+    // The merged "Seated or wheelchair" choice, by someone who uses a wheelchair.
+    conditions.add("wheelchair_user");
   } else if (activity === "Mostly seated") {
     addR("cannot_stand", "no_floor", "no_high_impact");
     addC("seated_only", "low_mobility");
@@ -384,6 +387,27 @@ export function buildUserTags(profile) {
     addR("no_high_impact", "no_exhaustive");
     addC("low_mobility", "fall_prevention");
   }
+
+  // 4b. One side of the body affected (for example after a stroke), per arm and leg.
+  // "severe" (barely moves or cannot move) on one side means one working arm or leg, so
+  // exercises that need two are left out. Any affected side counts as stroke-type recovery.
+  const sides = (p.side_severity && typeof p.side_severity === "object") ? p.side_severity : {};
+  const levelOf = (side, part) => {
+    const s = sides[side];
+    return s && typeof s === "object" ? s[part] : undefined;
+  };
+  const affected = (v) => v === "mild" || v === "moderate" || v === "severe";
+  let anySide = false;
+  ["left", "right"].forEach((side) => {
+    const arm = levelOf(side, "arm");
+    const leg = levelOf(side, "leg");
+    if (affected(arm) || affected(leg)) anySide = true;
+    if (arm === "severe") addR("no_bilateral_arms");
+    if (leg === "severe") addR("single_leg_amputation", "balance_issues", "no_high_impact");
+    if (leg === "moderate") addR("balance_issues");
+  });
+  if (levelOf("left", "arm") === "severe" && levelOf("right", "arm") === "severe") addR("no_arms", "no_grip");
+  if (anySide) addC("stroke_recovery", "coordination", "fall_prevention");
 
   // 5. Ability answers (exact option strings from the onboarding questions).
   const ca = (p.current_abilities && typeof p.current_abilities === "object") ? p.current_abilities : {};
