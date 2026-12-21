@@ -32,6 +32,32 @@ const INTENSITY = {
 const LOW_ENERGY = /\b(low|exhausted|tired|bad|drained|very low)\b/i;
 const HARD_DAY = /\b(pain|rough|bad|struggling|sore|low)\b/i;
 
+// Today's check-in on Home ("How are you feeling today?"). Every answer counts:
+//   mood:   Great +1, Good 0, Fair -1, Bad -2, Severe pain -4
+//   energy: High +1, Medium 0, Low -2, Exhausted -3
+// The two are added up:
+//   +1 or more  "fuller":  feeling good, so amounts lean fuller (never past the safety caps or the level)
+//    0          "usual"
+//   -1          "lighter": same exercises, a bit less of each
+//   -2 or -3    "eased":   one level easier, one fewer exercise, noticeably less of each
+//   -4 or less  "rest":    two levels easier, two fewer exercises, much less of each
+const MOOD_SCORE = { great: 1, good: 0, fair: -1, bad: -2, "severe pain": -4 };
+const ENERGY_SCORE = { high: 1, medium: 0, low: -2, exhausted: -3 };
+
+export function checkinDay(checkin) {
+  const moodKey = String(checkin?.mood || "").trim().toLowerCase();
+  const energyKey = String(checkin?.energy || "").trim().toLowerCase();
+  // Older or free-text answers: fall back to reading the words.
+  const m = moodKey in MOOD_SCORE ? MOOD_SCORE[moodKey] : (moodKey && HARD_DAY.test(moodKey) ? -2 : 0);
+  const e = energyKey in ENERGY_SCORE ? ENERGY_SCORE[energyKey] : (energyKey && LOW_ENERGY.test(energyKey) ? -2 : 0);
+  const score = m + e;
+  if (score >= 1) return { kind: "fuller", amount: 1.2, levelDrop: 0, countDrop: 0 };
+  if (score === 0) return { kind: "usual", amount: 1, levelDrop: 0, countDrop: 0 };
+  if (score === -1) return { kind: "lighter", amount: 0.85, levelDrop: 0, countDrop: 0 };
+  if (score >= -3) return { kind: "eased", amount: 0.7, levelDrop: 1, countDrop: 1 };
+  return { kind: "rest", amount: 0.6, levelDrop: 2, countDrop: 2 };
+}
+
 function norm(name) {
   return String(name || "").toLowerCase().replace(/^[a-z]{1,8}:\s*/, "").replace(/\s+/g, " ").trim();
 }
@@ -104,15 +130,18 @@ function wantedCategories(prefs) {
 function intensityFor(prefs, checkin, ctx) {
   const key = INTENSITY[prefs?.intensity] ? prefs.intensity : "easy";
   let { maxRank, count } = INTENSITY[key];
-  const lowEnergy = LOW_ENERGY.test(String(checkin?.energy || ""));
-  const hardDay = HARD_DAY.test(String(checkin?.mood || ""));
-  if (lowEnergy || hardDay) { maxRank = Math.max(1, maxRank - 1); count = Math.max(3, count - 1); }
+  const day = checkinDay(checkin);
+  if (day.levelDrop) maxRank = Math.max(1, maxRank - day.levelDrop);
+  if (day.countDrop) count = Math.max(3, count - day.countDrop);
+  const easedForToday = day.levelDrop > 0;
   // Recent workouts felt too easy or too hard: one step up or down, never past the safety cap.
   const shift = Number(ctx.shift) || 0;
   if (shift <= -1) maxRank = Math.max(1, maxRank - 1);
-  else if (shift >= 2 && !lowEnergy && !hardDay) maxRank = Math.min(4, maxRank + 1);
+  else if (shift >= 2 && !easedForToday && day.kind !== "lighter") maxRank = Math.min(4, maxRank + 1);
   if (ctx.noPush) maxRank = Math.min(maxRank, 3);
-  return { key, maxRank, count, label: INTENSITY[key].label, easedForToday: lowEnergy || hardDay };
+  // "fuller" never applies to someone who must not be pushed, or on a Gentle session.
+  const amount = day.kind === "fuller" && (ctx.noPush || key === "gentle") ? 1 : day.amount;
+  return { key, maxRank, count, label: INTENSITY[key].label, easedForToday, day: { ...day, amount } };
 }
 
 const GOAL_HINTS = {
@@ -232,11 +261,15 @@ function dose(ex, ask, ctx, level) {
 
   let maxSets = veryLow ? 2 : 4;
   if (ctx.noPush) maxSets = Math.min(maxSets, Math.max(1, defSets));
+  const amount = level.day ? level.day.amount : 1;
   let sets = Number(ask?.sets) > 0 ? Math.round(Number(ask.sets)) : defSets;
   if (!(Number(ask?.sets) > 0)) {
     if (level.key === "gentle" || level.easedForToday) sets = Math.max(1, defSets - 1);
-    if (level.key === "challenging" && !ctx.noPush) sets = defSets + 1;
+    if (level.key === "challenging" && !ctx.noPush && amount >= 1) sets = defSets + 1;
   }
+  // The check-in is enforced on the AI's amounts too: on a lighter or eased day it never
+  // gives more sets than usual, and on an eased day one fewer.
+  if (amount < 1) sets = Math.min(sets, level.easedForToday ? Math.max(1, defSets - 1) : defSets);
   sets = clamp(sets, 1, maxSets);
 
   if (timed) {
@@ -244,13 +277,17 @@ function dose(ex, ask, ctx, level) {
     const maxSecs = ctx.noPush ? defSecs : (long ? Math.min(1800, defSecs * 2) : Math.min(120, Math.max(defSecs * 2, 30)));
     const minSecs = long ? 120 : Math.min(10, defSecs);
     let secs = Number(ask?.duration_seconds) > 0 ? Math.round(Number(ask.duration_seconds)) : defSecs;
-    if (!(Number(ask?.duration_seconds) > 0) && (level.key === "gentle" || level.easedForToday)) secs = Math.round(defSecs * 0.7);
+    if (!(Number(ask?.duration_seconds) > 0) && level.key === "gentle") secs = Math.round(defSecs * 0.7);
+    if (amount < 1) secs = Math.min(secs, Math.round(defSecs * amount));
+    else if (amount > 1 && !(Number(ask?.duration_seconds) > 0)) secs = Math.round(defSecs * amount);
     return { sets: long ? 1 : sets, reps: null, duration_seconds: clamp(secs, minSecs, maxSecs) };
   }
   const base = defReps || 10;
   const maxReps = ctx.noPush ? base : Math.min(30, Math.max(base * 2, 12));
   let reps = Number(ask?.reps) > 0 ? Math.round(Number(ask.reps)) : base;
-  if (!(Number(ask?.reps) > 0) && (level.key === "gentle" || level.easedForToday)) reps = Math.max(3, Math.round(base * 0.7));
+  if (!(Number(ask?.reps) > 0) && level.key === "gentle") reps = Math.max(3, Math.round(base * 0.7));
+  if (amount < 1) reps = Math.min(reps, Math.max(3, Math.round(base * amount)));
+  else if (amount > 1 && !(Number(ask?.reps) > 0)) reps = Math.round(base * amount);
   return { sets, reps: clamp(reps, Math.min(3, base), maxReps), duration_seconds: null };
 }
 
@@ -329,7 +366,11 @@ function assemble({ picks, pools, ctx, prefs, title, description, usedAi }) {
   const notes = [ownCount === 0
     ? "Every exercise comes from the checked library and fits the limits in your profile."
     : "The exercises from the library fit the limits in your profile. " + (ownCount === 1 ? "One exercise is" : ownCount + " exercises are") + " your own. Exercises you added yourself were not checked against your profile."];
-  if (level.easedForToday) notes.push("Today's session is lighter because of your check-in.");
+  const dayKind = level.day ? level.day.kind : (level.easedForToday ? "eased" : "usual");
+  if (dayKind === "rest") notes.push("Today's session is much lighter, with easier and fewer exercises, because of your check-in.");
+  else if (dayKind === "eased") notes.push("Today's session is lighter, with easier and fewer exercises, because of your check-in.");
+  else if (dayKind === "lighter") notes.push("The amounts are a little lower today because of your check-in.");
+  else if (dayKind === "fuller" && level.day.amount > 1) notes.push("You said you feel good today, so the amounts are a little fuller.");
   if (pools.widened) notes.push("There were not enough exercises of the type you chose that fit your profile, so other types were added.");
   return {
     title: (title || "").trim() || defaultTitle(prefs, level),
@@ -397,7 +438,14 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
     "Rules: serve their goals first; spread the work across different muscles; put easier ones first; do not pick two versions of the same movement.",
     ctx.noPush
       ? "Sets, reps and seconds: use the usual amounts shown or fewer. Never more."
-      : "Sets, reps and seconds: stay close to the usual amounts. A fit person asking for Moderate or Challenging can have up to double the usual reps and one more set. Use fewer on a low-energy or painful day.",
+      : "Sets, reps and seconds: stay close to the usual amounts. A fit person asking for Moderate or Challenging can have up to double the usual reps and one more set.",
+    {
+      fuller: "- Today's check-in: they feel good and have energy. Lean toward the fuller amounts allowed above.",
+      usual: "",
+      lighter: "- Today's check-in: a slightly harder day. Use a little less than the usual amounts.",
+      eased: "- Today's check-in: a hard day (pain or low energy). Use clearly less than the usual amounts and pick the easier exercises.",
+      rest: "- Today's check-in: a very hard day (bad pain or exhausted). Use much less than the usual amounts and pick the gentlest exercises.",
+    }[pools.level.day?.kind || "usual"] || "",
     "For an exercise shown in seconds, give duration_seconds and leave reps at 0. Otherwise give reps and leave duration_seconds at 0.",
     "Also write a short plain title (at most 6 words, no hype, no emoji) and one plain sentence describing the session.",
     "",
