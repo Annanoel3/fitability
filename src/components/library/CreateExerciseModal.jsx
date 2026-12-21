@@ -70,6 +70,8 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
   useEffect(() => {
     if (window.fitabilityTourStep !== "create_exercise") return;
     setTourFilling(true);
+    // The tour hides its bar while this form fills itself in, so nothing covers it.
+    window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
 
     // Helper: flash tap indicator on a field for 900ms
     const flashTap = (key, at) => setTimeout(() => {
