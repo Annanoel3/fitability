@@ -172,13 +172,13 @@ export default function CoachChat() {
   };
 
   useEffect(() => {
-    if (messages.length > 1 || sending) {
+    if (messages.length > 1 || sending || tourTyping) {
       setTimeout(() => {
         // Glides to the newest message, or jumps there when Reduce motion is on.
         messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
       }, 0);
     }
-  }, [messages, sending]);
+  }, [messages, sending, tourTyping]);
 
   useEffect(() => {
     // Listen for tour step changes — this is the reliable signal for the current tour step,
@@ -475,7 +475,7 @@ export default function CoachChat() {
 
         {tourTyping &&
         <div role="status" aria-label="Your coach is writing" className="flex items-end gap-2 mt-3">
-            <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0" aria-hidden="true">
+            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0" aria-hidden="true">
               <Bot className="w-4 h-4 text-primary" />
             </div>
             <div className="bg-card border border-border rounded-2xl px-4 py-3 flex gap-1.5" aria-hidden="true">
