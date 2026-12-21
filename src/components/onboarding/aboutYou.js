@@ -378,8 +378,11 @@ export function readChatUpdates(u) {
     });
   }
   const heightFt = intIn(src.height_ft, 1, 8);
+  const unmarkIn = Array.isArray(src.unmarked_zones) ? src.unmarked_zones : [];
   return {
     ...base,
+    // Areas marked earlier that their newest words show are fine ("just my lower back").
+    unmarked: ZONE_IDS.filter((id) => unmarkIn.includes(id) && !base.zones.includes(id)),
     name: name ? name.charAt(0).toUpperCase() + name.slice(1) : "",
     age: intIn(src.age, 1, 120),
     sex: SEX_VALUES.find((s) => s.toLowerCase() === str(src.sex).toLowerCase()) || "",
@@ -400,6 +403,24 @@ export function applyChat(v, cur) {
   const c = cur || {};
   const updates = applyAbout(v, c);
   const about = { ...updates._about };
+  const unmarked = Array.isArray(v.unmarked) ? v.unmarked : [];
+  if (unmarked.length) {
+    // A part with no detail ("my back") is marked in full until they say which part, so a
+    // correction has to be able to take the rest back off, or workouts stay too careful.
+    const before = Array.isArray(updates.marked_zones) ? updates.marked_zones : (Array.isArray(c.marked_zones) ? c.marked_zones : []);
+    const zones = before.filter((id) => ZONE_IDS.includes(id) && !unmarked.includes(id));
+    if (zones.length !== before.length) {
+      const descriptions = { ...(isObj(updates.zone_descriptions) ? updates.zone_descriptions : (isObj(c.zone_descriptions) ? c.zone_descriptions : {})) };
+      const pain = { ...(isObj(updates.pain_areas) ? updates.pain_areas : (isObj(c.pain_areas) ? c.pain_areas : {})) };
+      unmarked.forEach((id) => { delete descriptions[id]; delete pain[id]; });
+      updates.marked_zones = zones;
+      Object.assign(updates, deriveSideZones(zones));
+      updates.zone_descriptions = descriptions;
+      updates.pain_areas = pain;
+      updates.no_body_areas = zones.length === 0 && !descriptions._extra && !v.nothingWrong ? false : zones.length === 0 && !descriptions._extra;
+      about.painZones = (Array.isArray(about.painZones) ? about.painZones : []).filter((id) => !unmarked.includes(id));
+    }
+  }
   if (v.name) updates.display_name = v.name;
   if (v.age) updates.age = v.age;
   if (v.sex) updates.sex = v.sex;
