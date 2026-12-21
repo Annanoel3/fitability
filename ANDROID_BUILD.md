@@ -50,7 +50,7 @@ Run these in the project folder (PowerShell or Command Prompt):
 
 1. Get the latest code onto the PC (for example `git pull`).
 2. `npm install`
-3. `npm run build`
+3. `npm run build:android`
 4. `npx cap sync android`
 5. Open the `android` folder in Android Studio and wait for the Gradle sync to finish.
 6. For every upload after the first one, raise `versionCode` by one in
@@ -64,6 +64,41 @@ the new pages into the app.
 
 `npx cap sync` prints "@capacitor/core version doesn't match @capacitor/android
 version". ADHDone prints the same line. It is safe to ignore.
+
+`build:android` is `npm run build` plus one clean-up: it leaves the live-update
+files (`public/updates/`) out of the app, where they would only take up space.
+
+## Live updates (Android only)
+
+The Android app can get new pages without a new app build, the same way as
+Task Twin (the code is in `src/lib/liveUpdate.js`):
+
+1. In the Base44 sandbox (or on the PC): `npm run publish-update`. It builds the
+   pages, zips them, and writes `public/updates/bundle-<stamp>.zip` and
+   `public/updates/latest.json`.
+2. Publish in Base44. The two files are then at
+   `https://fitability.base44.app/updates/`.
+3. Each phone checks that address when the app opens, downloads the new pages
+   in the background, and switches to them the next time the app is opened from
+   scratch. Nobody is reloaded while using the app.
+
+What a live update can and can't do:
+
+- It can change anything in `src/` (pages, text, colors, tour, workouts logic).
+- It can't change native parts (plugins, permissions, the icon, the opening
+  screen, `capacitor.config.ts`, anything under `android/`). Those need a new
+  app build from Play.
+- When a native plugin is added or changed, raise `MIN_NATIVE` in
+  `scripts/publish-update.mjs` to that build's `versionCode`, so older phone apps
+  wait for the Play update instead of getting pages they can't run.
+- A new app build from Play always wins over an older live update.
+- If new pages fail to start within 10 seconds, the phone goes back to the pages
+  that came with the app and never tries that update again.
+- The iPhone app never uses live updates (Apple's review rule 2.5.2). iPhone
+  changes go through App Store builds only.
+
+The first app build with live updates is the first one that can receive them;
+phones on older builds keep their pages until they get that build from Play.
 
 ## App icon and opening screen
 
