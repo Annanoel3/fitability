@@ -340,8 +340,8 @@ export function matchActivity(text) {
   const s = canon(text);
   if (!s || words(s) > 4) return undefined; // longer answers go to the AI, which is told what each choice means
   if (/\bbed/.test(s)) return "Bedridden";
-  if (/wheel ?chair/.test(s)) return "Wheelchair user";
-  if (/\b(seated|sitting)\b/.test(s)) return "Mostly seated";
+  // "Seated or wheelchair" is one choice (merged Dec 20, 2026); its saved value is "Mostly seated".
+  if (/wheel ?chair|\b(seated|sitting)\b/.test(s)) return "Mostly seated";
   if (/\blimited\b/.test(s)) return "Limited walking";
   if (/\blight\b/.test(s)) return "Light activity";
   if (/\bmoderate/.test(s)) return "Moderate activity";
@@ -388,9 +388,9 @@ const SEX_VALUES = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const ACTIVITY_VALUES = ACTIVITY_LEVELS.map((l) => l.value);
 const ACTIVITY_RESULT = {
   "Bedridden": "Workouts will be done lying down or sitting up in bed.",
-  "Mostly seated": "Workouts will be done sitting.",
-  "Wheelchair user": "Workouts will be done sitting in your chair.",
+  "Mostly seated": "Workouts will be done sitting, in a chair or your wheelchair.",
 };
+const activityLabel = (value) => (ACTIVITY_LEVELS.find((l) => l.value === value) || {}).label || value;
 const int = (value, min, max) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
@@ -597,14 +597,13 @@ export function buildParts(stepKey, data) {
     case "activity": {
       const question =
         "Which of these fits you best? Bedridden: workouts are done lying down or sitting up in bed. " +
-        "Mostly seated: choose this only if you cannot exercise standing up. Workouts are done sitting. " +
-        "Wheelchair user: workouts are done sitting in your chair. " +
+        "Seated or wheelchair: choose this only if you cannot exercise standing up. Workouts are done sitting, in a chair or your wheelchair. " +
         "Limited walking, light activity, moderate activity, or active: workouts can include standing exercises.";
       return [
         {
           id: "activity",
           question,
-          shown: ACTIVITY_VALUES,
+          shown: ACTIVITY_VALUES.map(activityLabel),
           listenMs: 9000,
           local: (text) => matchActivity(text),
           ai: aiChoice(
@@ -612,9 +611,9 @@ export function buildParts(stepKey, data) {
             ACTIVITY_VALUES,
             "activity_level",
             "Meaning of the first three: 'Bedridden' = in bed most of the day; 'Mostly seated' = the person CANNOT exercise standing up " +
-              "(someone who only sits a lot at work but can stand to exercise is NOT 'Mostly seated'); 'Wheelchair user' = gets around in a wheelchair. "
+              "in a chair or a wheelchair (someone who only sits a lot at work but can stand to exercise is NOT 'Mostly seated'). "
           ),
-          readBack: (v) => `${v}. ${ACTIVITY_RESULT[v] || "Workouts can include standing exercises."}`,
+          readBack: (v) => `${activityLabel(v)}. ${ACTIVITY_RESULT[v] || "Workouts can include standing exercises."}`,
           apply: (v) => ({ activity_level: v }),
         },
       ];

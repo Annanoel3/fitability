@@ -47,7 +47,7 @@ export function buildAboutRequest(text) {
     "- goals: every goal from this list that fits what they want, using the EXACT text: " + JSON.stringify(GOALS) + ". " +
     "If they say what they want in other words (for example \"get my right side moving\"), choose the closest goals.\n" +
     "- activity_level: one of " + JSON.stringify(ACTIVITY_VALUES) + ", or an empty string. " +
-    "'Bedridden' = in bed most of the day. 'Mostly seated' = cannot exercise standing up. 'Wheelchair user' = gets around in a wheelchair. " +
+    "'Bedridden' = in bed most of the day. 'Mostly seated' = cannot exercise standing up, so exercises sitting in a chair or a wheelchair. " +
     "Leave it empty unless their words clearly say which one fits.\n" +
     "- marked_zones: body zone ids from this list: " + ZONE_IDS.join(", ") + ". Map every body part they mention to the closest zone ids. " +
     "If they say left or right, use only that side. \"My right side\" or \"the right side of my body\" means every right zone: " +

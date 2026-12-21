@@ -7,11 +7,11 @@ import { ABOUT_TITLE, ABOUT_PROMPT, ABOUT_PLACEHOLDER } from "@/components/onboa
 // "Tell us about you": one open question. When Continue is tapped, the answer is read
 // once and the later steps are filled in from it (see aboutYou.js). It can be left empty.
 export default function StepAboutYou({ data, onChange }) {
-  const text = data.about_text || "";
+  const text = data.about_me || "";
   const addSpoken = (transcript) => {
     const spoken = String(transcript || "").trim();
     if (!spoken) return;
-    onChange({ about_text: text.trim() ? text.trim() + " " + spoken : spoken });
+    onChange({ about_me: text.trim() ? text.trim() + " " + spoken : spoken });
   };
 
   return (
@@ -28,7 +28,7 @@ export default function StepAboutYou({ data, onChange }) {
         <Textarea
           id="onb-about"
           value={text}
-          onChange={(e) => onChange({ about_text: e.target.value.slice(0, 4000) })}
+          onChange={(e) => onChange({ about_me: e.target.value.slice(0, 6000) })}
           placeholder={ABOUT_PLACEHOLDER}
           rows={7}
           className="mt-3 text-base"
