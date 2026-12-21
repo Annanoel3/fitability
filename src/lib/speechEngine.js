@@ -1,14 +1,16 @@
 import { base44 } from "@/api/base44Client";
 import { micStarted, micStopped } from "@/lib/mediaActivity";
+import { createTalkDetector, rmsOf } from "@/lib/endOfTalking";
 
 const CLIP_MS = 2800;
 const TARGET_SR = 16000;
 const FRAME_MS = 30;
 const SPEECH_RMS = 0.03;
 const MIN_SPEECH_FRAMES = 3;
-// Live recording: the quietest level counted as talking (the room's own level sets a higher one).
+// Live recording: a tapped-off recording with anything louder than this is still written down.
 const LIVE_MIN_RMS = 0.012;
-const LIVE_MAX_THRESHOLD = 0.04;
+// Recorder plugin: how long each piece is before it is checked for the end of talking.
+const PIECE_MS = 2000;
 
 function getVR() {
   try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceRecorder) || null; }
@@ -316,14 +318,13 @@ export function stopCapture() {
  * can make a sound straight away instead of staying silent while it works.
  *
  * The recording comes from the page's own microphone stream, which lets the app hear
- * when the person stops talking. Where that stream cannot be opened, the app's
- * recorder plugin is used as before (it cannot tell when talking stops, so it waits
- * for a tap or for `maxMs`).
+ * when the person stops talking. Where that stream cannot be opened, the app's recorder
+ * plugin records in short pieces and each piece is checked, so nobody ever has to tap.
  */
 export async function captureAnswer(maxMs, { minMs, pauseMs, onStopped } = {}) {
   const live = await captureLive(maxMs, { minMs, pauseMs, onStopped });
   if (live !== null) return live;
-  return captureOnce(maxMs, minMs, onStopped);
+  return captureInPieces(maxMs, { minMs, pauseMs, onStopped });
 }
 
 // Live recording with end-of-talking detection. Answers null when the page's microphone
@@ -362,7 +363,8 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
 
   try {
     stream = await Promise.race([
-      media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
+      media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+        .catch(() => media.getUserMedia({ audio: true })),
       new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
     ]);
   } catch {
@@ -380,12 +382,8 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     }
     const sr = ctx.sampleRate;
     const chunks = [];
-    let floor = 0;
-    let floorFrames = 0;
-    let voicedRun = 0;
-    let spoke = false;
-    let lastVoiceAt = 0;
-    let loudest = 0;
+    const talk = createTalkDetector();
+    let samplesSoFar = 0;
 
     source = ctx.createMediaStreamSource(stream);
     proc = ctx.createScriptProcessor(4096, 1, 1);
@@ -394,20 +392,8 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     proc.onaudioprocess = (e) => {
       const input = e.inputBuffer.getChannelData(0);
       chunks.push(new Float32Array(input));
-      let sum = 0;
-      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
-      const rms = Math.sqrt(sum / input.length);
-      if (rms > loudest) loudest = rms;
-      // The first moments set how loud the room is; talking is clearly louder than that.
-      if (floorFrames < 4) { floor = floorFrames ? Math.min(floor, rms) : rms; floorFrames++; return; }
-      // Capped, so a loud moment while the room was measured cannot hide quiet talking.
-      const threshold = Math.max(LIVE_MIN_RMS, Math.min(floor * 3, LIVE_MAX_THRESHOLD));
-      if (rms > threshold) {
-        voicedRun++;
-        if (voicedRun >= 2) { spoke = true; lastVoiceAt = Date.now(); }
-      } else {
-        voicedRun = 0;
-      }
+      samplesSoFar += input.length;
+      talk.push(rmsOf(input), (samplesSoFar / sr) * 1000);
     };
     source.connect(proc);
     proc.connect(mute);
@@ -424,10 +410,11 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
       await new Promise((r) => setTimeout(r, 100));
       const now = Date.now();
       if (_activeSession !== session) break;
-      if (now - start > 1500 && chunks.length === 0) { noAudio = true; break; }
+      // No sound at all, or only perfect silence: this stream is not really hearing the microphone.
+      if (now - start > 2000 && talk.loudest() === 0) { noAudio = true; break; }
       if (session.aborted && now - start >= floorMs) break;
       if (now - start >= cap) break;
-      if (spoke && now - lastVoiceAt >= quietMs) break;
+      if (talk.finished((samplesSoFar / sr) * 1000, quietMs)) break;
     }
     release();
     const takenOver = _activeSession !== session; // another recording started and stopped this one
@@ -436,7 +423,7 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     if (takenOver) return "";
     // A tap means the person was talking: quiet talking that stayed under the room-based
     // level is still written down when anything was louder than the bare minimum.
-    const heardSomething = spoke || (session.aborted && loudest > LIVE_MIN_RMS);
+    const heardSomething = talk.spoke() || (session.aborted && talk.loudest() > LIVE_MIN_RMS);
     if (onStopped) { try { onStopped(heardSomething); } catch { /* the screen handles its own errors */ } }
     if (!heardSomething) return "";
 
@@ -452,6 +439,71 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     if (_activeSession === session) _activeSession = null;
     if (isSpeechServiceError(e)) throw e;
     return "";
+  }
+}
+
+// The recorder plugin cannot say how loud the sound is while it records. So it records short
+// pieces one after the other and stops after a piece shows the person has finished talking.
+async function captureInPieces(maxMs, { minMs, pauseMs, onStopped }) {
+  const vr = getVR();
+  if (!vr) return "";
+  if (_activeSession) {
+    _activeSession.aborted = true;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const session = { aborted: false };
+  _activeSession = session;
+  const mine = () => _activeSession === session;
+  let micOn = false;
+  try {
+    let granted = (await vr.hasAudioRecordingPermission()).value;
+    if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
+    if (!granted) return "";
+    try { if (audioCtx().state === "suspended") await audioCtx().resume(); } catch { /* decoding still works */ }
+    const talk = createTalkDetector();
+    const frame = Math.round((TARGET_SR * 85) / 1000);
+    const cap = maxMs || 9000;
+    const start = Date.now();
+    let all = new Float32Array(0);
+    micOn = true;
+    micStarted();
+    while (mine() && Date.now() - start < cap) {
+      try { await vr.startRecording(); } catch { if (!all.length) return ""; break; }
+      const pieceStart = Date.now();
+      while (mine() && Date.now() - pieceStart < PIECE_MS && Date.now() - start < cap) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (session.aborted && Date.now() - start >= (minMs || 900)) break;
+      }
+      let val = null;
+      try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; } catch { val = null; }
+      if (!mine()) return "";
+      if (val && val.recordDataBase64) {
+        try {
+          const dec = await decodeToMono(b64ToBytes(val.recordDataBase64));
+          const piece = downsample(dec.data, dec.sampleRate);
+          const before = all.length;
+          all = concatF32(all, piece);
+          for (let i = 0; i + frame <= piece.length; i += frame) {
+            talk.push(rmsOf(piece, i, i + frame), ((before + i + frame) / TARGET_SR) * 1000);
+          }
+        } catch { /* this piece could not be read: carry on with the next */ }
+      }
+      if (session.aborted || talk.finished((all.length / TARGET_SR) * 1000, pauseMs || 1500)) break;
+    }
+    micOn = false;
+    micStopped();
+    if (!mine()) return "";
+    _activeSession = null;
+    const heardSomething = talk.spoke() || (session.aborted && talk.loudest() > LIVE_MIN_RMS);
+    if (onStopped) { try { onStopped(heardSomething); } catch { /* the screen handles its own errors */ } }
+    if (!heardSomething || !all.length) return "";
+    return await transcribeOrThrow(encodeWavBase64(all, TARGET_SR));
+  } catch (e) {
+    if (isSpeechServiceError(e)) throw e;
+    return "";
+  } finally {
+    if (micOn) micStopped();
+    if (mine()) _activeSession = null;
   }
 }
 

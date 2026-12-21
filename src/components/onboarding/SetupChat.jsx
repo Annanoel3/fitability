@@ -7,6 +7,7 @@ import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError } f
 import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 import { readVoiceChoice, storeVoiceChoice } from "@/lib/voiceChoice";
 import { vibrate } from "@/lib/workoutSignals";
+import { startThinkingSound } from "@/lib/thinkingSound";
 import { trapTabKey } from "@/lib/dialogFocus";
 import { RISK_FACTORS } from "@/lib/constants";
 import { forSpeech, parseConfirm, parseCommand } from "@/components/onboarding/voiceScript";
@@ -50,6 +51,8 @@ const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can a
 const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
 export const ASK_TALK_OR_TYPE =
   "Hi, welcome to FitAbility. I can set up your workouts by talking with you, or you can type your answers. Would you like to talk or type? Say talk or type.";
+const HOW_TO_TALK = "After each question you'll hear a beep. Just talk, and stop when you're done. You'll hear a soft sound while I work on your answer.";
+const NOT_HEARD = "I couldn't hear you. Tap Go on to try again, or switch to typing.";
 const ASK_AGAIN = "Sorry, I didn't catch that. Say talk to answer by voice, or type to use the keyboard.";
 // "talk", "type" or "" from what was said.
 export function readTalkOrType(text) {
@@ -191,6 +194,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
   const failedTextRef = useRef("");
+  const howToTalkSaidRef = useRef(false);
   const speechDownRef = useRef(false); // the last recording could not be turned into words
   const listEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -399,6 +403,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         const summary = chatSummaryLines(d, labelFor).map(([label, value]) => `${label}: ${value}`).join(". ");
         line = `${last.content} ${summary}. Is that right? Say yes to save it, or tell me what to change.`;
       }
+      if (!howToTalkSaidRef.current) {
+        line = `${HOW_TO_TALK} ${line}`;
+        howToTalkSaidRef.current = true;
+      }
       await speak(line, token);
     }
     if (!alive(token)) return;
@@ -417,7 +425,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     }
     if (!alive(token)) return;
     if (!heard) {
-      setVoicePaused("I couldn't hear you. Tap Try again, or switch to typing.");
+      await speak(NOT_HEARD, token);
+      if (alive(token)) setVoicePaused(NOT_HEARD);
       return;
     }
     if (parseCommand(heard) === "type") { switchToTyping(); return; }
@@ -439,6 +448,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       try { stopCapture(); } catch { /* nothing was recording */ }
     };
   }, [voice, askVoice, turn, voicePaused, saving]);
+
+  // The soft "still working on it" sound, from the moment they stop talking until the next line.
+  const working = (voice && thinking) || (askVoice && askState === "thinking");
+  useEffect(() => (working ? startThinkingSound() : undefined), [working]);
 
   const switchToTyping = useCallback(() => {
     storeVoiceChoice("tap");
@@ -646,7 +659,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           {voice ? (
             <div className="space-y-2">
               <p role="status" aria-live="polite" className="text-sm font-semibold text-primary min-h-5">
-                {listening ? "Listening… Tap the screen when you are done talking." : thinking ? "Working on your answer…" : voicePaused || ""}
+                {listening ? "Listening… Just talk. I'll carry on when you stop." : thinking ? "Working on your answer…" : voicePaused || ""}
               </p>
               {voicePaused && !limitReached && (
                 <Button type="button" className="w-full h-11" onClick={goOn}>
@@ -698,7 +711,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
             <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
             <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
             <span className="mt-3 text-base text-foreground">{(messages[messages.length - 1] || {}).content}</span>
-            <span className="mt-4 text-base text-muted-foreground">Tap here when you are done talking.</span>
+            <span className="mt-4 text-base text-muted-foreground">Just talk. I'll carry on when you stop.</span>
           </button>
         </div>
       )}

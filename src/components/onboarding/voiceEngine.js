@@ -17,7 +17,7 @@ import { buildParts, resolveAnswer, parseCommand, parseConfirm } from "@/compone
 
 export const VOICE_LINES = {
   intro:
-    "I will ask each question out loud. After the beep, say your answer. When you finish talking, tap anywhere on the screen, or just wait. " +
+    "I will ask each question out loud. After the beep, say your answer. Stop when you're done, and you'll hear a soft sound while I work on it. " +
     "You can say “repeat” to hear a question again, or “go back” to change your last answer.",
   notHeard: "Sorry, I did not hear you. ",
   notUnderstood: "Sorry, I did not understand that. ",

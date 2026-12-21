@@ -6,6 +6,7 @@ import { withTimeout } from "@/components/onboarding/onboardingData";
 import { forSpeech } from "@/components/onboarding/voiceScript";
 import { runVoiceStep, VOICE_LINES } from "@/components/onboarding/voiceEngine";
 import { vibrate } from "@/lib/workoutSignals";
+import { startThinkingSound } from "@/lib/thinkingSound";
 import { trapTabKey } from "@/lib/dialogFocus";
 import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 import { readVoiceChoice as readStoredMode, storeVoiceChoice as storeMode } from "@/lib/voiceChoice";
@@ -19,7 +20,7 @@ import { readVoiceChoice as readStoredMode, storeVoiceChoice as storeMode } from
 
 const PHASE_LABELS = {
   speaking: "Speaking…",
-  listening: "Listening… Tap anywhere on the screen when you are done talking.",
+  listening: "Listening… Just talk. I'll carry on when you stop.",
   thinking: "Working on your answer…",
   paused: "Paused.",
   idle: "",
@@ -99,6 +100,10 @@ export default function VoiceOnboarding({
   }, []);
 
   const alive = (token) => mountedRef.current && voiceModeRef.current && token === tokenRef.current;
+
+  // The soft "still working on it" sound, from the moment they stop talking until the next line.
+  const working = voiceMode && phase === "thinking";
+  useEffect(() => (working ? startThinkingSound() : undefined), [working]);
 
   /* ───────────── speaking ───────────── */
 
@@ -491,7 +496,7 @@ export default function VoiceOnboarding({
                 <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
                 <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
                 {spoken && <span className="mt-3 text-base text-foreground">{spoken}</span>}
-                <span className="mt-4 text-base text-muted-foreground">Tap here when you are done talking.</span>
+                <span className="mt-4 text-base text-muted-foreground">Just talk. I'll carry on when you stop.</span>
               </button>
             </div>
           )}
