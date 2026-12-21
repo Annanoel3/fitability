@@ -569,7 +569,7 @@ export default function Onboarding() {
       <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6">
         <div className="max-w-sm w-full text-center space-y-6">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <Heart className="w-7 h-7 text-primary" aria-hidden="true" />
+            <Heart className="w-7 h-7 text-primary fill-[hsl(var(--primary))]" aria-hidden="true" />
             <span className="font-heading font-bold text-xl">FitAbility</span>
           </div>
           {!confirmStartOver ? (
@@ -663,7 +663,7 @@ export default function Onboarding() {
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 min-w-0">
-              <Heart className="w-6 h-6 text-primary flex-shrink-0" aria-hidden="true" />
+              <Heart className="w-6 h-6 text-primary fill-[hsl(var(--primary))] flex-shrink-0" aria-hidden="true" />
               <span className="font-heading font-bold text-lg truncate">
                 {editMode ? EDIT_TITLES[editMode] : "FitAbility"}
               </span>

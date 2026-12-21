@@ -135,7 +135,7 @@ export default function AppLayout() {
       <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-sm border-b border-border">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="FitAbility, go to Home">
-            <Heart className="w-7 h-7 text-primary" aria-hidden="true" />
+            <Heart className="w-7 h-7 text-primary fill-[hsl(var(--primary))]" aria-hidden="true" />
             <span className="font-heading font-bold text-xl text-foreground">FitAbility</span>
           </Link>
 
