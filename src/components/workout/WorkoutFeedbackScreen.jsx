@@ -62,8 +62,12 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
     if (mountedRef.current) setVoiceState("idle");
   };
 
+  const strongerRef = useRef(null);
+  strongerRef.current = stronger;
+
   const save = async () => {
-    if (savingRef.current) return;
+    // Already saved; the screen is asking whether the affected side got stronger.
+    if (savingRef.current || strongerRef.current) return;
     savingRef.current = true;
     stopVoice();
     setSaving(true);
