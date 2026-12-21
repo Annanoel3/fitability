@@ -125,12 +125,14 @@ export function audienceOf(exercise) {
 // A standing exercise whose own steps say to hold or lean on something firm the whole time.
 const HOLDS_ON = /\b(hold|holding|hands? on|fingertips on|lean|leaning)\b[^.\n]{0,60}\b(chair|counter|worktop|wall|rail|sink|table|walker|bar|support)\b/i;
 const LETS_GO = /\b(let go|without (holding|support)|no hands|hands? free|one hand off|lift (your|both) hands? off|step away)\b/i;
+// Both feet stay down: no walking, stepping, one-leg moves, squats or push-ups for this group.
+const FEET_MOVE = /\b(walk\w*|march\w*|step\w*|lung\w*|squat\w*|push-?ups?|leg (raise|lift|swing)s?|kick\w*|hamstring curls?|abduction|(one|single)[- ](leg|foot)|tandem|jog\w*|jump\w*)\b|\blift (one|a|your) (leg|foot|knee)|\blift leg/i;
 export function isHeldStanding(exercise) {
   const ex = exercise || {};
   const steps = String(ex.instructions || "");
-  return (DIFFICULTY_OK_HELD.has(ex.difficulty)) && HOLDS_ON.test(steps) && !LETS_GO.test(steps);
+  return (ex.difficulty === "Beginner" || ex.difficulty === "Easy") && HOLDS_ON.test(steps) && !LETS_GO.test(steps) &&
+    !FEET_MOVE.test(`${ex.name || ""}. ${steps}`);
 }
-const DIFFICULTY_OK_HELD = new Set(["Very Easy", "Easy", "Beginner", "Gentle"]);
 
 export function exerciseAllowed(exercise, ctx, options = {}) {
   const ex = exercise || {};
@@ -160,7 +162,7 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
         (ex.position === "Standing" || ex.position === "Lying down")) return false;
     // Uses a wheelchair and chose some standing: seated, or standing with a firm hold, easy ones only.
     if (ctx.restriction.has("holding_on") && !ctx.restriction.has("cannot_stand") &&
-        ex.position !== "Seated" && ex.position !== "Wheelchair" && !(ex.position === "Standing" && isHeldStanding(ex))) return false;
+        (ex.position === "Lying down" || (ex.position === "Standing" && !isHeldStanding(ex)))) return false;
     const audience = audienceOf(ex);
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;
   }
