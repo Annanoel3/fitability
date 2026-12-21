@@ -126,6 +126,10 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
   }
 
   if (options.forWorkout) {
+    // Someone who exercises seated (in a chair or a wheelchair) gets seated workouts: nothing that
+    // needs standing or a move onto a bed or a mat. People in bed are handled above.
+    if (ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
+        (ex.position === "Standing" || ex.position === "Lying down")) return false;
     const audience = Array.isArray(ex.audience) ? ex.audience : [];
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;
   }
