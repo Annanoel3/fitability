@@ -67,8 +67,10 @@ Run these in the project folder (PowerShell or Command Prompt):
 7. Make the signed bundle the same way as for ADHDone: **Build > Generate Signed
    App Bundle**, as a release build.
 
-Steps 3 and 4 must both run every time, in that order. Step 3 alone does not put
-the new pages into the app.
+Steps 3 and 4 must both run every time, in that order: `npx cap sync android`
+needs the built pages and is what writes `capacitor.config.ts` (the website
+address and the plugin list) into the Android project. The phone shows the
+website, so the pages copied into the app are only a fallback Capacitor keeps.
 
 `npx cap sync` prints "@capacitor/core version doesn't match @capacitor/android
 version". ADHDone prints the same line. It is safe to ignore.
