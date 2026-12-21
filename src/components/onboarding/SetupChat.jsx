@@ -296,7 +296,6 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
           replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after) + pair);
         }
-        // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
       if (onSaveProgress) onSaveProgress();
