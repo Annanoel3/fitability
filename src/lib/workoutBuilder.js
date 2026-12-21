@@ -52,6 +52,8 @@ const FAMILIES = [
   ["push-up", /\bpush[- ]?ups?\b/],
   ["squat", /\bsquats?\b/],
   ["plank", /\bplanks?\b/],
+  ["pull-up", /\b(pull[- ]?ups?|chin[- ]?ups?)\b/],
+  ["wall sit", /\bwall (sits?|seats?)\b/],
 ];
 function moveKey(name) {
   const n = norm(name).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
@@ -151,7 +153,18 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   if (ex.category === "Recovery" && !needsGentle) s -= 3;
   if (ex.category === "Flexibility" && !needsGentle && !goals.some((g) => /mobility|flexibility|pain/i.test(g))) s -= 1;
   if (!recent.has(norm(ex.name))) s += 2;
-  if (!(ex.equipment_tags || []).some((e) => e !== "chair" && e !== "wall")) s += 1;
+  // Equipment: someone who owns it and is fit enough for it gets the harder loaded work it
+  // allows; otherwise exercises with nothing to set up come first. (Only owned equipment is allowed.)
+  const needsGear = (ex.equipment_tags || []).some((e) => e !== "chair" && e !== "wall");
+  if (!needsGear) s += 1;
+  else if (ctx.floor >= 2 && !ctx.noPush) s += 2;
+  // Someone who exercises standing, with steady balance and no low mobility, is not handed
+  // seated work for the main part (it reads as too easy). Stretches and breathing are left alone.
+  const canStand = !ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden");
+  const steady = !ctx.restriction.has("balance_issues") && !ctx.restriction.has("very_low_mobility")
+    && !ctx.capability.has("low_mobility") && !ctx.capability.has("seated_only");
+  if (canStand && steady && (ex.position === "Seated" || ex.position === "Wheelchair")
+    && ["Strength", "Cardio", "Balance"].includes(ex.category)) s -= 3;
   if ((ex.audience || []).length > 0) s += 1; // a version written for this person's group
   if (ex.is_custom) s += 1;
   return s;
