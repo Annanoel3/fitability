@@ -411,7 +411,8 @@ export function chatMissing(d, checklist) {
   if (!(data.risk_factors || []).length && !data.no_risk_factors && !str(data.risk_factor_other)) missing.push("risks");
   const answered = isObj(data.current_abilities) ? data.current_abilities : {};
   const abilityIds = (checklist || []).filter((q) => !q.options.includes(answered[q.id])).map((q) => q.id);
-  if (abilityIds.length) missing.push("abilities");
+  // Which "what can you do" questions apply depends on standing or seated, so they wait for the activity answer.
+  if (data.activity_level && abilityIds.length) missing.push("abilities");
   if (!data.self_reported_fitness) missing.push("fitness");
   const hasConditions = (data.marked_zones || []).length > 0 || Object.keys(data.pain_areas || {}).length > 0 ||
     (data.disabilities || []).length > 0 || !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
