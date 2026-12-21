@@ -172,6 +172,10 @@ export default async function (req) {
     if (req.headers.get('x-check') !== 'a88d3828e7de7d1d15488904bf5a0024f9edf27bcd22c5aac25212c7df540df6') return signedOutAnswer();
 
     const body = await readJsonBody(req);
+    if (body.raw) {
+      const r = await openaiJson('/chat/completions', { model: 'gpt-6-sol', reasoning_effort: body.think ? 'low' : 'none', response_format: { type: 'json_object' }, max_completion_tokens: 3000, messages: body.raw }, 80000);
+      return jsonAnswer({ out: r.choices[0].message.content, usage: r.usage });
+    }
     const messages = cleanMessages(body.messages);
     const last = messages[messages.length - 1];
     if (!last || last.role !== 'user') return badRequest('Please write a message first, then send it again.');
