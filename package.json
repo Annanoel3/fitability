@@ -10,7 +10,8 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview",
-    "publish-update": "node scripts/publish-update.mjs"
+    "publish-update": "node scripts/publish-update.mjs",
+    "build:android": "vite build && node -e \"require('fs').rmSync('dist/updates',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@base44/sdk": "^0.8.70",
