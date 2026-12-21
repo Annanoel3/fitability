@@ -9,7 +9,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
-import { pagesInsideApp } from "@/lib/phonePlatform";
+import { isNativeApp } from "@/lib/phonePlatform";
 import { canBrowserSignIn, startBrowserSignIn, browserSignInProblem } from "@/lib/browserSignIn";
 
 // A plain sentence for a sign-up problem, with what to do next.
@@ -32,8 +32,9 @@ export default function Register() {
   const [otpCode, setOtpCode] = useState("");
   // Inside the phone app "Continue with Google" goes through a browser sheet on top of the
   // app (see Login.jsx and src/lib/browserSignIn.js). An app build that cannot open that
-  // sheet does not show the button at all.
-  const inApp = pagesInsideApp();
+  // sheet does not show the button at all. "In the phone app", wherever its pages come
+  // from (the Android app loads the website since Dec 21 2026).
+  const inApp = isNativeApp();
   const showGoogle = !inApp || canBrowserSignIn();
   const [googleBusy, setGoogleBusy] = useState(false);
 
