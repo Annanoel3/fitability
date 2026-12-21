@@ -143,7 +143,7 @@ export default function AppLayout() {
           <nav className="hidden md:flex items-center gap-1" aria-label="Main">
             {NAV_ITEMS.map((item) => {
               const active = location.pathname === item.path;
-              const tourActive = ["coach", "library", "progress", "home_end"].includes(tourStep);
+              const tourActive = !!tourStep && tourStep !== "done";
               const isAllowed =
                 (item.label === "Coach" && tourStep === "coach") ||
                 (item.label === "Library" && tourStep === "library") ||
