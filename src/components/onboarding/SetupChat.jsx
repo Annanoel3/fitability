@@ -10,7 +10,7 @@ import { vibrate } from "@/lib/workoutSignals";
 import { trapTabKey } from "@/lib/dialogFocus";
 import { RISK_FACTORS } from "@/lib/constants";
 import { forSpeech, parseConfirm, parseCommand } from "@/components/onboarding/voiceScript";
-import { CLEARANCE_QUESTION, CLEARANCE_MESSAGE } from "@/components/onboarding/StepRiskFactors";
+import { CLEARANCE_MESSAGE } from "@/components/onboarding/StepRiskFactors";
 import { activeAbilityChecklist, withTimeout, zoneLabel } from "@/components/onboarding/onboardingData";
 import {
   readChatUpdates,

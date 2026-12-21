@@ -138,7 +138,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - one_side_affected: true if one side of their body is weaker or harder to move.
 - side_severity: { "left": { "arm": level, "leg": level }, "right": { ... } } with levels "none", "mild" (a little weaker), "moderate" (clearly weaker) or "severe" (barely moves or cannot move). Only for limbs they described.
 - risk_factors: from ${JSON.stringify(RISKS)}. no_risk_factors: true if they say they have none of them.
-- needs_clearance: "yes" or "no" for the safety question. If they answer it with a heart condition, a pacemaker or recent surgery, also put that in risk_factors.
+- needs_clearance: "yes" only if a doctor told them to avoid exercise or they get chest pain, fainting or severe breathlessness with activity; otherwise "no" once they answered the safety question. A heart condition, a pacemaker or recent surgery goes in risk_factors, not here.
 - self_reported_fitness: one of ${JSON.stringify(FITNESS)}. condition_severity: one of ${JSON.stringify(SEVERITY)}.
 - abilities: { questionId: EXACT option } for the "what they can do" questions their words clearly answer. You may choose the lowest option when they clearly cannot do that movement at all, and the top option when they clearly say that part of their body is fine, strong or normal. Never choose a middle option from a guess. All question ids: ${ABILITIES.map((q) => q.id).join(', ')}.
 - equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none.
