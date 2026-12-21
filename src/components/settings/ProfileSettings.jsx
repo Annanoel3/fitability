@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ACTIVITY_LEVELS } from "@/lib/constants";
+import { ACTIVITY_LEVELS, shownActivity } from "@/lib/constants";
 import { cleanAbilitiesForSet, computeFitnessMode, isNonAmbulatory } from "@/components/onboarding/onboardingData";
 import DetectedConditions from "@/components/settings/DetectedConditions";
 
@@ -43,7 +43,7 @@ export default function ProfileSettings({ profile, onSave }) {
   // the workout style follows the new choice, and answers to the "what you can do" questions that
   // belong to the other set (standing or sitting) are dropped, so they cannot shape workouts wrongly.
   const saveActivity = async (value) => {
-    if (value === profile.activity_level) return;
+    if (value === shownActivity(profile.activity_level)) return;
     setActivityNote("");
     const next = { ...profile, activity_level: value };
     const mode = computeFitnessMode(next);
@@ -271,7 +271,7 @@ export default function ProfileSettings({ profile, onSave }) {
 
         <div className="sm:col-span-2">
           <Label htmlFor="profile-activity" className="text-sm">How active you are now</Label>
-          <Select value={profile.activity_level || ""} onValueChange={saveActivity}>
+          <Select value={shownActivity(profile.activity_level)} onValueChange={saveActivity}>
             <SelectTrigger id="profile-activity" className="mt-1 h-11">
               <SelectValue placeholder="Choose one" />
             </SelectTrigger>

@@ -35,15 +35,21 @@ export const EQUIPMENT_OPTIONS = [
 // value without changing userTags.js and the entity file with it.
 // `label` is what the person reads. It is the same words as the value, so the setup
 // questions, the voice questions and Settings all call each choice by one name.
+// "Mostly seated" and "Wheelchair user" were merged into one choice on Dec 20, 2026 (owner's
+// decision): both mean workouts are done sitting. Whether someone uses a wheelchair now comes
+// from their equipment and their own words. "Wheelchair user" is still a valid saved value
+// (older profiles), so ALL_ACTIVITY_VALUES keeps it; it is no longer offered as a choice.
 export const ACTIVITY_LEVELS = [
   { value: "Bedridden", label: "Bedridden", description: "You spend most of the day in bed." },
-  { value: "Mostly seated", label: "Mostly seated", description: "You cannot exercise standing up." },
-  { value: "Wheelchair user", label: "Wheelchair user", description: "You use a wheelchair to get around." },
+  { value: "Mostly seated", label: "Seated or wheelchair", description: "You exercise sitting down, in a chair or a wheelchair." },
   { value: "Limited walking", label: "Limited walking", description: "You can stand and walk short distances." },
   { value: "Light activity", label: "Light activity", description: "You move around a little each day." },
   { value: "Moderate activity", label: "Moderate activity", description: "You do some light exercise most weeks." },
   { value: "Active", label: "Active", description: "You are active most days." }
 ];
+export const ALL_ACTIVITY_VALUES = [...ACTIVITY_LEVELS.map((l) => l.value), "Wheelchair user"];
+// The choice to show for a saved value: an older "Wheelchair user" shows as the merged choice.
+export const shownActivity = (value) => (value === "Wheelchair user" ? "Mostly seated" : value || "");
 
 // Body-area grouped conditions — used by the new StepDisabilities
 export const BODY_CONDITIONS = [

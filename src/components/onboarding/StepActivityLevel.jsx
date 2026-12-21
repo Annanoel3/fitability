@@ -1,13 +1,12 @@
 import React from "react";
-import { ACTIVITY_LEVELS } from "@/lib/constants";
+import { ACTIVITY_LEVELS, shownActivity } from "@/lib/constants";
 
 // What each choice means for the person's workouts, in plain words.
 // The first three choices mean workouts are never done standing, so the wording
 // has to make sure someone who only sits a lot at work does not pick them by mistake.
 export const ACTIVITY_MEANINGS = {
   "Bedridden": "You spend most of the day in bed. Workouts will be done lying down or sitting up in bed.",
-  "Mostly seated": "Choose this only if you cannot exercise standing up. Workouts will be done sitting. If you sit a lot during the day but can stand to exercise, pick one of the choices below instead.",
-  "Wheelchair user": "You use a wheelchair to get around. Workouts will be done sitting in your chair.",
+  "Mostly seated": "Choose this if you cannot exercise standing up, whether you sit in a chair or a wheelchair. Workouts will be done sitting. If you sit a lot during the day but can stand to exercise, pick one of the choices below instead.",
   "Limited walking": "You can stand and walk short distances. Workouts can include standing exercises.",
   "Light activity": "You move around a little each day. Workouts can include standing exercises.",
   "Moderate activity": "You do some light exercise most weeks. Workouts can include standing exercises.",
@@ -26,7 +25,7 @@ export default function StepActivityLevel({ data, onChange }) {
 
       <div role="radiogroup" aria-labelledby="activity-heading" className="space-y-3">
         {ACTIVITY_LEVELS.map((level) => {
-          const active = data.activity_level === level.value;
+          const active = shownActivity(data.activity_level) === level.value;
           return (
             <button
               key={level.value}
