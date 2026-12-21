@@ -210,7 +210,13 @@ export function applyAbout(value, cur) {
     Object.entries(value.descriptions).forEach(([id, text]) => { descriptions[id] = text; });
     if (value.notes.length) {
       const before = str(descriptions._extra);
-      const add = value.notes.filter((n) => !before.toLowerCase().includes(n.toLowerCase()));
+      // Skip a note that says the same thing as one already kept, even in slightly different
+      // words ("wants to work out at home" and "want to work out at home").
+      const kept = before.split(";").map((s) => s.trim()).filter(Boolean);
+      const add = [];
+      value.notes.forEach((n) => {
+        if (![...kept, ...add].some((k) => sameNote(k, n))) add.push(n);
+      });
       if (add.length) descriptions._extra = [before, ...add].filter(Boolean).join("; ");
     }
     updates.marked_zones = zones;
