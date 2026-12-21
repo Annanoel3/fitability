@@ -26,6 +26,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const [demoCaption, setDemoCaption] = useState("");
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null); // "strength" | "cardio" | "easy" | "generate"
+  const [demoClosing, setDemoClosing] = useState(false); // the demo fades out instead of vanishing
   const timersRef = useRef([]);
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
@@ -50,23 +51,27 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
       setTimeout(() => setTapTarget(null), 600);
     }, at);
 
-    const t1 = setTimeout(() => setDemoCaption("Pick the kinds of movement you want — you can choose more than one."), 150);
-    const t2 = setTimeout(() => setTypes(["strength"]), 600);
-    const tap1 = flashTap("strength", 500);
-    const t3 = setTimeout(() => setTypes(["strength", "cardio"]), 1700);
-    const tap2 = flashTap("cardio", 1600);
-    const t4 = setTimeout(() => setDemoCaption("Then choose how hard to push today."), 2700);
-    const t5 = setTimeout(() => setIntensity("easy"), 3700);
-    const tap3 = flashTap("easy", 3600);
-    const t6 = setTimeout(() => { setDemoCaption("Now tapping Start to build it…"); setDemoPressing(true); }, 4900);
-    const tap4 = flashTap("generate", 4800);
+    // Paced so each tap can be followed: about a second and a half between taps, the pressed
+    // button stays on screen for two seconds, then the pop-up fades out instead of vanishing.
+    const t1 = setTimeout(() => setDemoCaption("Pick the kinds of movement you want. You can choose more than one."), 200);
+    const tap1 = flashTap("strength", 1200);
+    const t2 = setTimeout(() => setTypes(["strength"]), 1300);
+    const tap2 = flashTap("cardio", 2700);
+    const t3 = setTimeout(() => setTypes(["strength", "cardio"]), 2800);
+    const t4 = setTimeout(() => setDemoCaption("Then choose how hard to push today."), 4000);
+    const tap3 = flashTap("easy", 5300);
+    const t5 = setTimeout(() => setIntensity("easy"), 5400);
+    const t6a = setTimeout(() => setDemoCaption("Now tapping Build my workout…"), 6600);
+    const tap4 = flashTap("generate", 7600);
+    const t6 = setTimeout(() => setDemoPressing(true), 7700);
+    const t6b = setTimeout(() => setDemoClosing(true), 9700);
     const t7 = setTimeout(() => {
       // If the tour was skipped while this demo was running, just close without making a workout.
       const stillInTour = window.fitabilityTourStep === "workout_picking" || window.fitabilityTourStep === "workout";
       if (stillInTour) onConfirm({ workoutTypes: ["strength", "cardio"], intensity: "easy" });
       onClose();
-    }, 5800);
-    timersRef.current = [t1, t2, t3, t4, t5, t6, t7, tap1, tap2, tap3, tap4];
+    }, 10200);
+    timersRef.current = [t1, t2, t3, t4, t5, t6a, t6, t6b, t7, tap1, tap2, tap3, tap4];
     return () => timersRef.current.forEach(clearTimeout);
   }, []); // Runs once, when the pop-up opens.
 
@@ -98,7 +103,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const canConfirm = types.length > 0 && intensity;
 
   return (
-    <div ref={dialogRef} onKeyDown={handleKeyDown} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div ref={dialogRef} onKeyDown={handleKeyDown} className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="picker-title" style={{ transition: "opacity 0.45s ease", opacity: demoClosing ? 0 : 1 }}>
       {isTourPicking && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
       {/* The bottom margin is the real height of the bottom navigation (set by AppLayout), so the last button is never under it. */}
       <div
@@ -198,7 +203,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
              onClick={handleConfirm}
              disabled={!canConfirm}
              aria-describedby="picker-hint"
-             className={demoPressing ? "w-full h-12 text-base bg-green-700 text-white hover:bg-green-700" : "w-full h-12 text-base"}
+             className={demoPressing ? "w-full h-12 text-base tour-done-btn" : "w-full h-12 text-base"}
            >
              {demoPressing ? (
                <>
