@@ -240,6 +240,14 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       const lastAsked = [...messagesRef.current].reverse().find((m) => m.role === "assistant");
       const answersOpen = !!(lastAsked && lastAsked.content.includes(CHAT_OPEN_QUESTION));
       const updates = { ...applyChat(value, current), ...addOwnWords(current, text, answersOpen ? 3 : 8) };
+      // This message answers the question shown above it, whoever wrote it (the AI, the app, or the
+      // welcome-back line). Once asked about equipment or the health-risk list, their answer counts.
+      const askedText = lastAsked ? String(lastAsked.content || "") : "";
+      const equipAsked = /equipment/i.test(askedText);
+      const risksAsked = /osteoporosis|blood clot|pacemaker/i.test(askedText);
+      if (equipAsked || risksAsked) {
+        updates._about = { ...(updates._about || current._about || {}), ...(equipAsked ? { equipAsked: true } : {}), ...(risksAsked ? { risksAsked: true } : {}) };
+      }
       onChange(updates);
       const after = getData() || {};
       const { missing: left, abilityIds: leftAbilities } = missingFor(after);
@@ -265,12 +273,6 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         if (useAi) replies.push(reply);
         else replies.push((asksAnswered ? "Got it. " : "") + fixedQuestion(left[0], after));
         // Once they were asked about equipment, their answer counts even if it is only a wheelchair.
-        const asksEquipment = useAi ? asks.includes("equipment") || /equipment/i.test(reply) : left[0] === "equipment";
-        const asksRisks = useAi ? asks.includes("risks") || /osteoporosis|blood clot|pacemaker/i.test(reply) : left[0] === "risks";
-        if (asksEquipment || asksRisks) {
-          const latest = getData() || {};
-          onChange({ _about: { ...(latest._about || {}), ...(asksEquipment ? { equipAsked: true } : {}), ...(asksRisks ? { risksAsked: true } : {}) } });
-        }
       }
       setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
       if (onSaveProgress) onSaveProgress();
