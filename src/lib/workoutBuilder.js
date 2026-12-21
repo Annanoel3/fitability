@@ -50,7 +50,11 @@ export function checkinDay(checkin) {
   // Older or free-text answers: fall back to reading the words.
   const m = moodKey in MOOD_SCORE ? MOOD_SCORE[moodKey] : (moodKey && HARD_DAY.test(moodKey) ? -2 : 0);
   const e = energyKey in ENERGY_SCORE ? ENERGY_SCORE[energyKey] : (energyKey && LOW_ENERGY.test(energyKey) ? -2 : 0);
-  const score = m + e;
+  let score = m + e;
+  // Pain counts most: "Severe pain" is always the lightest day, and "Bad" never less than eased,
+  // however much energy they have.
+  if (moodKey === "severe pain") score = Math.min(score, -4);
+  else if (moodKey === "bad") score = Math.min(score, -2);
   if (score >= 1) return { kind: "fuller", amount: 1.2, levelDrop: 0, countDrop: 0 };
   if (score === 0) return { kind: "usual", amount: 1, levelDrop: 0, countDrop: 0 };
   if (score === -1) return { kind: "lighter", amount: 0.85, levelDrop: 0, countDrop: 0 };
@@ -281,7 +285,7 @@ function dose(ex, ask, ctx, level) {
     const minSecs = long ? 120 : Math.min(10, defSecs);
     let secs = Number(ask?.duration_seconds) > 0 ? Math.round(Number(ask.duration_seconds)) : defSecs;
     if (!(Number(ask?.duration_seconds) > 0) && level.key === "gentle") secs = Math.round(defSecs * 0.7);
-    if (amount < 1) secs = Math.min(secs, Math.round(defSecs * amount));
+    if (amount < 1) secs = Math.min(secs, Math.round(defSecs * (level.key === "gentle" ? 0.7 : 1) * amount));
     else if (amount > 1 && !(Number(ask?.duration_seconds) > 0)) secs = Math.round(defSecs * amount);
     return { sets: long ? 1 : sets, reps: null, duration_seconds: clamp(secs, minSecs, maxSecs) };
   }
@@ -289,7 +293,7 @@ function dose(ex, ask, ctx, level) {
   const maxReps = ctx.noPush ? base : Math.min(30, Math.max(base * 2, 12));
   let reps = Number(ask?.reps) > 0 ? Math.round(Number(ask.reps)) : base;
   if (!(Number(ask?.reps) > 0) && level.key === "gentle") reps = Math.max(3, Math.round(base * 0.7));
-  if (amount < 1) reps = Math.min(reps, Math.max(3, Math.round(base * amount)));
+  if (amount < 1) reps = Math.min(reps, Math.max(3, Math.round(base * (level.key === "gentle" ? 0.7 : 1) * amount)));
   else if (amount > 1 && !(Number(ask?.reps) > 0)) reps = Math.round(base * amount);
   return { sets, reps: clamp(reps, Math.min(3, base), maxReps), duration_seconds: null };
 }
