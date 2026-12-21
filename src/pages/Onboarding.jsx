@@ -571,11 +571,13 @@ export default function Onboarding() {
             <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
               <h1 className="text-lg font-heading font-semibold">Welcome back!</h1>
               <p className="text-muted-foreground text-sm">
-                You were on step {savedStep + 1} of {STEP_KEYS.length}, <strong>{STEP_META[STEP_KEYS[savedStep]]?.label}</strong>. Do you want to pick up where you left off?
+                {resumeChat
+                  ? "You were telling us about yourself. Do you want to pick up where you left off?"
+                  : <>You were on step {savedStep + 1} of {STEP_KEYS.length}, <strong>{STEP_META[STEP_KEYS[savedStep]]?.label}</strong>. Do you want to pick up where you left off?</>}
               </p>
               <Button type="button"
                 className="w-full gap-2 h-11"
-                onClick={() => { setStep(savedStep); setPhase("steps"); }}
+                onClick={() => { setStep(savedStep); setPhase(resumeChat ? "chat" : "steps"); }}
               >
                 Continue where I left off <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Button>
