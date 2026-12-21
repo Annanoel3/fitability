@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ACTIVITY_LEVELS, shownActivity } from "@/lib/constants";
 import { cleanAbilitiesForSet, computeFitnessMode, isNonAmbulatory } from "@/components/onboarding/onboardingData";
 import DetectedConditions from "@/components/settings/DetectedConditions";
+import SideSeverityPicker from "@/components/onboarding/SideSeverityPicker";
+import { Textarea } from "@/components/ui/textarea";
 
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
@@ -36,6 +38,25 @@ export default function ProfileSettings({ profile, onSave }) {
   const [weight, setWeight] = useState(profile.weight_lbs ? String(profile.weight_lbs) : "");
   const [errors, setErrors] = useState({});
   const [activityNote, setActivityNote] = useState("");
+  const [aboutMe, setAboutMe] = useState(typeof profile.about_me === "string" ? profile.about_me : "");
+  const [aboutNote, setAboutNote] = useState("");
+  const [sides, setSides] = useState(profile.side_severity || {});
+
+  // Their own description goes to the workout AI with every new workout.
+  const saveAboutMe = async () => {
+    const trimmed = aboutMe.trim().slice(0, 6000);
+    if (trimmed === String(profile.about_me || "").trim()) return;
+    const ok = await onSave({ about_me: trimmed });
+    setAboutNote(ok ? "Saved. Your next workouts will use it." : "This could not be saved. Check your internet connection and try again.");
+    if (!ok) setAboutMe(typeof profile.about_me === "string" ? profile.about_me : "");
+  };
+
+  const saveSides = async (next) => {
+    const before = sides;
+    setSides(next);
+    const ok = await onSave({ side_severity: next });
+    if (!ok) setSides(before);
+  };
 
   const setError = (field, text) => setErrors(prev => ({ ...prev, [field]: text }));
 
@@ -291,6 +312,24 @@ export default function ProfileSettings({ profile, onSave }) {
           </div>
         </div>
       </div>
+
+      <div>
+        <Label htmlFor="profile-about-me" className="text-sm">About you, in your own words</Label>
+        <p className="text-xs text-muted-foreground mt-1">
+          What you want from exercise and what we should know about your body. Your workouts are built with this in mind. You can also just tell your Coach when something changes.
+        </p>
+        <Textarea
+          id="profile-about-me"
+          value={aboutMe}
+          onChange={(e) => { setAboutMe(e.target.value.slice(0, 6000)); setAboutNote(""); }}
+          onBlur={saveAboutMe}
+          rows={5}
+          className="mt-2 text-base"
+        />
+        <p aria-live="polite" className="text-sm text-foreground mt-1 empty:hidden">{aboutNote}</p>
+      </div>
+
+      <SideSeverityPicker value={sides} onChange={saveSides} idPrefix="settings-side" />
 
       <DetectedConditions conditions={profile.disabilities} onSave={onSave} />
 
