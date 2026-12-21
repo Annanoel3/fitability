@@ -397,17 +397,23 @@ export function buildUserTags(profile) {
     return s && typeof s === "object" ? s[part] : undefined;
   };
   const affected = (v) => v === "mild" || v === "moderate" || v === "severe";
+  // Both legs barely moving (for example paralysis from the waist down) is no legs at all, not
+  // "one working leg"; stroke-type recovery fits only when the two sides differ.
+  const bothLegsSevere = levelOf("left", "leg") === "severe" && levelOf("right", "leg") === "severe";
+  const bothArmsSevere = levelOf("left", "arm") === "severe" && levelOf("right", "arm") === "severe";
   let anySide = false;
   ["left", "right"].forEach((side) => {
     const arm = levelOf(side, "arm");
     const leg = levelOf(side, "leg");
     if (affected(arm) || affected(leg)) anySide = true;
-    if (arm === "severe") addR("no_bilateral_arms");
-    if (leg === "severe") addR("single_leg_amputation", "balance_issues", "no_high_impact");
+    if (arm === "severe" && !bothArmsSevere) addR("no_bilateral_arms");
+    if (leg === "severe" && !bothLegsSevere) addR("single_leg_amputation", "balance_issues", "no_high_impact");
     if (leg === "moderate") addR("balance_issues");
   });
-  if (levelOf("left", "arm") === "severe" && levelOf("right", "arm") === "severe") addR("no_arms", "no_grip");
-  if (anySide) addC("stroke_recovery", "coordination", "fall_prevention");
+  if (bothArmsSevere) addR("no_arms", "no_grip");
+  if (bothLegsSevere) addR("no_legs", "cannot_stand", "no_floor", "no_high_impact", "balance_issues");
+  const sameBothSides = ["arm", "leg"].every((part) => (levelOf("left", part) || "none") === (levelOf("right", part) || "none"));
+  if (anySide && !sameBothSides) addC("stroke_recovery", "coordination", "fall_prevention");
 
   // 5. Ability answers (exact option strings from the onboarding questions).
   const ca = (p.current_abilities && typeof p.current_abilities === "object") ? p.current_abilities : {};
