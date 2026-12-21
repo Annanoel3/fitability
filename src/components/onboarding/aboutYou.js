@@ -50,6 +50,8 @@ function sameNote(a, b) {
   // "can lift my arms" and "can't lift my arms" are never the same note.
   const negated = (s) => ["not", "t", "no", "never", "cant", "dont", "cannot", "wont"].some((w) => s.has(w));
   if (negated(x) !== negated(y)) return false;
+  // "left knee" and "right knee" are never the same note either.
+  if (["left", "right", "both"].some((w) => x.has(w) !== y.has(w))) return false;
   let shared = 0;
   y.forEach((w) => { if (x.has(w)) shared += 1; });
   // Measured against the longer note, so a note with more detail is never dropped.
