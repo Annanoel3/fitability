@@ -1,5 +1,13 @@
 /* global __FITABILITY_BUNDLE__ */
-// LIVE UPDATES (Android phone app only)
+// LIVE UPDATES: NOT IN USE SINCE DEC 21 2026.
+//
+// The Android app now loads the website with an offline copy, the same way as ADHDone and
+// GenCare (capacitor.config.ts has the story), so a Publish reaches phones without this.
+// The updater plugin is left out of the Android build, and liveUpdatesOn() below is true
+// only for pages packed inside an app, so nothing here runs anywhere today. Kept in case
+// a pages-inside Android build is ever made again.
+//
+// LIVE UPDATES (Android phone app only, pages inside the app)
 //
 // The pages are inside the phone app. Without this file, a change to a page would
 // reach phones only with a new app build from Play. With it, the Android app can
@@ -25,6 +33,7 @@
 // Nothing about the person is sent anywhere: it is one plain download of a public file.
 
 import { Capacitor } from "@capacitor/core";
+import { pagesInsideApp } from "@/lib/phonePlatform";
 
 const UPDATE_BASE = "https://fitability.base44.app/updates";
 const PENDING_KEY = "fitability_live_update_pending"; // { id, version }
@@ -37,6 +46,7 @@ function liveUpdatesOn() {
   try {
     return Capacitor.isNativePlatform()
       && Capacitor.getPlatform() === "android"
+      && pagesInsideApp()
       && Capacitor.isPluginAvailable("CapacitorUpdater");
   } catch {
     return false;
