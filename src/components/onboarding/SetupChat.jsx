@@ -267,12 +267,11 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       // something this very message answered, the app asks the next open item instead: asking again
       // about what someone just said is what makes people give up.
       const asks = Array.isArray(answer.asks) ? answer.asks.map(String) : [];
-      const wasOpen = (k) => needed.includes(k) || abilityIds.includes(k);
       // An unanswered "what can you do" question counts as open only while those questions are still asked.
       const stillOpen = (k) => left.includes(k) || (left.includes("abilities") && leftAbilities.includes(k));
       // Only when everything it asks is already answered: a question that is still half open reads
       // better in the AI's own words than as the app's fixed question.
-      const asksAnswered = asks.length > 0 && asks.every((k) => wasOpen(k) && !stillOpen(k));
+      const asksAnswered = asks.length > 0 && asks.every((k) => !stillOpen(k));
       if (updates.needs_clearance === true && before.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
       const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
       if (firstAnswer && after.display_name && goalsAndBodyOpen && !left.includes("name")) {
