@@ -8,7 +8,7 @@ import CreateExerciseModal from "@/components/library/CreateExerciseModal";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { announce } from "@/components/shared/announce";
 import { buildContext } from "@/lib/workoutBuilder";
-import { exerciseAllowed, restrictionWords, equipmentWords, AUDIENCE_LABELS } from "@/lib/exerciseTags";
+import { exerciseAllowed, audienceOf, restrictionWords, equipmentWords, AUDIENCE_LABELS } from "@/lib/exerciseTags";
 import { shownName } from "@/lib/workoutData";
 
 const CATEGORIES = ["All", "Warmup", "Strength", "Cardio", "Balance", "Flexibility", "Cooldown", "Breathing", "Recovery"];
@@ -85,7 +85,7 @@ export default function ExerciseLibrary() {
       // Versions written for one group ("AKA: ..." for above-knee amputation, "PD: ..." for
       // Parkinson's) are listed only for people in that group, as in their workouts.
       const forThem = (ex) => {
-        const audience = Array.isArray(ex.audience) ? ex.audience : [];
+        const audience = audienceOf(ex);
         return ex.is_custom === true || audience.length === 0 || audience.some((a) => ctx.conditions.has(a));
       };
       const fits = all.filter((ex) => exerciseAllowed(ex, ctx) && forThem(ex));
