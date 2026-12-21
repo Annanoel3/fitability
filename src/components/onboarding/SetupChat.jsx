@@ -16,6 +16,7 @@ import {
   readChatUpdates,
   applyChat,
   chatMissing,
+  zonesNeedingPain,
   abilityRank,
   ASKS_ABILITY,
   chatSummaryLines,
@@ -62,7 +63,11 @@ function fixedQuestion(key, data) {
     case "goals": return "What do you want to get out of exercise?";
     case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
     case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
-    case "pain": return "How bad is the pain, from 0 to 10?";
+    case "pain": {
+      // Name the areas, so they know which pain is meant.
+      const areas = zonesNeedingPain(data).map((id) => zoneLabel(id).toLowerCase());
+      return areas.length ? `How bad is the pain in your ${areas.join(" and ")}, from 0 to 10?` : "How bad is the pain, from 0 to 10?";
+    }
     case "activity": return "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
     case "clearance": return CHAT_SAFETY_QUESTION;
     case "risks": {
