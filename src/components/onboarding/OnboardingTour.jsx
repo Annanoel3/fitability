@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Bot, BookOpen, TrendingUp, ArrowRight, Move } from "lucide-react";
+import { Bot, BookOpen, TrendingUp, ArrowRight, ArrowLeft, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Shared tour styles, injected once
@@ -127,7 +127,7 @@ const SPOT_NAMES = { middle: "the middle", top: "the top", bottom: "the bottom" 
 //   - dragging it moves the card freely (window-level touch + mouse listeners, because
 //     Pointer Events do not fire reliably inside Capacitor WebViews).
 // The card is a dialog for screen readers: focus moves into it when it appears.
-function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, autoDemoDrag = false, onUserDrag, startAtTop = false, focusTarget = "" }) {
+function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, onSkip, autoDemoDrag = false, onUserDrag, startAtTop = false, focusTarget = "" }) {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [spot, setSpot] = useState("middle");
   const [moveNote, setMoveNote] = useState("");
@@ -279,6 +279,11 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, 
     setSpot(next);
     setDragOffset({ x: 0, y });
     setMoveNote(`Card moved to ${SPOT_NAMES[next]} of the screen.`);
+    // A tap counts as moving the card, so people who cannot drag can do the "move a card" step.
+    if (!userDraggedFired.current && onUserDragRef.current) {
+      userDraggedFired.current = true;
+      onUserDragRef.current();
+    }
   };
 
   const titleId = `tour-title-${tourStep}`;
@@ -328,14 +333,27 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, 
                   {primaryLabel} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
               )}
-              {onSkip && (
-                <button
-                  type="button"
-                  onClick={onSkip}
-                  className="w-full min-h-11 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
-                >
-                  Skip tour
-                </button>
+              {(onBack || onSkip) && (
+                <div className="flex items-center justify-between gap-2">
+                  {onBack ? (
+                    <button
+                      type="button"
+                      onClick={onBack}
+                      className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
+                    >
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
+                    </button>
+                  ) : <span />}
+                  {onSkip ? (
+                    <button
+                      type="button"
+                      onClick={onSkip}
+                      className="min-h-11 px-3 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
+                    >
+                      Skip tour
+                    </button>
+                  ) : <span />}
+                </div>
               )}
             </div>
           </div>
