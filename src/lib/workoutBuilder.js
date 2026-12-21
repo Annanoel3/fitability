@@ -54,6 +54,7 @@ const FAMILIES = [
   ["plank", /\bplanks?\b/],
   ["pull-up", /\b(pull[- ]?ups?|chin[- ]?ups?)\b/],
   ["wall sit", /\bwall (sits?|seats?)\b/],
+  ["tandem stand", /\btandem (stand|standing|stance)\b/],
 ];
 function moveKey(name) {
   const n = norm(name).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
