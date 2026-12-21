@@ -262,7 +262,21 @@ export default function SaveProgressPrompt({ user }) {
 }
 
 // HOME: the small card that follows the three pop-ups, about once a month. It blocks nothing.
-// It counts as shown the moment it appears, so leaving it alone is as good as "Not now".
+// Once it appears it stays on Home for CARD_STAYS_HOURS (unless they tap Not now), then waits a month.
+const CARD_STAYS_HOURS = 12;
+const CARD_DISMISS_KEY = "fitability_account_card_dismissed_at";
+
+// Should the Home card show right now? Marks a new showing when one is due.
+export function cardShowing(user, now = Date.now()) {
+  if (!noAccountYet(user)) return false;
+  const state = promptState();
+  if (cardDue(user, now, state)) {
+    writeNumber(CARD_KEY, now);
+    return true;
+  }
+  return state.count >= FULL_PROMPTS && state.cardAt > 0 && now - state.cardAt < CARD_STAYS_HOURS * 60 * 60 * 1000 &&
+    readNumber(CARD_DISMISS_KEY) < state.cardAt;
+}
 export const NUDGE_WORDS = {
   title: "Save your progress with an account?",
   body: "Then your workouts stay safe if you change phones or uninstall FitAbility.",
@@ -275,9 +289,7 @@ export function SaveProgressNudge({ user }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   useEffect(() => {
-    if (!user?.id || !cardDue(user)) return;
-    writeNumber(CARD_KEY, Date.now());
-    setShow(true);
+    if (user?.id && cardShowing(user)) setShow(true);
   }, [user?.id, user?.signin_added_at, user?.email]);
   if (!show || !needsSignIn(user)) return null;
   const create = async () => {
@@ -300,7 +312,7 @@ export function SaveProgressNudge({ user }) {
         <Button type="button" onClick={create} disabled={busy} className="flex-1 min-h-[2.75rem] h-auto whitespace-normal">
           {busy ? "One moment…" : NUDGE_WORDS.yes}
         </Button>
-        <Button type="button" variant="outline" onClick={() => setShow(false)} disabled={busy} className="flex-1 min-h-[2.75rem] h-auto whitespace-normal">
+        <Button type="button" variant="outline" onClick={() => { writeNumber(CARD_DISMISS_KEY, Date.now()); setShow(false); }} disabled={busy} className="flex-1 min-h-[2.75rem] h-auto whitespace-normal">
           {NUDGE_WORDS.no}
         </Button>
       </div>
