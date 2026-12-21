@@ -3,9 +3,9 @@ import { BODY_AREAS } from "@/lib/constants";
 import { Slider } from "@/components/ui/slider";
 
 const painColors = {
-  0: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  1: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  2: "bg-lime-100 text-lime-700 border-lime-200",
+  0: "bg-sky-100 text-sky-800 border-sky-200",
+  1: "bg-sky-100 text-sky-800 border-sky-200",
+  2: "bg-yellow-50 text-yellow-800 border-yellow-200",
   3: "bg-yellow-100 text-yellow-700 border-yellow-200",
   4: "bg-amber-100 text-amber-700 border-amber-200",
   5: "bg-orange-100 text-orange-700 border-orange-200",
