@@ -179,6 +179,8 @@ export default function SettingsPage() {
     <div className="space-y-6 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Settings</h1>
+        {/* TEMP-TEST-HOOK (remove) */}
+        {new URLSearchParams(window.location.search).get("showTourLog") && <pre className="text-xs whitespace-pre-wrap">{localStorage.getItem("fitability_tour_close_log")}</pre>}
         <p
           role={saveStatus.kind === "error" ? "alert" : "status"}
           aria-live={saveStatus.kind === "error" ? "assertive" : "polite"}
