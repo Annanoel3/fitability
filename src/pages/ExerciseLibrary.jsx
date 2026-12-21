@@ -18,8 +18,8 @@ const SORT_OPTIONS = ["Name", "Difficulty", "Category"];
 const MUSCLE_GROUPS = ["All", "Chest", "Back", "Shoulders", "Arms", "Forearms", "Wrists", "Core", "Abs", "Obliques", "Glutes", "Quads", "Hamstrings", "Calves", "Legs", "Full body"];
 
 const DIFFICULTY_STYLE = {
-  Beginner: "bg-emerald-100 text-emerald-900",
-  Easy: "bg-lime-100 text-lime-900",
+  Beginner: "bg-sky-100 text-sky-900",
+  Easy: "bg-yellow-100 text-yellow-900",
   Moderate: "bg-amber-100 text-amber-900",
   Advanced: "bg-red-100 text-red-900",
 };
@@ -49,7 +49,6 @@ function FilterSelect({ id, label, value, onChange, options }) {
 
 export default function ExerciseLibrary() {
   const [exercises, setExercises] = useState([]);
-  const [hiddenCount, setHiddenCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -91,7 +90,6 @@ export default function ExerciseLibrary() {
       const fits = all.filter((ex) => exerciseAllowed(ex, ctx) && forThem(ex));
       if (!mountedRef.current) return;
       setExercises(fits);
-      setHiddenCount(all.filter((ex) => ex.retired !== true).length - fits.length);
     } catch {
       if (mountedRef.current) setLoadError("The exercise library could not load. Check your internet connection and try again.");
     } finally {
@@ -229,8 +227,12 @@ export default function ExerciseLibrary() {
       <div className="mb-6 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-heading font-bold text-foreground">Exercise Library</h1>
-          <p className="text-muted-foreground mt-1" role="status">
-            {sorted.length} {sorted.length === 1 ? "exercise fits" : "exercises fit"} your profile and equipment.
+          <p className="text-muted-foreground mt-1">
+            {exercises.length} {exercises.length === 1 ? "exercise" : "exercises"} picked for your profile. Change your profile in Settings anytime.
+          </p>
+          {/* Search and filters change how many show: a screen reader hears the new count. */}
+          <p className="sr-only" role="status">
+            {sorted.length === exercises.length ? "" : `${sorted.length} ${sorted.length === 1 ? "exercise shows" : "exercises show"} with your search and filters.`}
           </p>
         </div>
         <Button
@@ -241,13 +243,6 @@ export default function ExerciseLibrary() {
           <Plus className="w-4 h-4" aria-hidden="true" /> Create Exercise
         </Button>
       </div>
-
-      {hiddenCount > 0 && (
-        <p className="mb-4 text-sm text-muted-foreground bg-secondary/50 rounded-xl p-3">
-          {hiddenCount} other {hiddenCount === 1 ? "exercise is" : "exercises are"} left out because of the limits or equipment in your profile.
-          If your body or your equipment changes, update your profile in Settings.
-        </p>
-      )}
 
       <div className="space-y-3 mb-6">
         <div className="relative">
