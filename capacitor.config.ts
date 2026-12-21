@@ -9,9 +9,14 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // nothing else does.
 //
 // So there is NO `server.url` here, on purpose. Never add one: with it the
-// app would be a window onto a website again. Because the pages are inside
-// the app, a change to a page reaches phones only with a new app build
-// (ANDROID_BUILD.md has the steps).
+// app would be a window onto a website again.
+//
+// Page changes reach Android phones two ways: a new app build from Play, or a
+// live update (`npm run publish-update`, then Publish in Base44; see
+// src/lib/liveUpdate.js and ANDROID_BUILD.md). The updater below only ever
+// downloads our own bundle from fitability.base44.app: autoUpdate is off, so it
+// never asks Capgo's servers for anything, and statsUrl is empty, so it sends
+// no reports anywhere. On iPhone the live-update code never runs.
 //
 // There is no allowNavigation list either: the app's own pages never send the
 // whole screen to another site, and a link to anywhere else opens in the
@@ -34,6 +39,15 @@ const config: CapacitorConfig = {
     StatusBar: {
       style: 'DEFAULT',
       backgroundColor: '#ffffff',
+    },
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      appReadyTimeout: 10000,
+      resetWhenUpdate: true,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      shakeMenu: false,
     },
   },
   android: {
