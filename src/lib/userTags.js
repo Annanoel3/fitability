@@ -486,7 +486,6 @@ export function difficultyAllowed(exerciseDifficulty, restrictionSet) {
 export function getDifficultyFloor(profile, restrictionSet) {
   const p = profile || {};
   if (restrictionSet.has("very_low_mobility") || restrictionSet.has("bedridden")) return 1;
-  if (restrictionSet.has("cannot_stand")) return 1;
   if (restrictionSet.has("no_strain") || restrictionSet.has("no_exhaustive")) return 1;
 
   const ca = p.current_abilities || {};
@@ -494,7 +493,20 @@ export function getDifficultyFloor(profile, restrictionSet) {
   const activity = p.activity_level;
 
   let floor = 1;
-  if (fitness === "Athletic") floor = 4;
+  if (restrictionSet.has("cannot_stand")) {
+    // Someone who exercises seated is read from their seated answers, so a strong wheelchair
+    // user is not handed only the gentlest seated moves.
+    let seated = 0;
+    if (ca.seated_arm_raise === "16+") seated++;
+    if (ca.seated_push === "Yes, easily") seated++;
+    if (ca.seated_grip === "Strong") seated++;
+    if (ca.seated_trunk === "2+ min") seated++;
+    if (ca.seated_lift === "10+ lbs") seated++;
+    if (ca.seated_endurance === "15+ min" || ca.seated_endurance === "5-15 min") seated++;
+    const fit = fitness === "Athletic" || fitness === "Strong";
+    if (fit && seated >= 3) floor = 3;
+    else if (fit || (fitness === "Medium" && seated >= 3) || seated >= 5) floor = 2;
+  } else if (fitness === "Athletic") floor = 4;
   else if (fitness === "Strong") floor = 3;
   else {
     let signals = 0;
