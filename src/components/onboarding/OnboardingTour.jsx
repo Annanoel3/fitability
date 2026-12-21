@@ -129,8 +129,11 @@ function logTourClose(how, step) {
   try {
     const key = "fitability_tour_close_log";
     const list = JSON.parse(localStorage.getItem(key) || "[]");
-    list.push({ how, step, at: new Date().toISOString(), page: window.location.pathname });
+    const entry = { how, step, at: new Date().toISOString(), page: window.location.pathname };
+    list.push(entry);
     localStorage.setItem(key, JSON.stringify(list.slice(-10)));
+    // Also in the browser console, so a close can be checked from the developer tools.
+    console.info("[FitAbility tour closed]", JSON.stringify(entry));
   } catch { /* storage full or blocked: nothing to do */ }
 }
 
