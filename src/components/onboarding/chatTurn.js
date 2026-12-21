@@ -6,7 +6,7 @@ import { activeAbilityChecklist, zoneLabel } from "@/components/onboarding/onboa
 import {
   ASKS_ABILITY, addOwnWords, applyChat, chatMissing, checkOwnWords, readChatUpdates, zonesNeedingPain,
 } from "@/components/onboarding/aboutYou";
-import { SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply } from "@/components/onboarding/ownWords";
+import { DONT_KNOW, SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply, straight } from "@/components/onboarding/ownWords";
 
 export const CHAT_GREETING = "Hi, I'm here to set up your workouts. First, what's your first name, and how old are you?";
 export const CHAT_OPEN_QUESTION =
@@ -76,6 +76,9 @@ function askedIn(text) {
   const t = String(text || "");
   const out = [];
   if (t.includes(SEAT_QUESTION)) out.push("seat", "activity");
+  if (/first name/i.test(t)) out.push("name");
+  if (/how old|your age/i.test(t)) out.push("age");
+  if (/get out of (exercise|your workouts)/i.test(t)) out.push("goals");
   if (/chest pain|pacemaker|told you to avoid/i.test(t)) out.push("clearance");
   if (/describe your fitness/i.test(t)) out.push("fitness");
   if (/affect your d(aily|ay)/i.test(t)) out.push("severity");
@@ -95,7 +98,8 @@ function merge(data, updates) {
 }
 
 /** data: the form so far. messages: the chat, their newest message last. answer: from setupChat. */
-export function nextTurn({ data, messages, text, answer, firstAnswer }) {
+export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
+  const text = straight(raw);
   const replies = [];
   const value = readChatUpdates(answer.updates);
   const current = data;
@@ -116,12 +120,17 @@ export function nextTurn({ data, messages, text, answer, firstAnswer }) {
     if (abilityAsked) about.abilityTurns = (Number(about.abilityTurns) || 0) + 1;
     updates._about = about;
   }
+  // "I'm not sure" never becomes "can't": the AI's guess for a question they could not answer is dropped.
+  const asked = lastAsked ? (Array.isArray(lastAsked.asks) ? lastAsked.asks : askedIn(askedText)) : [];
+  if (updates.current_abilities && DONT_KNOW.test(text) && !/\d|\b(maybe|about|probably|around|a few|couple|can't|cannot|could|one|two|three|four|five|ten|twenty)\b/i.test(text)) {
+    const had = data.current_abilities || {};
+    updates.current_abilities = Object.fromEntries(Object.entries(updates.current_abilities).filter(([id, v]) => had[id] === v || !asked.includes(id)));
+  }
   let after = merge(data, updates);
   // Their own words are checked against what the AI filled in, and the question they just
   // answered is crossed off, so nobody is asked again or asked something that cannot fit them.
-  const words = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
+  const words = straight(messages.filter((m) => m.role === "user").map((m) => m.content).join("\n"));
   const told = SAYS_ALREADY_TOLD.test(text);
-  const asked = lastAsked ? (Array.isArray(lastAsked.asks) ? lastAsked.asks : askedIn(askedText)) : [];
   const checked = checkOwnWords(after, { words, text, asked, told });
   after = merge(after, checked);
   const { missing: left, abilityIds: leftAbilities } = missingFor(after);
@@ -152,7 +161,7 @@ export function nextTurn({ data, messages, text, answer, firstAnswer }) {
       nextAsks = asks.length ? asks : askedIn(reply);
     } else {
       // Two short questions go together, as the AI would ask them, so this never adds a turn.
-      const SHORT = ["fitness", "severity", "equipment", "veteran", "stats"];
+      const SHORT = ["fitness", "severity", "equipment", "veteran"];
       const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
       // Keep the AI's kind words about what they shared, without its question.
       const kind = (reply.match(/^[^.!?]{4,140}[.!](?=\s|$)/) || [""])[0];

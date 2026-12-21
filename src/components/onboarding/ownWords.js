@@ -85,7 +85,9 @@ const NUMBERS = { a: 1, an: 1, one: 1, two: 2, "a couple of": 2, three: 3, "a fe
 export function recentSurgery(text) {
   return clauses(text).some((c) => {
     if (OTHER_PERSON.test(c)) return false;
-    if (/\b(no|not|never|without|haven't|hasn't|didn't|don't|none)\b[^,]*\b(surgery|surgeries|operation)\b|\bno\b.*\bor (recent )?(surgery|operation)/.test(c)) return false;
+    // "no heart condition, pacemaker or recent surgery" is a no, however long the list.
+    const no = /\b(no|not|never|without|haven't|hasn't|didn't|don't|none)\b/.exec(c);
+    if (no && !/\bi('ve| have)? (just |recently |also )?had\b[^,]*\b(surgery|surgeries|operation|\w+ectomy|replacement)\b/.test(c.slice(no.index + 1))) return false;
     if (!/\b(surgery|surgeries|operation|operated|\w+ectomy|bypass|c-section|cesarean|replacement|transplant)\b/.test(c)) return false;
     if (/\b(\d+|a|an|one|two|three|a few|a couple of|four|five|six|several) (day|week)s? ago\b|\blast (week|month)\b|\brecent(ly)?\b|\bjust had\b/.test(c)) return true;
     const m = /\b(\d+|a couple of|a few|an?|one|two|three|four|five|six) months? ago\b/.exec(c);
@@ -137,6 +139,13 @@ export const LOWEST_WITH_AID = { balance: "Under 10 sec", cardio: "Cannot" };
 export const DONT_KNOW =
   /\b(not (really |quite |exactly |too )?sure|don't (really )?know|do not know|no idea|no clue|dunno|unsure|haven't (really |ever )?(tried|timed|tested|counted|checked|measured|done)|never (tried|timed|tested|counted|measured)|skip|rather not|can't say|hard to say|couldn't (tell|say)|leave (that|it) (blank|out)|pass)\b/i;
 
+/** "I'd need to ask my doctor", "I don't know about any of those": nobody has said it is fine yet. */
+export const DOCTOR_UNSURE =
+  /\b((need|have|want|like) to (check|ask|talk)|check with|ask)\b[^.]{0,30}\b(doctor|surgeon|dr)\b|\bdoctor to check\b|\b(not sure|don't know|unsure)\b[^.]{0,40}\b(doctor|any of (those|that|them|these))\b/i;
+
+/** Curly quotes from a phone keyboard read the same as straight ones. */
+export const straight = (text) => String(text || "").replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, '"');
+
 /** The "what can you do" questions that would make no sense, or hurt, for this person. */
 export function questionsToLeaveOut(text) {
   const out = new Set();
@@ -144,7 +153,7 @@ export function questionsToLeaveOut(text) {
   const lost = "(?:amputat\\w*|lost (?:my|a|one|both|part of my)|missing (?:my|a|one|both)|prosthe\\w*)";
   if (new RegExp(`\\b${lost}\\b[^.]{0,40}\\b(legs?|foot|feet|knee)\\b|\\b(legs?|foot|feet)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\b(below|above)[ -]the[ -]knee\\b`).test(mine)) ["balance", "sit_to_stand"].forEach((k) => out.add(k));
   if (new RegExp(`\\b(amputat\\w*|missing (?:my|a|one|both)|prosthe\\w*|lost (?:my|a|one|both))\\b[^.]{0,40}\\b(arms?|hands?|elbow)\\b|\\b(arms?|hands?)\\b[^.]{0,25}\\b(amputat\\w*|missing|prosthe\\w*)|\\bone (arm|hand)(ed)?\\b`).test(mine)) ["pushups", "plank", "seated_push", "seated_arm_raise"].forEach((k) => out.add(k));
-  if (/\b(fell|fallen|falls|falling|osteoporosis|brittle bones|parkinson'?s?|walker|rollator|cane|crutch(es)?|walking stick|pregnant|months along|hernia|dizz\w*|vertigo)\b/.test(mine)) ["pushups", "plank", "cardio", "stairs", "sit_to_stand"].forEach((k) => out.add(k));
+  if (/\b(fell|fallen|falls|falling|osteoporosis|brittle bones|parkinson'?s?|neuropathy|dementia|walker|rollator|cane|crutch(es)?|walking stick|pregnant|months along|hernia|dizz\w*|vertigo)\b/.test(mine)) ["balance", "pushups", "plank", "cardio", "stairs", "sit_to_stand"].forEach((k) => out.add(k));
   return Array.from(out);
 }
 

@@ -15,7 +15,7 @@ import {
 } from "@/lib/constants";
 import { ZONE_IDS, deriveSideZones, normalizeEquipment, normalizeRiskDetails } from "@/components/onboarding/onboardingData";
 import { FITNESS_OPTIONS, SEVERITY_OPTIONS } from "@/components/onboarding/StepAbilities";
-import { DONT_KNOW, LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, questionsToLeaveOut, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
+import { DOCTOR_UNSURE, DONT_KNOW, LOWEST_STANDING, LOWEST_WITH_AID, bareYes, mobilityFromWords, notAnAnswer, questionsToLeaveOut, readSeatAnswer, recentSurgery, toldToExercise } from "@/components/onboarding/ownWords";
 
 export const ABOUT_TITLE = "Tell us about you, in your own words";
 export const ABOUT_PROMPT =
@@ -516,7 +516,7 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   about.askSeat = mobility === "mixed" && level !== "Bedridden" && !about.seatChoice;
   // "A mix of both" is some standing, never sitting only.
   if (mobility !== "seated" && mobility !== "mixed" && asked.includes("activity") && seated(level) && level !== "Bedridden" &&
-    /\b(both|mix|mixed|some of each)\b/i.test(text)) level = "Limited walking";
+    (/\b(both|mix|mixed|some of each)\b/i.test(text) || (/\bstand/i.test(text) && readSeatAnswer(text) === "standing"))) level = "Limited walking";
   // Asked twice how they exercise and still unclear: start gently rather than ask a third time.
   if (!level && !about.askSeat && asked.includes("activity") && (Number((about.askCount || {}).activity) || 0) >= 1 && !notAnAnswer(text)) level = "Limited walking";
   if ((level || "") !== (data.activity_level || "")) out.activity_level = level || undefined;
@@ -537,8 +537,9 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   // asked (the owner's call, Dec 21, 2026). Otherwise any real answer does: what they did not name
   // counts as no. Only a bare "yes" leaves open which one.
   // "I'm not sure what my doctor said": the app reminds them to ask, and setup carries on.
-  if (typeof data.needs_clearance !== "boolean" && asked.includes("clearance") && !toldToExercise(words) &&
-    DONT_KNOW.test(text) && !/\b(no|none|nothing)\b/i.test(text)) {
+  const doctorUnsure = asked.includes("clearance") && !toldToExercise(words) &&
+    (DOCTOR_UNSURE.test(text) || (DONT_KNOW.test(text) && !/\b(no|none|nothing)\b/i.test(text)));
+  if (doctorUnsure) {
     out.needs_clearance = true;
   } else if (typeof data.needs_clearance !== "boolean" &&
     (toldToExercise(words) || (asked.includes("clearance") && !notAnAnswer(text) && !bareYes(text)))) {
@@ -551,7 +552,8 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   asked.forEach((k) => { counts[k] = (Number(counts[k]) || 0) + 1; });
   about.askCount = counts;
   // "I don't know" and "skip" are answers. A "what can you do" question is only ever asked once.
-  const canSkip = ["sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  // Every item is on this list, so no question can ever go round in circles.
+  const canSkip = ["name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
   const once = ["severity", "stats", "clearance"];
   const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
@@ -559,6 +561,9 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
     if ((!unclear || counts[k] >= 2) && ALL_ABILITY_QUESTIONS.some((q) => q.id === k)) skip.add(k);
   });
   about.skip = Array.from(skip);
+  // Their goal did not match one in the list ("feel calmer"), or they would rather not say. Their own
+  // words are kept for the workouts, and setup goes on with the most general goal.
+  if (skip.has("goals") && !(data.goals || []).length) out.goals = ["Better daily functioning"];
   if (skip.has("clearance") && typeof data.needs_clearance !== "boolean" && out.needs_clearance === undefined) out.needs_clearance = false;
   out._about = about;
   return out;
@@ -585,7 +590,9 @@ export function chatMissing(d, checklist) {
   const skip = Array.isArray(about.skip) ? about.skip : [];
   // Someone whose arm or hand barely moves is not asked about push-ups, grip or pressing both palms.
   const armOut = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && data.side_severity[s].arm === "severe");
-  const notAsked = armOut ? ["seated_push", "seated_grip", "pushups", "plank"] : [];
+  const weakLeg = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && ["mild", "moderate", "severe"].includes(data.side_severity[s].leg));
+  const notAsked = weakLeg ? ["balance", "sit_to_stand", "cardio", "stairs"] : [];
+  if (armOut) notAsked.push(... ["seated_push", "seated_grip", "pushups", "plank"]);
   if (Array.isArray(about.leaveOut)) notAsked.push(...about.leaveOut);
   const abilityIds = (checklist || []).filter((q) => !skip.includes(q.id) && !notAsked.includes(q.id) && !q.options.includes(answered[q.id])).map((q) => q.id)
     .sort((a, b) => abilityRank(a) - abilityRank(b));
