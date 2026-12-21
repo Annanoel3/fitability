@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join, relative } from "node:path";
 import { zipSync } from "fflate";
 
-const MIN_NATIVE = 10;
+const MIN_NATIVE = 11; // build 11 (1.1.1) is the first with live updates
 
 const root = process.cwd();
 const updatesDir = join(root, "public", "updates");

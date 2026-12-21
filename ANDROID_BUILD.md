@@ -194,6 +194,6 @@ The Java code's own package (`namespace`, the `com/mediocreatbest/fitability`
 folder, the proguard rules) stays `com.mediocreatbest.fitability`. Android allows
 the two to differ, and nothing outside the build sees it.
 
-Version 1.1.0 (versionCode 10). Play has seen versionCodes up to 3 from the July
+Version 1.1.1 (versionCode 11), the first build with live updates; it is already set in build.gradle, so skip step 6 for that upload. 1.1.0 (10) was submitted Dec 20, 2026. Play has seen versionCodes up to 3 from the July
 builds.
 Android 7.0 and up (minSdk 24), target SDK 36.
