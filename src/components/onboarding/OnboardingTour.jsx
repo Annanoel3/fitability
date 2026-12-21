@@ -127,7 +127,7 @@ const SPOT_NAMES = { middle: "the middle", top: "the top", bottom: "the bottom" 
 //   - dragging it moves the card freely (window-level touch + mouse listeners, because
 //     Pointer Events do not fire reliably inside Capacitor WebViews).
 // The card is a dialog for screen readers: focus moves into it when it appears.
-function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, autoDemoDrag = false, onUserDrag }) {
+function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, autoDemoDrag = false, onUserDrag, startAtTop = false, focusTarget = "" }) {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [spot, setSpot] = useState("middle");
   const [moveNote, setMoveNote] = useState("");
@@ -145,15 +145,40 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onSkip, 
     onUserDragRef.current = onUserDrag;
   });
 
-  // Each popup starts centered, and focus moves into it so it is announced.
+  // Each popup starts centered, and focus moves into it so it is announced. A popup that points
+  // at a button on the page (startAtTop) sits at the top instead, and the button is scrolled into
+  // view below it, so the glowing button is never hidden under the card or off the screen.
   useEffect(() => {
     setDragOffset({ x: 0, y: 0 });
     setSpot("middle");
     setMoveNote("");
     userDraggedFired.current = false;
     const t = setTimeout(() => dialogRef.current?.focus({ preventScroll: true }), 60);
-    return () => clearTimeout(t);
-  }, [tourStep]);
+    let t2 = null;
+    if (startAtTop) {
+      t2 = setTimeout(() => {
+        const card = cardRef.current;
+        const height = card ? card.getBoundingClientRect().height : 0;
+        const room = Math.max(0, (window.innerHeight - height) / 2);
+        setSpot("top");
+        setDragOffset({ x: 0, y: -Math.max(0, room - 16) });
+        const target = focusTarget ? document.querySelector(focusTarget) : null;
+        if (target) {
+          const below = (card ? Math.min(height + 32, window.innerHeight * 0.6) : 0);
+          const rect = target.getBoundingClientRect();
+          // Aim for the space between the card and the bottom menu.
+          const wanted = below + (window.innerHeight - below - 80) / 2 - rect.height / 2;
+          window.scrollBy({ top: rect.top - wanted, behavior: "auto" });
+          const scroller = target.closest("main") || document.scrollingElement;
+          if (scroller && scroller !== document.scrollingElement) {
+            const r2 = target.getBoundingClientRect();
+            scroller.scrollBy({ top: r2.top - wanted, behavior: "auto" });
+          }
+        }
+      }, 120);
+    }
+    return () => { clearTimeout(t); if (t2) clearTimeout(t2); };
+  }, [tourStep, startAtTop, focusTarget]);
 
   // Short demo: the card moves by itself to show it can be moved. Nothing waits for it.
   useEffect(() => {
@@ -706,7 +731,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── WORKOUT — the glowing button on Home stays tappable ──
   if (tourStep === "workout" || tourStep === "workout_generated") {
     return (
-      <TourCard tourStep={tourStep} title="Start your first workout" primaryLabel="Next" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Start your first workout" primaryLabel="Next" onPrimary={goNext} onSkip={endTour} startAtTop focusTarget='[data-tour-start-workout="true"]'>
         <style>{`
           @keyframes workout-btn-pulse {
             0%, 100% { transform: scale(1); }
@@ -723,7 +748,7 @@ export default function OnboardingTour({ profile, onComplete }) {
           }
         `}</style>
         <p>
-          Tap the glowing “Choose Today's Workout” button on Home to pick a workout type and how hard it is. Or tap Next to move on.
+          Tap the glowing button below to pick a workout type and how hard it is. Or tap Next to move on.
         </p>
       </TourCard>
     );
