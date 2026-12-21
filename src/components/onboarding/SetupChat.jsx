@@ -241,7 +241,9 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       const asks = Array.isArray(answer.asks) ? answer.asks.map(String) : [];
       const wasOpen = (k) => needed.includes(k) || abilityIds.includes(k);
       const stillOpen = (k) => left.includes(k) || leftAbilities.includes(k);
-      const asksAnswered = asks.some((k) => wasOpen(k) && !stillOpen(k));
+      // Only when everything it asks is already answered: a question that is still half open reads
+      // better in the AI's own words than as the app's fixed question.
+      const asksAnswered = asks.length > 0 && asks.every((k) => wasOpen(k) && !stillOpen(k));
       if (updates.needs_clearance === true && before.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
       const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
       if (firstAnswer && after.display_name && goalsAndBodyOpen && !left.includes("name")) {
