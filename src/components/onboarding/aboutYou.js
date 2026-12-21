@@ -34,6 +34,23 @@ const SIDE_PARTS = ["shoulder", "arm", "forearm", "wrist", "hip", "thigh", "knee
 const PAIN_WORDS = /\b(pain|painful|hurts?|hurting|aches?|aching|sore|soreness|sharp|throb\w*|burn\w*|tender|stabbing|shooting)\b/i;
 
 const uniq = (list) => Array.from(new Set(list));
+
+// Two notes say the same thing when nearly all their words match, ignoring who says it
+// ("I", "she", "they") and simple endings ("wants" and "want").
+const NOTE_FILLER = new Set(["i", "im", "he", "she", "they", "we", "you", "the", "a", "an", "to", "and", "my", "their", "his", "her"]);
+function noteWords(text) {
+  return String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+    .filter((w) => w && !NOTE_FILLER.has(w))
+    .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+}
+function sameNote(a, b) {
+  const x = new Set(noteWords(a));
+  const y = new Set(noteWords(b));
+  if (!x.size || !y.size) return false;
+  let shared = 0;
+  y.forEach((w) => { if (x.has(w)) shared += 1; });
+  return shared / Math.min(x.size, y.size) >= 0.8;
+}
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
