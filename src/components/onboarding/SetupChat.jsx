@@ -130,7 +130,15 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     const d = getData() || {};
     if (Array.isArray(d._chat) && d._chat.length) {
       const last = d._chat[d._chat.length - 1];
-      return last && last.role === "user" ? d._chat.slice(0, -1) : d._chat;
+      const kept = last && last.role === "user" ? d._chat.slice(0, -1) : d._chat;
+      // Kept as "here is what I have", but something is open again (for example after an app
+      // update added a question): ask it, so the chat never ends on a summary that is not there.
+      const end = kept[kept.length - 1];
+      const { missing } = missingFor(d);
+      if (end && end.role === "assistant" && end.content === CHAT_DONE && missing.length) {
+        return [...kept, { role: "assistant", content: "One more thing. " + fixedQuestion(missing[0], d) }];
+      }
+      return kept;
     }
     if (d.display_name) {
       const { missing } = missingFor(d);
