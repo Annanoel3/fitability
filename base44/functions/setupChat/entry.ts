@@ -128,7 +128,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - marked_zones: zone ids from ${ZONES.join(', ')}. "My right side" means every right zone from shoulder to foot (right_shoulder, right_arm, right_forearm, right_wrist, right_hip, right_thigh, right_knee, right_calf, right_foot). No side given for a part with two sides: include both.
 - zone_descriptions: { zoneId: what they said about it, in their words }.
 - pain_zones: zone ids where they describe pain, aching or soreness (not weakness, numbness or stiffness alone). pain_levels: { zoneId: 0-10 } only where they gave a number.
-- notes: other things that matter for exercise, as short strings in their words (for example "had a stroke in 2024", "low vision", "uses a wheelchair").
+- notes: other things they have that matter for exercise, as short strings in their words (for example "had a stroke in 2024", "low vision", "uses a wheelchair"). Only what they have or cannot do: never a note about something they do not have (no "no chest pain"), and nothing already said in another field.
 - nothing_wrong: true only if they clearly say they have no pain, injuries or conditions.
 - one_side_affected: true if one side of their body is weaker or harder to move.
 - side_severity: { "left": { "arm": level, "leg": level }, "right": { ... } } with levels "none", "mild" (a little weaker), "moderate" (clearly weaker) or "severe" (barely moves or cannot move). Only for limbs they described.

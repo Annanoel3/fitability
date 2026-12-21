@@ -431,9 +431,22 @@ export function chatSummaryLines(d, labelFor) {
   if ((data.goals || []).length) lines.push(["Goals", data.goals.join(", ")]);
   const activity = ACTIVITY_LEVELS.find((l) => l.value === data.activity_level);
   if (activity) lines.push(["How you exercise", activity.label]);
-  const zones = (data.marked_zones || []).map(labelFor);
+  // A whole side reads as one phrase; the person's own notes are shown only when no area was named.
+  const marked = data.marked_zones || [];
+  const sideWords = [];
+  let rest = marked.slice();
+  ["left", "right"].forEach((side) => {
+    const all = SIDE_PARTS.map((p) => side + "_" + p);
+    if (all.every((z) => marked.includes(z))) {
+      sideWords.push(`Your whole ${side} side`);
+      rest = rest.filter((z) => !all.includes(z));
+    }
+  });
+  const zones = [...sideWords, ...rest.map(labelFor)];
   const extra = str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
-  if (zones.length || extra) lines.push(["Your body", [zones.join(", "), extra].filter(Boolean).join(". ")]);
+  const shortExtra = extra.length > 160 ? extra.slice(0, 157).replace(/[;,\s]+\S*$/, "") + "…" : extra;
+  if (zones.length) lines.push(["Your body", zones.join(", ")]);
+  else if (extra) lines.push(["Your body", shortExtra]);
   else if (data.no_body_areas) lines.push(["Your body", "No pain, injuries or conditions"]);
   const words = { mild: "a little weaker", moderate: "clearly weaker", severe: "barely moves" };
   const sides = [];
