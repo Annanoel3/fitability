@@ -102,10 +102,12 @@ export function readAboutAnswer(res) {
   const descIn = isObj(res.zone_descriptions) ? res.zone_descriptions : {};
   const descriptions = {};
   zones.forEach((id) => { if (str(descIn[id])) descriptions[id] = str(descIn[id]).slice(0, 500); });
-  const painZones = zones.filter((id) => (Array.isArray(res.pain_zones) ? res.pain_zones : []).includes(id));
+  // Pain is read for any area, not only areas named again in this message: an answer like
+  // "left knee 3, hands 4" to the pain question names no new area, and its numbers must count.
+  const painZones = ZONE_IDS.filter((id) => (Array.isArray(res.pain_zones) ? res.pain_zones : []).includes(id));
   const levelsIn = isObj(res.pain_levels) ? res.pain_levels : {};
   const painLevels = {};
-  zones.forEach((id) => {
+  ZONE_IDS.forEach((id) => {
     const n = Math.round(Number(levelsIn[id]));
     if (levelsIn[id] !== undefined && levelsIn[id] !== null && Number.isFinite(n) && n >= 0 && n <= 10) painLevels[id] = n;
   });
@@ -219,6 +221,16 @@ export function applyAbout(value, cur) {
     known.add("body");
     steps.add("disabilities");
     if (zones.length) steps.add("limitations");
+  } else if (Object.keys(value.painLevels).length || value.painZones.length) {
+    // Only pain numbers this time (the answer to "how bad is it?"): keep them, and mark any area
+    // they gave a number for that was not marked yet.
+    const zones = uniq([...(Array.isArray(c.marked_zones) ? c.marked_zones : []).filter((id) => ZONE_IDS.includes(id)),
+      ...Object.keys(value.painLevels), ...value.painZones]);
+    updates.marked_zones = zones;
+    Object.assign(updates, deriveSideZones(zones));
+    updates.pain_areas = { ...(isObj(c.pain_areas) ? c.pain_areas : {}), ...value.painLevels };
+    updates.no_body_areas = false;
+    painZones = uniq([...painZones, ...value.painZones]);
   }
 
   if (value.risks.length) {
