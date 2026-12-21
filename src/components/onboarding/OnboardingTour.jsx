@@ -558,6 +558,9 @@ const RESUME_DAYS = 14;
 
 function readResumeStop(profileId) {
   try {
+    // TEMP-TEST-HOOK (remove): open a tour stop directly in the editor preview.
+    const testStop = new URLSearchParams(window.location.search).get("tourTestStop");
+    if (testStop && STOPS.includes(testStop) && window.location.hostname !== "localhost") return testStop;
     const saved = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
     if (!saved || !profileId || saved.pid !== profileId) return "welcome";
     if (Date.now() - (saved.at || 0) > RESUME_DAYS * 24 * 60 * 60 * 1000) return "welcome";
