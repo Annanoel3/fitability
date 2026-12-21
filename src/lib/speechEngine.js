@@ -8,6 +8,7 @@ const SPEECH_RMS = 0.03;
 const MIN_SPEECH_FRAMES = 3;
 // Live recording: the quietest level counted as talking (the room's own level sets a higher one).
 const LIVE_MIN_RMS = 0.012;
+const LIVE_MAX_THRESHOLD = 0.04;
 
 function getVR() {
   try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceRecorder) || null; }
@@ -377,7 +378,8 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
       const rms = Math.sqrt(sum / input.length);
       // The first moments set how loud the room is; talking is clearly louder than that.
       if (floorFrames < 4) { floor = floorFrames ? Math.min(floor, rms) : rms; floorFrames++; return; }
-      const threshold = Math.max(LIVE_MIN_RMS, floor * 3);
+      // Capped, so a loud moment while the room was measured cannot hide quiet talking.
+      const threshold = Math.max(LIVE_MIN_RMS, Math.min(floor * 3, LIVE_MAX_THRESHOLD));
       if (rms > threshold) {
         voicedRun++;
         if (voicedRun >= 2) { spoke = true; lastVoiceAt = Date.now(); }
@@ -406,9 +408,10 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
       if (spoke && now - lastVoiceAt >= quietMs) break;
     }
     release();
-    if (_activeSession === session) _activeSession = null;
-    if (noAudio) return null; // the stream gave no sound at all here: use the recorder plugin
-    if (session.aborted && _activeSession !== null) return "";
+    const takenOver = _activeSession !== session; // another recording started and stopped this one
+    if (!takenOver) _activeSession = null;
+    if (noAudio && !takenOver) return null; // the stream gave no sound at all here: use the recorder plugin
+    if (takenOver) return "";
     if (onStopped) { try { onStopped(spoke); } catch { /* the screen handles its own errors */ } }
     if (!spoke) return "";
 
