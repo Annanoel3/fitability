@@ -363,17 +363,37 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
   );
 }
 
-// Steps with no card (a page is showing its own demo, or waiting for one tap) get this
-// small bar instead, so "Next" and "Skip tour" are still there and the step is announced.
-function TourBar({ tourStep, hint, onNext, onSkip }) {
+// Steps where the person has to tap one glowing thing on the page get this small bar
+// instead of a card. It sits at the top or the bottom, whichever is away from the
+// glowing thing, so it never covers what it points at.
+function TourBar({ tourStep, hint, target, onBack, onNext, onSkip }) {
   const barRef = useRef(null);
+  const [place, setPlace] = useState("top");
+
   useEffect(() => {
     const t = setTimeout(() => barRef.current?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   }, [tourStep]);
 
+  useEffect(() => {
+    if (!target) { setPlace("top"); return undefined; }
+    const check = () => {
+      const el = document.querySelector(target);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      setPlace(r.top + r.height / 2 < window.innerHeight / 2 ? "bottom" : "top");
+    };
+    check();
+    const id = setInterval(check, 400);
+    return () => clearInterval(id);
+  }, [target, tourStep]);
+
+  const spotStyle = place === "bottom"
+    ? { bottom: "calc(var(--app-bottom-nav-height, 0px) + 0.5rem)" }
+    : { top: 0, paddingTop: "0.5rem" };
+
   return (
-    <div className="fixed top-0 left-0 right-0 z-[110] flex justify-center px-3 pt-2 pointer-events-none">
+    <div className="fixed left-0 right-0 z-[110] flex justify-center px-3 pointer-events-none" style={spotStyle}>
       <div
         ref={barRef}
         role="region"
@@ -385,31 +405,77 @@ function TourBar({ tourStep, hint, onNext, onSkip }) {
           <span className="tour-demo-label !m-0 flex-shrink-0" aria-hidden="true">DEMO MODE</span>
           <p role="status" aria-live="polite" className="flex-1 text-sm text-foreground">{hint}</p>
         </div>
-        <div className="flex items-center justify-end gap-2 mt-1">
-          <button
-            type="button"
-            onClick={onSkip}
-            className="min-h-11 px-3 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
-          >
-            Skip tour
-          </button>
-          <Button type="button" className="tour-primary h-11 gap-2" onClick={onNext}>
-            Next <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </Button>
+        <div className="flex items-center justify-between gap-2 mt-1">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-11 px-3 inline-flex items-center gap-1 text-sm font-medium text-foreground rounded-lg hover:bg-muted/60"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back
+            </button>
+          ) : <span />}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onSkip}
+              className="min-h-11 px-3 text-sm font-medium text-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60"
+            >
+              Skip tour
+            </button>
+            {onNext && (
+              <Button type="button" className="tour-primary h-11 gap-2" onClick={onNext}>
+                Next <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-const BAR_HINTS = {
-  workout_picking: "This is a short demo of choosing a workout. It finishes by itself.",
-  coach_message: "Tap the glowing Send button to send this message to your Coach.",
-  library_exercise: "Tap the first exercise in the list to open it.",
+// The steps a person stops on, in order. Back and Next move along this list.
+const STOPS = [
+  "welcome", "drag_demo", "intro_2", "workout", "coach", "coach_message",
+  "library", "library_exercise", "create_exercise", "progress", "progress_log", "home_end",
+];
+
+// Welcome, "You're in the tour" and "You're all set" only tell something, so they have their
+// own button to go on. Every other step moves on only once the person does what it asks
+// (as the tour was first built). Next shows on such a step only after they have done it
+// once and came Back to it.
+
+// The page each step belongs on, so Back and Next land on the right screen.
+const STEP_PAGE = {
+  welcome: "/", drag_demo: "/", intro_2: "/", workout: "/", coach: "/",
+  coach_message: "/coach", library: "/coach",
+  library_exercise: "/exercises", create_exercise: "/exercises", progress: "/exercises",
+  progress_log: "/progress", home_end: "/",
+};
+
+// Short in-between steps belong to the step they came from.
+function stopOf(step) {
+  if (step === "workout_picking" || step === "workout_generated") return "workout";
+  if (step === "library_exercise_clicked") return "library_exercise";
+  if (step === "navigating_home") return "progress_log";
+  return step;
+}
+
+// While a page plays its own short demo, nothing from the tour is on screen, so nothing
+// covers the demo. A screen reader still hears what is happening.
+const DEMO_STEPS = {
+  workout_picking: "Watch the short demo of choosing a workout.",
+  workout_generated: "Your workout is being made.",
   library_exercise_clicked: "Take a moment to look at the exercise.",
-  create_exercise: "Tap the glowing Create Exercise button to see how to add your own exercise.",
-  progress_log: "Tap the glowing Log Progress button to see how to log your day.",
   navigating_home: "Going back to Home.",
+};
+
+const BAR_STEPS = {
+  coach_message: { hint: "Tap the glowing Send button to send this message to your Coach.", target: '[data-tour-send-btn="true"]' },
+  library_exercise: { hint: "Tap the first exercise in the list to open it.", target: '[data-tour-first-exercise="true"]' },
+  create_exercise: { hint: "Tap the glowing Create Exercise button to see how to add your own exercise.", target: '[data-tour-create-exercise="true"]' },
+  progress_log: { hint: "Tap the glowing Log Progress button to see how to log your day.", target: '[data-tour-log-button="true"]' },
 };
 
 export default function OnboardingTour({ profile, onComplete }) {
@@ -417,7 +483,10 @@ export default function OnboardingTour({ profile, onComplete }) {
   const location = useLocation();
   const [tourStep, setTourStep] = useState("welcome");
   const [dragged, setDragged] = useState(false);
+  const [demoRunning, setDemoRunning] = useState(false);
+  const [, setDoneCount] = useState(0);
   const tourStepRef = useRef("welcome");
+  const doneStepsRef = useRef(new Set());
   const endedRef = useRef(false);
   const timersRef = useRef(new Set());
   const onCompleteRef = useRef(onComplete);
@@ -440,20 +509,33 @@ export default function OnboardingTour({ profile, onComplete }) {
   }, []);
 
   const goTo = useCallback((path) => {
-    if (window.location.pathname !== path) navigate(path);
+    if (path && window.location.pathname !== path) navigate(path);
   }, [navigate]);
+
+  // Moving forward from a step means the person did what it asked.
+  const noteDone = useCallback((from, to) => {
+    const a = STOPS.indexOf(stopOf(from));
+    const b = STOPS.indexOf(stopOf(to));
+    if (a >= 0 && b > a && !doneStepsRef.current.has(stopOf(from))) {
+      doneStepsRef.current.add(stopOf(from));
+      setDoneCount((n) => n + 1);
+    }
+  }, []);
+
+  const showStep = useCallback((step) => {
+    tourStepRef.current = step;
+    setTourStep(step);
+    setDemoRunning(false);
+    broadcastStep(step);
+  }, []);
 
   const advance = useCallback((step) => {
     if (endedRef.current) return;
-    tourStepRef.current = step;
-    setTourStep(step);
-    broadcastStep(step);
+    noteDone(tourStepRef.current, step);
+    showStep(step);
     // Make sure the right page is showing for each step
-    if (step === "intro_2" || step === "welcome" || step === "workout" || step === "drag_demo") goTo("/");
-    if (step === "library_exercise") goTo("/exercises");
-    if (step === "progress_log") goTo("/progress");
-    if (step === "home_end") goTo("/");
-  }, [goTo]);
+    goTo(STEP_PAGE[step]);
+  }, [goTo, noteDone, showStep]);
 
   // The ONE way out of the tour: Skip tour, Escape, and the last card all come here.
   // It always unlocks the page first, then closes the tour on screen, and only then
@@ -474,6 +556,25 @@ export default function OnboardingTour({ profile, onComplete }) {
     }
     saveTourDone(profileIdRef.current);
   }, [clearTimers]);
+
+  // Back: one step earlier, on the page that step belongs to.
+  const goBack = useCallback(() => {
+    if (endedRef.current) return;
+    const i = STOPS.indexOf(stopOf(tourStepRef.current));
+    if (i <= 0) return;
+    const prev = STOPS[i - 1];
+    clearTimers();
+    goTo(STEP_PAGE[prev]);
+    showStep(prev);
+  }, [clearTimers, goTo, showStep]);
+
+  // Next: only on steps that just tell something, or on a step they already did.
+  const goNext = useCallback(() => {
+    const cur = tourStepRef.current;
+    const i = STOPS.indexOf(stopOf(cur));
+    if (cur === "home_end" || i < 0 || i >= STOPS.length - 1) { endTour(); return; }
+    advance(STOPS[i + 1]);
+  }, [advance, endTour]);
 
   // Start: tell the other pages the tour is on. Leaving without finishing unlocks them again.
   useEffect(() => {
@@ -501,14 +602,15 @@ export default function OnboardingTour({ profile, onComplete }) {
 
   // When the person taps a highlighted navigation button, move to the next step
   useEffect(() => {
+    const onPage = (path) => window.location.pathname === path;
     if (tourStep === "coach" && location.pathname === "/coach") {
-      later(() => { if (tourStepRef.current === "coach") advance("coach_message"); }, 400);
+      later(() => { if (tourStepRef.current === "coach" && onPage("/coach")) advance("coach_message"); }, 400);
     }
     if (tourStep === "library" && location.pathname === "/exercises") {
-      later(() => { if (tourStepRef.current === "library") advance("library_exercise"); }, 400);
+      later(() => { if (tourStepRef.current === "library" && onPage("/exercises")) advance("library_exercise"); }, 400);
     }
     if (tourStep === "progress" && location.pathname === "/progress") {
-      later(() => { if (tourStepRef.current === "progress") advance("progress_log"); }, 100);
+      later(() => { if (tourStepRef.current === "progress" && onPage("/progress")) advance("progress_log"); }, 100);
     }
   }, [location.pathname, tourStep, advance, later]);
 
@@ -518,12 +620,21 @@ export default function OnboardingTour({ profile, onComplete }) {
       if (endedRef.current) return;
       const newStep = e.detail?.tourStep;
       if (newStep !== undefined && newStep !== null && newStep !== tourStepRef.current) {
+        noteDone(tourStepRef.current, newStep);
         tourStepRef.current = newStep;
         setTourStep(newStep);
+        setDemoRunning(false);
       }
     };
     window.addEventListener("fitability-tour-step-change", stepHandler);
     return () => window.removeEventListener("fitability-tour-step-change", stepHandler);
+  }, [noteDone]);
+
+  // A page says its own demo started (true) or stopped (false). The tour hides meanwhile.
+  useEffect(() => {
+    const onDemo = (e) => { if (!endedRef.current) setDemoRunning(!!e.detail); };
+    window.addEventListener("fitability-tour-demo", onDemo);
+    return () => window.removeEventListener("fitability-tour-demo", onDemo);
   }, []);
 
   // Actions done on other pages
@@ -577,44 +688,19 @@ export default function OnboardingTour({ profile, onComplete }) {
       el.style.cssText = "position:fixed;inset:0;z-index:45;background:rgba(0,0,0,0);transition:background 0.25s ease;";
       document.body.appendChild(el);
     }
-    const hiddenSteps = ["coach_message", "workout_picking", "library_exercise_clicked", "navigating_home", "progress_log"];
-    const visible = tourStep && !hiddenSteps.includes(tourStep);
+    const hiddenSteps = ["coach_message", "workout_picking", "workout_generated", "library_exercise_clicked", "navigating_home", "progress_log"];
+    const visible = tourStep && !demoRunning && !hiddenSteps.includes(tourStep);
     el.style.background = visible ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0)";
     const allowScroll = tourStep === "library_exercise" || tourStep === "coach" || tourStep === "coach_message";
     el.style.pointerEvents = (visible && !allowScroll) ? "auto" : "none";
-  }, [tourStep]);
+  }, [tourStep, demoRunning]);
 
-  // "Next" on any card or bar: every step can be passed with a plain tap.
-  const goNext = useCallback(() => {
-    switch (tourStepRef.current) {
-      case "welcome": advance("drag_demo"); break;
-      case "drag_demo": advance("intro_2"); break;
-      case "intro_2": advance("workout"); break;
-      case "workout":
-      case "workout_picking":
-      case "workout_generated":
-        advance("coach");
-        break;
-      case "coach":
-        goTo("/coach");
-        advance("coach_message");
-        break;
-      case "coach_message": advance("library"); break;
-      case "library": advance("library_exercise"); break;
-      case "library_exercise":
-      case "library_exercise_clicked":
-        advance("create_exercise");
-        break;
-      case "create_exercise": advance("progress"); break;
-      case "progress": advance("progress_log"); break;
-      case "progress_log":
-      case "navigating_home":
-        advance("home_end");
-        break;
-      default:
-        endTour();
-    }
-  }, [advance, goTo, endTour]);
+  // Moving the card is the action for the "move these cards" step.
+  const onCardMoved = useCallback(() => {
+    if (tourStepRef.current !== "drag_demo") return;
+    setDragged(true);
+    later(() => { if (tourStepRef.current === "drag_demo") advance("intro_2"); }, 1500);
+  }, [advance, later]);
 
   useEffect(() => {
     if (tourStep !== "drag_demo") setDragged(false);
@@ -622,8 +708,11 @@ export default function OnboardingTour({ profile, onComplete }) {
 
   if (tourStep === "done") return null;
 
-  // ── Steps without a card: a small bar with the hint, Next and Skip tour ──
-  if (BAR_HINTS[tourStep]) {
+  const backFor = STOPS.indexOf(stopOf(tourStep)) > 0 ? goBack : undefined;
+  const nextFor = doneStepsRef.current.has(tourStep) ? goNext : undefined;
+
+  // ── A page is playing its own demo: show nothing over it ──
+  if (demoRunning || DEMO_STEPS[tourStep]) {
     const blocksTaps = tourStep === "library_exercise_clicked" || tourStep === "navigating_home";
     return (
       <>
@@ -637,6 +726,15 @@ export default function OnboardingTour({ profile, onComplete }) {
             onTouchStart={(e) => e.stopPropagation()}
           />
         )}
+        <p role="status" aria-live="polite" className="sr-only">{DEMO_STEPS[tourStep] || "Watch the short demo."}</p>
+      </>
+    );
+  }
+
+  // ── Steps where they tap one glowing thing on the page: a small bar away from it ──
+  if (BAR_STEPS[tourStep]) {
+    return (
+      <>
         {tourStep === "library_exercise" && (
           <style>{`
             @keyframes exercise-pulse {
@@ -685,7 +783,14 @@ export default function OnboardingTour({ profile, onComplete }) {
             main, main * { pointer-events: auto !important; }
           `}</style>
         )}
-        <TourBar tourStep={tourStep} hint={BAR_HINTS[tourStep]} onNext={goNext} onSkip={endTour} />
+        <TourBar
+          tourStep={tourStep}
+          hint={BAR_STEPS[tourStep].hint}
+          target={BAR_STEPS[tourStep].target}
+          onBack={backFor}
+          onNext={nextFor}
+          onSkip={endTour}
+        />
       </>
     );
   }
@@ -715,22 +820,23 @@ export default function OnboardingTour({ profile, onComplete }) {
     );
   }
 
-  // ── MOVING THE CARDS — a plain tap on the move button is enough; dragging also works ──
+  // ── MOVING THE CARDS — moves on once they move the card (a tap on the button or a drag) ──
   if (tourStep === "drag_demo") {
     return (
       <TourCard
         tourStep={tourStep}
         title="You can move these cards"
-        primaryLabel="Next"
-        onPrimary={goNext}
+        primaryLabel={nextFor ? "Next" : undefined}
+        onPrimary={nextFor}
+        onBack={backFor}
         onSkip={endTour}
         autoDemoDrag
-        onUserDrag={() => setDragged(true)}
+        onUserDrag={onCardMoved}
       >
         <p>
-          If a card is in your way, tap the move button in its top corner. Each tap sends the card to the top, the bottom or the middle of the screen. You can also drag the button.
+          If a card is ever in your way, tap or drag the move button in its top corner. Try it now.
         </p>
-        <p role="status" aria-live="polite">{dragged ? "You've got it! Tap Next to go on." : ""}</p>
+        <p role="status" aria-live="polite" className="font-medium text-foreground">{dragged ? "You've got it!" : ""}</p>
       </TourCard>
     );
   }
@@ -738,18 +844,18 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── EXPLAINER ──
   if (tourStep === "intro_2") {
     return (
-      <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onBack={backFor} onSkip={endTour}>
         <p>
-          Follow the glowing buttons. Tap where they point, or tap Next on a card to move on. Some buttons are paused until the tour is done. You can tap Skip tour at any time.
+          Follow the glowing buttons and tap where they point. Each step moves on once you do it. Some buttons are paused until the tour is done. Tap Back to go back a step, or Skip tour to leave at any time.
         </p>
       </TourCard>
     );
   }
 
   // ── WORKOUT — the glowing button on Home stays tappable ──
-  if (tourStep === "workout" || tourStep === "workout_generated") {
+  if (tourStep === "workout") {
     return (
-      <TourCard tourStep={tourStep} title="Start your first workout" primaryLabel="Next" onPrimary={goNext} onSkip={endTour} startAtTop focusTarget='[data-tour-start-workout="true"]'>
+      <TourCard tourStep={tourStep} title="Make your first workout" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour} startAtTop focusTarget='[data-tour-start-workout="true"]'>
         <style>{`
           @keyframes workout-btn-pulse {
             0%, 100% { transform: scale(1); }
@@ -765,9 +871,7 @@ export default function OnboardingTour({ profile, onComplete }) {
             z-index: 50;
           }
         `}</style>
-        <p>
-          Tap the glowing button below to pick a workout type and how hard it is. Or tap Next to move on.
-        </p>
+        <p>Tap the glowing button below to make a workout.</p>
       </TourCard>
     );
   }
@@ -775,9 +879,9 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── COACH ──
   if (tourStep === "coach") {
     return (
-      <TourCard tourStep={tourStep} title="Meet your Coach" primaryLabel="Next" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Meet your Coach" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
         <p>
-          Your Coach adjusts your workouts and remembers your conditions. Tap the glowing Coach button in the menu, or tap Next.
+          Your Coach adjusts your workouts and remembers your conditions. Tap the glowing Coach button in the menu.
         </p>
       </TourCard>
     );
@@ -786,9 +890,9 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── LIBRARY ──
   if (tourStep === "library") {
     return (
-      <TourCard tourStep={tourStep} title="Your Exercise Library" primaryLabel="Next" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Your Exercise Library" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
         <p>
-          Browse exercises that fit your abilities, and add your own. Tap the glowing Library button in the menu, or tap Next.
+          Browse exercises that fit your abilities, and add your own. Tap the glowing Library button in the menu.
         </p>
       </TourCard>
     );
@@ -797,9 +901,9 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── PROGRESS ──
   if (tourStep === "progress") {
     return (
-      <TourCard tourStep={tourStep} title="Track your progress" primaryLabel="Next" onPrimary={goNext} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="Track your progress" primaryLabel={nextFor ? "Next" : undefined} onPrimary={nextFor} onBack={backFor} onSkip={endTour}>
         <p>
-          Last stop. Tap the glowing Progress button in the menu to log how things are going, or tap Next.
+          Last stop. Tap the glowing Progress button in the menu to see how to log how things are going.
         </p>
       </TourCard>
     );
@@ -808,7 +912,7 @@ export default function OnboardingTour({ profile, onComplete }) {
   // ── HOME END — the last card. Its button ends the tour. ──
   if (tourStep === "home_end") {
     return (
-      <TourCard tourStep={tourStep} title="You're all set!" primaryLabel="Finish the tour" onPrimary={endTour} onSkip={endTour}>
+      <TourCard tourStep={tourStep} title="You're all set!" primaryLabel="Finish the tour" onPrimary={endTour} onBack={backFor}>
         <p>
           You now know the main parts of the app. Check in each day, start your workout from Home, and ask your Coach when you have a question or want to change your plan.
         </p>
@@ -817,5 +921,5 @@ export default function OnboardingTour({ profile, onComplete }) {
   }
 
   // An unknown step can never leave the page locked: show a way out.
-  return <TourBar tourStep={tourStep} hint="The tour is running." onNext={goNext} onSkip={endTour} />;
+  return <TourBar tourStep={tourStep} hint="The tour is running." onBack={backFor} onSkip={endTour} />;
 }
