@@ -58,7 +58,7 @@ function fixedQuestion(key, data) {
     case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
     case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
     case "pain": return "How bad is the pain, from 0 to 10?";
-    case "activity": return "Can you exercise standing up, or only sitting down, in a chair or a wheelchair? If you exercise standing up, how active are you these days?";
+    case "activity": return "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
     case "clearance": return CLEARANCE_QUESTION;
     case "risks": return "Do any of these apply to you: " + RISK_FACTORS.join(", ") + "? Or none of them?";
     case "abilities": {
