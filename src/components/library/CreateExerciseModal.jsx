@@ -301,7 +301,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           <Button variant="outline" onClick={onClose} className="flex-1">
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={loading || demoPressing} className={demoPressing ? "flex-1 bg-green-700 text-white hover:bg-green-700" : "flex-1"}>
+          <Button onClick={handleSubmit} disabled={loading || demoPressing} className={demoPressing ? "flex-1 tour-done-btn" : "flex-1"}>
             {demoPressing ? (
               <>
                 <Check className="w-4 h-4 mr-2" />
