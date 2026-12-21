@@ -47,9 +47,13 @@ function sameNote(a, b) {
   const x = new Set(noteWords(a));
   const y = new Set(noteWords(b));
   if (!x.size || !y.size) return false;
+  // "can lift my arms" and "can't lift my arms" are never the same note.
+  const negated = (s) => ["not", "t", "no", "never", "cant", "dont", "cannot", "wont"].some((w) => s.has(w));
+  if (negated(x) !== negated(y)) return false;
   let shared = 0;
   y.forEach((w) => { if (x.has(w)) shared += 1; });
-  return shared / Math.min(x.size, y.size) >= 0.8;
+  // Measured against the longer note, so a note with more detail is never dropped.
+  return shared / Math.max(x.size, y.size) >= 0.8;
 }
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
