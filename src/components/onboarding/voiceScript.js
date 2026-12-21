@@ -326,11 +326,14 @@ export function matchGoals(text) {
 }
 
 // The "tell us about you" answer, read by the AI, or by word rules when the AI call fails.
+// The person's own words go with what was read from them, so they are kept on the profile (about_me).
+const withWords = (v, text) => (v ? { ...v, saidText: String(text || "") } : v);
 const aboutAi = (text) => {
   const req = buildAboutRequest(text);
-  return { prompt: req.prompt, schema: req.response_json_schema, pick: (res) => readAboutAnswer(res), timeoutMs: 35000 };
+  return { prompt: req.prompt, schema: req.response_json_schema, pick: (res) => withWords(readAboutAnswer(res), text), timeoutMs: 35000 };
 };
-const aboutWordRules = (text) => aboutFallback(text, { matchZones, matchGoals, matchEquipment });
+const aboutWordRules = (text) => withWords(aboutFallback(text, { matchZones, matchGoals, matchEquipment }), text);
+const applyAboutWithWords = (v, cur) => ({ ...applyAbout(v, cur), ...addOwnWords(cur, v.saidText) });
 
 export function matchEquipment(text) {
   return normalizeEquipment(matchPhrases(text, EQUIPMENT_WORDS));
@@ -566,7 +569,7 @@ export function buildParts(stepKey, data) {
           ai: aboutAi,
           fallback: aboutWordRules,
           readBack: (v) => aboutSummary(v, (id) => zoneLabel(id).toLowerCase()) || "what you said",
-          apply: (v, cur) => applyAbout(v, cur),
+          apply: applyAboutWithWords,
           after: () => "Thank you. I will only ask about what you have not told me yet.",
         },
       ];
@@ -583,14 +586,14 @@ export function buildParts(stepKey, data) {
           // (“I had a stroke and I want to get my right side moving”) is kept and fills the later questions too.
           ai: (text) => {
             const spec = aboutAi(text);
-            return { ...spec, pick: (res) => { const v = readAboutAnswer(res); return v && v.goals.length ? v : undefined; } };
+            return { ...spec, pick: (res) => { const v = spec.pick(res); return v && v.goals.length ? v : undefined; } };
           },
           fallback: (text) => {
             const v = aboutWordRules(text);
             return v && v.goals.length ? v : undefined;
           },
           readBack: (v) => aboutSummary(v, (id) => zoneLabel(id).toLowerCase()),
-          apply: (v, cur) => applyAbout(v, cur),
+          apply: applyAboutWithWords,
         },
       ];
 

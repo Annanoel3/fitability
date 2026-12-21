@@ -254,6 +254,18 @@ export function applyAbout(value, cur) {
   return updates;
 }
 
+/**
+ * Adds what the person said about themselves to their own description (about_me), which the
+ * workout AI is given every time. Nothing is added twice. Answers {} when there is nothing to add.
+ */
+export function addOwnWords(cur, text) {
+  const said = str(text).replace(/\s+/g, " ");
+  if (said.split(" ").length < 3) return {};
+  const before = str((cur || {}).about_me);
+  if (before.includes(said)) return {};
+  return { about_me: (before ? before + "\n" + said : said).slice(-6000) };
+}
+
 /** What is read back (voice) or shown (typing) after the answer was understood. */
 export function aboutSummary(value, labelFor) {
   const parts = [];
