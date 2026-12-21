@@ -611,7 +611,9 @@ export function chatMissing(d, checklist) {
   const armOut = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && data.side_severity[s].arm === "severe");
   const weakLeg = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && ["mild", "moderate", "severe"].includes(data.side_severity[s].leg));
   const notAsked = weakLeg ? ["balance", "sit_to_stand", "cardio", "stairs"] : [];
-  if (armOut) notAsked.push(... ["seated_push", "seated_grip", "pushups", "plank"]);
+  const weakArm = ["left", "right"].some((s) => isObj(data.side_severity) && isObj(data.side_severity[s]) && data.side_severity[s].arm === "moderate");
+  if (weakArm) notAsked.push("pushups", "plank");
+  if (armOut) notAsked.push("seated_push", "seated_grip", "pushups", "plank");
   if (Array.isArray(about.leaveOut)) notAsked.push(...about.leaveOut);
   const abilityIds = (checklist || []).filter((q) => !skip.includes(q.id) && !notAsked.includes(q.id) && !q.options.includes(answered[q.id])).map((q) => q.id)
     .sort((a, b) => abilityRank(a) - abilityRank(b));
