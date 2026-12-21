@@ -1,0 +1,546 @@
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Mic, Keyboard, Send, Heart } from "lucide-react";
+import { isSpeechSupported, captureAnswer, stopCapture } from "@/lib/speechEngine";
+import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
+import { readVoiceChoice, storeVoiceChoice } from "@/lib/voiceChoice";
+import { vibrate } from "@/lib/workoutSignals";
+import { trapTabKey } from "@/lib/dialogFocus";
+import { RISK_FACTORS } from "@/lib/constants";
+import { forSpeech, parseConfirm, parseCommand } from "@/components/onboarding/voiceScript";
+import { CLEARANCE_QUESTION, CLEARANCE_MESSAGE } from "@/components/onboarding/StepRiskFactors";
+import { activeAbilityChecklist, withTimeout, zoneLabel } from "@/components/onboarding/onboardingData";
+import {
+  readChatUpdates,
+  applyChat,
+  chatMissing,
+  chatSummaryLines,
+  addOwnWords,
+} from "@/components/onboarding/aboutYou";
+
+// First-time setup as a conversation, by typing or by voice (owner's request, Dec 20, 2026).
+// The person describes themselves in their own words. Each message goes to the setupChat
+// server function, which reads it into the same profile fields the step-by-step screens fill
+// and asks, in a natural way, only about what is still missing. What is missing is decided
+// here (chatMissing), so the safety tags always get every answer they need.
+// The conversation itself is kept only on this device (data._chat, part of the draft).
+
+export const CHAT_GREETING = "Hi, I'm here to set up your workouts. First, what's your first name, and how old are you?";
+export const CHAT_OPEN_QUESTION =
+  "Now, in your own words, what do you want to get out of exercise, and what should I know about your body? " +
+  "Tell me about any conditions or injuries, which parts of your body are affected or hurt, what you can and can't do, " +
+  "and how you get around. I'll only ask about what you leave out.";
+const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
+const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connection, then send your message again.";
+const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
+const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
+
+// Asked by the app itself when the AI asks nothing (for example it thought it was done).
+function fixedQuestion(key, data) {
+  switch (key) {
+    case "name": return "What's your first name?";
+    case "age": return "How old are you?";
+    case "goals": return "What do you want to get out of exercise?";
+    case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
+    case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all? And is the other side affected too?";
+    case "pain": return "How bad is the pain, from 0 to 10?";
+    case "activity": return "Can you exercise standing up, or only sitting down, in a chair or a wheelchair? And how active are you these days?";
+    case "clearance": return CLEARANCE_QUESTION;
+    case "risks": return "Do any of these apply to you: " + RISK_FACTORS.join(", ") + "? Or none of them?";
+    case "abilities": {
+      const answered = data.current_abilities || {};
+      const q = activeAbilityChecklist(data).find((item) => !item.options.includes(answered[item.id]));
+      return q ? `${q.question} For example: ${q.options.join(", ")}.` : "";
+    }
+    case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
+    case "severity": return "How much do your conditions or pain affect your daily activities: not at all, a little, moderately or severely?";
+    case "equipment": return "What exercise equipment do you have, if any? For example resistance bands, dumbbells, a mat or an exercise bike.";
+    case "veteran": return "Are you a military veteran?";
+    case "stats": return "Last one, and it's optional: would you like to share your sex, height and weight? You can say no.";
+    default: return "";
+  }
+}
+
+// The answers so far, kept small, for the AI's "known so far".
+function knownFor(d) {
+  const keys = [
+    "display_name", "age", "sex", "height_ft", "height_in", "weight_lbs", "is_veteran", "goals", "activity_level",
+    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "risk_factors", "no_risk_factors",
+    "needs_clearance", "self_reported_fitness", "condition_severity", "current_abilities", "equipment",
+  ];
+  const out = {};
+  keys.forEach((k) => {
+    const v = d[k];
+    if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return;
+    if (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) return;
+    out[k] = v;
+  });
+  return out;
+}
+
+const missingFor = (d) => chatMissing(d, activeAbilityChecklist(d));
+const labelFor = (id) => zoneLabel(id);
+
+function beep(freq, when, dur) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime + when);
+    gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + when + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + when);
+    osc.stop(ctx.currentTime + when + dur + 0.05);
+    setTimeout(() => ctx.close().catch(() => {}), (when + dur) * 1000 + 300);
+  } catch {
+    // No sound is possible here. The screen still shows what is happening.
+  }
+}
+const listenChime = () => beep(660, 0, 0.14);
+const workingChime = () => { beep(523, 0, 0.09); beep(784, 0.1, 0.14); };
+const stopChime = () => beep(520, 0, 0.16);
+
+export default function SetupChat({ getData, onChange, onSaveProgress, onFinish, onStepByStep, onVoiceModeChange, saving, saveError }) {
+  const supported = isSpeechSupported();
+  const [messages, setMessages] = useState(() => {
+    const d = getData() || {};
+    if (Array.isArray(d._chat) && d._chat.length) return d._chat;
+    if (d.display_name) {
+      const { missing } = missingFor(d);
+      const ask = missing.length ? fixedQuestion(missing[0], d) : CHAT_DONE;
+      return [{ role: "assistant", content: `Welcome back, ${d.display_name}. Let's finish setting up. ${ask}` }];
+    }
+    return [{ role: "assistant", content: CHAT_GREETING }];
+  });
+  const [input, setInput] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [limitReached, setLimitReached] = useState(false);
+  const [voice, setVoice] = useState(() => supported && readVoiceChoice() === "talk");
+  const [askVoice, setAskVoice] = useState(() => supported && !readVoiceChoice());
+  const [listening, setListening] = useState(false);
+  const [voicePaused, setVoicePaused] = useState(""); // a message; the voice waits for a tap
+  const [soundProblem, setSoundProblem] = useState(false);
+  const [turn, setTurn] = useState(0); // starts the voice for the newest message
+  const [, setDataVersion] = useState(0);
+
+  const messagesRef = useRef(messages);
+  const voiceRef = useRef(voice);
+  const tokenRef = useRef(0);
+  const mountedRef = useRef(true);
+  const busyRef = useRef(false);
+  const failedTextRef = useRef("");
+  const listEndRef = useRef(null);
+  const inputRef = useRef(null);
+  const promptRef = useRef(null);
+  const promptYesRef = useRef(null);
+  voiceRef.current = voice;
+
+  const data = getData() || {};
+  const { missing } = missingFor(data);
+  const complete = missing.length === 0;
+  const userTurns = messages.filter((m) => m.role === "user").length;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      tokenRef.current += 1;
+      stopDeviceVoice();
+      try { stopCapture(); } catch { /* nothing was recording */ }
+    };
+  }, []);
+
+  useEffect(() => { if (onVoiceModeChange) onVoiceModeChange(voice); }, [voice]);
+  useEffect(() => { listEndRef.current?.scrollIntoView({ block: "end" }); }, [messages, thinking, complete]);
+  useEffect(() => { if (askVoice) promptYesRef.current?.focus(); }, [askVoice]);
+
+  const setMessageList = (next) => {
+    const kept = next.slice(-60);
+    messagesRef.current = kept;
+    setMessages(kept);
+    onChange({ _chat: kept });
+  };
+
+  /* ───────────── one message ───────────── */
+
+  const send = useCallback(async (rawText) => {
+    const text = String(rawText || "").trim().slice(0, 4000);
+    if (!text || busyRef.current) return;
+    busyRef.current = true;
+    setProblem("");
+    setThinking(true);
+    const before = getData() || {};
+    const firstAnswer = !messagesRef.current.some((m) => m.role === "user");
+    const withMine = [...messagesRef.current, { role: "user", content: text }];
+    setMessageList(withMine);
+    const { missing: needed, abilityIds } = missingFor(before);
+    try {
+      const res = await withTimeout(
+        base44.functions.invoke("setupChat", {
+          messages: withMine.slice(-40),
+          known: knownFor(before),
+          missing: needed,
+          abilityIds,
+          voice: voiceRef.current,
+        }),
+        70000
+      );
+      const answer = (res && res.data) || {};
+      if (answer.error) throw new Error(String(answer.error));
+      if (!mountedRef.current) return;
+      const replies = [];
+      if (answer.redFlag) {
+        replies.push(String(answer.reply || ""));
+        setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
+        setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
+        return;
+      }
+      const value = readChatUpdates(answer.updates);
+      const current = getData() || {};
+      const updates = { ...applyChat(value, current), ...addOwnWords(current, text) };
+      onChange(updates);
+      const after = getData() || {};
+      const left = missingFor(after).missing;
+      if (updates.needs_clearance === true && before.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
+      const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
+      if (firstAnswer && after.display_name && goalsAndBodyOpen && !left.includes("name")) {
+        // The open question comes right after the name: one place to say everything.
+        replies.push(`Thanks, ${after.display_name}. ${CHAT_OPEN_QUESTION}`);
+      } else if (!left.length) {
+        replies.push(CHAT_DONE);
+      } else {
+        const reply = String(answer.reply || "").trim();
+        replies.push(reply && !answer.done ? reply : fixedQuestion(left[0], after));
+      }
+      setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
+      if (onSaveProgress) onSaveProgress();
+      setDataVersion((n) => n + 1);
+    } catch (e) {
+      console.error("The setup chat could not answer:", e);
+      if (!mountedRef.current) return;
+      const status = e && e.response && e.response.status;
+      // Take the message back out so it can be sent again as it is.
+      setMessageList(withMine.slice(0, -1));
+      failedTextRef.current = text;
+      if (status === 429) {
+        setLimitReached(true);
+        setProblem(LIMIT_PROBLEM);
+      } else {
+        setProblem(NETWORK_PROBLEM);
+        if (!voiceRef.current) setInput(text);
+      }
+      if (voiceRef.current) setVoicePaused(status === 429 ? LIMIT_PROBLEM : NETWORK_PROBLEM);
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) {
+        setThinking(false);
+        setTurn((n) => n + 1);
+      }
+    }
+  }, [getData, onChange, onSaveProgress]);
+
+  const submitTyped = (e) => {
+    if (e) e.preventDefault();
+    if (thinking || saving) return;
+    const text = input.trim();
+    if (!text) return;
+    setInput("");
+    send(text);
+  };
+
+  /* ───────────── voice ───────────── */
+
+  const alive = (token) => mountedRef.current && voiceRef.current && token === tokenRef.current;
+
+  const speak = async (text, token) => {
+    if (!alive(token)) return;
+    const result = await speakText(forSpeech(text));
+    if (!alive(token)) return;
+    const played = result !== "failed";
+    setSoundProblem(!played);
+    if (!played) await new Promise((r) => setTimeout(r, Math.min(7000, 1500 + text.length * 45)));
+  };
+
+  const hear = async (maxMs, pauseMs, token) => {
+    if (!alive(token)) return "";
+    setListening(true);
+    listenChime();
+    vibrate(60);
+    let stopped = false;
+    let words = "";
+    try {
+      words = await captureAnswer(maxMs, {
+        minMs: 900,
+        pauseMs,
+        onStopped: (heardSomething) => {
+          stopped = true;
+          if (!alive(token)) return;
+          setListening(false);
+          if (heardSomething) { workingChime(); vibrate(30); } else stopChime();
+          setThinking(true);
+        },
+      });
+    } catch (e) {
+      console.error("Listening failed:", e);
+    }
+    if (!stopped && alive(token)) stopChime();
+    if (mountedRef.current) { setListening(false); setThinking(false); }
+    return String(words || "").trim();
+  };
+
+  // Speaks the newest message, then listens for the answer.
+  const runVoiceTurn = async (token) => {
+    const list = messagesRef.current;
+    const last = list[list.length - 1];
+    const d = getData() || {};
+    const done = missingFor(d).missing.length === 0;
+    if (last && last.role === "assistant") {
+      let line = last.content;
+      if (done) {
+        const summary = chatSummaryLines(d, labelFor).map(([label, value]) => `${label}: ${value}`).join(". ");
+        line = `${last.content} ${summary}. Is that right? Say yes to save it, or tell me what to change.`;
+      }
+      await speak(line, token);
+    }
+    if (!alive(token)) return;
+    const openQuestion = last && last.content.includes(CHAT_OPEN_QUESTION);
+    let heard = "";
+    for (let tries = 0; tries < 2 && !heard; tries++) {
+      heard = await hear(openQuestion ? 90000 : done ? 20000 : 45000, openQuestion ? 3000 : 2500, token);
+      if (!alive(token)) return;
+      if (!heard && tries === 0) await speak("Sorry, I didn't catch that. Please say it again.", token);
+    }
+    if (!alive(token)) return;
+    if (!heard) {
+      setVoicePaused("I couldn't hear you. Tap Try again, or switch to typing.");
+      return;
+    }
+    if (parseCommand(heard) === "type") { switchToTyping(); return; }
+    if (parseCommand(heard) === "repeat") { setTurn((n) => n + 1); return; }
+    if (done && parseConfirm(heard) === "yes") {
+      onFinish();
+      return;
+    }
+    send(heard);
+  };
+
+  useEffect(() => {
+    if (!voice || askVoice || thinking || voicePaused || saving || busyRef.current) return undefined;
+    const token = ++tokenRef.current;
+    runVoiceTurn(token);
+    return () => {
+      if (tokenRef.current === token) tokenRef.current += 1;
+      stopDeviceVoice();
+      try { stopCapture(); } catch { /* nothing was recording */ }
+    };
+  }, [voice, askVoice, turn, voicePaused, saving]);
+
+  const switchToTyping = useCallback(() => {
+    storeVoiceChoice("tap");
+    tokenRef.current += 1;
+    stopDeviceVoice();
+    try { stopCapture(); } catch { /* nothing was recording */ }
+    voiceRef.current = false;
+    setVoice(false);
+    setAskVoice(false);
+    setListening(false);
+    setVoicePaused("");
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }, []);
+
+  const startVoice = useCallback(() => {
+    storeVoiceChoice("talk");
+    voiceRef.current = true;
+    setAskVoice(false);
+    setVoicePaused("");
+    setVoice(true);
+    setTurn((n) => n + 1);
+  }, []);
+
+  const goOn = () => {
+    const again = failedTextRef.current;
+    failedTextRef.current = "";
+    setVoicePaused("");
+    setProblem("");
+    if (again && !limitReached) send(again);
+  };
+
+  /* ───────────── screen ───────────── */
+
+  const lines = complete ? chatSummaryLines(data, labelFor) : [];
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      {askVoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div
+            ref={promptRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chat-voice-title"
+            aria-describedby="chat-voice-text"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.stopPropagation(); switchToTyping(); return; }
+              trapTabKey(e, promptRef.current);
+            }}
+            className="bg-card rounded-2xl p-6 max-w-sm w-full text-center shadow-xl border border-border"
+          >
+            <Mic className="w-10 h-10 mx-auto text-primary mb-3" aria-hidden="true" />
+            <h2 id="chat-voice-title" className="text-lg font-bold mb-2 text-foreground">Talk or type?</h2>
+            <p id="chat-voice-text" className="text-sm text-muted-foreground mb-5">
+              I can read my questions out loud and you answer by speaking. Everything is also shown as text. You can switch to typing at any time.
+            </p>
+            <div className="flex gap-3">
+              <button ref={promptYesRef} type="button" onClick={startVoice} className="flex-1 min-h-11 py-3 rounded-xl bg-primary text-primary-foreground font-semibold">
+                Talk
+              </button>
+              <button type="button" onClick={switchToTyping} className="flex-1 min-h-11 py-3 rounded-xl border border-border font-semibold text-foreground">
+                Type
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border px-4 py-3">
+        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Heart className="w-6 h-6 text-primary flex-shrink-0" aria-hidden="true" />
+            <h1 className="font-heading font-bold text-lg truncate">Let's set you up</h1>
+          </div>
+          {supported && voice && (
+            // Setup starts by voice for people who chose it, so the way out is easy to see.
+            <button
+              type="button"
+              onClick={switchToTyping}
+              className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-semibold border-2 border-primary bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none select-none"
+            >
+              <Keyboard className="w-4 h-4" aria-hidden="true" /> Switch to typing
+            </button>
+          )}
+          {supported && !voice && (
+            <button
+              type="button"
+              onClick={startVoice}
+              className="inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-full text-sm font-medium border border-border bg-card text-foreground select-none"
+            >
+              <Mic className="w-4 h-4" aria-hidden="true" /> Talk instead
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-2xl mx-auto px-4 py-4 pb-64 space-y-3">
+          <ol role="log" aria-live={voice && !soundProblem ? "off" : "polite"} aria-label="Setup conversation" className="space-y-3">
+            {messages.map((m, i) => (
+              <li key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                <p
+                  className={
+                    "max-w-[85%] rounded-2xl px-4 py-3 text-base leading-relaxed whitespace-pre-wrap " +
+                    (m.role === "user" ? "bg-primary text-primary-foreground" : "bg-card border border-border text-foreground")
+                  }
+                >
+                  <span className="sr-only">{m.role === "user" ? "You: " : "FitAbility: "}</span>
+                  {m.content}
+                </p>
+              </li>
+            ))}
+          </ol>
+          {thinking && <p role="status" className="text-sm text-muted-foreground">Working on your answer…</p>}
+
+          {complete && (
+            <section aria-label="What I have so far" className="rounded-2xl border-2 border-primary/40 bg-card p-4 space-y-3">
+              <h2 className="font-heading font-semibold text-foreground">What I have so far</h2>
+              <dl className="space-y-2 text-sm">
+                {lines.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="font-semibold text-foreground">{label}</dt>
+                    <dd className="text-muted-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {saveError && <p role="alert" className="text-sm font-medium text-destructive">{saveError}</p>}
+              <Button type="button" className="w-full h-11" onClick={onFinish} disabled={saving || thinking}>
+                {saving ? "Setting up your plan…" : saveError ? "Try again" : "Save and start"}
+              </Button>
+              <p className="text-xs text-muted-foreground">To change something, just tell me below. You can also change any answer later in Settings.</p>
+            </section>
+          )}
+
+          {!complete && userTurns >= MANY_TURNS && (
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+              <p className="text-sm text-foreground">We are nearly done. You can answer the last few questions on the step-by-step screens.</p>
+              <Button type="button" variant="outline" className="w-full h-11" onClick={onStepByStep}>Answer the rest step by step</Button>
+            </div>
+          )}
+          <div ref={listEndRef} />
+        </div>
+      </main>
+
+      <footer className="fixed bottom-0 left-0 right-0 z-10 bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3">
+        <div className="max-w-2xl mx-auto space-y-2">
+          {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
+          {soundProblem && voice && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              The voice could not play. Each question is shown as text. Check that your sound is on, or tap Switch to typing.
+            </p>
+          )}
+          {voice ? (
+            <div className="space-y-2">
+              <p role="status" aria-live="polite" className="text-sm font-semibold text-primary min-h-5">
+                {listening ? "Listening… Tap the screen when you are done talking." : thinking ? "Working on your answer…" : voicePaused || ""}
+              </p>
+              {voicePaused && (
+                <Button type="button" className="w-full h-11" onClick={goOn} disabled={limitReached && !failedTextRef.current && false}>
+                  {failedTextRef.current ? "Try again" : "Go on"}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={submitTyped} className="flex items-end gap-2">
+              <label htmlFor="setup-chat-input" className="sr-only">Your answer</label>
+              <Textarea
+                id="setup-chat-input"
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value.slice(0, 4000))}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) submitTyped(e); }}
+                rows={2}
+                placeholder="Type your answer"
+                disabled={limitReached}
+                className="text-base flex-1 min-h-11"
+              />
+              <Button type="submit" className="h-11 px-4 gap-2" disabled={thinking || saving || limitReached || !input.trim()} aria-label="Send">
+                <Send className="w-4 h-4" aria-hidden="true" />
+              </Button>
+            </form>
+          )}
+          <button type="button" onClick={onStepByStep} className="w-full min-h-11 text-sm text-muted-foreground underline">
+            Answer step by step instead
+          </button>
+        </div>
+      </footer>
+
+      {listening && (
+        <button
+          type="button"
+          onClick={() => { try { stopCapture(); } catch { /* nothing was recording */ } }}
+          className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/95 p-6 text-center"
+        >
+          <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
+          <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
+          <span className="mt-3 text-base text-foreground">{(messages[messages.length - 1] || {}).content}</span>
+          <span className="mt-4 text-base text-muted-foreground">Tap anywhere on the screen when you are done talking.</span>
+        </button>
+      )}
+    </div>
+  );
+}
