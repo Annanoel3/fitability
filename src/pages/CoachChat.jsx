@@ -128,6 +128,8 @@ export default function CoachChat() {
   const [sending, setSending] = useState(false);
   const [profile, setProfile] = useState(null);
   const [tourStep, setTourStep] = useState(null);
+  // The tour's "Sounds good!" was sent: the arrow and the glow on Send go away.
+  const [tourSent, setTourSent] = useState(false);
   const [textareaHeight, setTextareaHeight] = useState(44);
   const [notice, setNotice] = useState(null); // { text, canRetry?, needsSignIn? }
   const [retryText, setRetryText] = useState(null);
@@ -248,9 +250,13 @@ export default function CoachChat() {
     }
   }, [tourStep, profile]);
 
-  // Pre-fill message and disable input during coach message tour step
+  // Pre-fill message and disable input during coach message tour step.
+  // Coming back to this step (Back from the next step) starts it fresh: the demo message and
+  // its reply are taken out, so the person can send it again.
   useEffect(() => {
     if (!isTourCoachMessage) return;
+    setTourSent(false);
+    setMessages((prev) => (prev.some((m) => m.tourDemo) ? prev.filter((m) => !m.tourDemo) : prev));
     const full = "Sounds good!";
     setInput("");
     const timers = [];
@@ -329,10 +335,16 @@ export default function CoachChat() {
     if (isTourCoachMessage && !isRetry && userText === "Sounds good!") {
       // The tour hides its bar while the reply shows, so nothing covers it.
       window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
-      setMessages((prev) => [...prev, {
-        role: "assistant",
-        content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
-      }]);
+      setTourSent(true);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        const head = last && last.role === "user" && last.content === userText ? [...prev.slice(0, -1), { ...last, tourDemo: true }] : prev;
+        return [...head, {
+          role: "assistant",
+          tourDemo: true,
+          content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
+        }];
+      });
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
       }, 4000);
@@ -546,7 +558,7 @@ export default function CoachChat() {
             </Button>
           )}
 
-          {isTourCoachMessage && (
+          {isTourCoachMessage && !tourSent && (
             <style>{`
               @keyframes coach-send-pulse {
                 0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0   rgba(196, 181, 253, 0.5); }
@@ -569,7 +581,7 @@ export default function CoachChat() {
             `}</style>
           )}
           <div className="relative flex-shrink-0">
-            {isTourCoachMessage && (
+            {isTourCoachMessage && !tourSent && (
               <div className="tour-send-arrow absolute z-[100] pointer-events-none" style={{ right: "3rem", bottom: "3.0625rem" }} aria-hidden="true">
                 <ArrowDownRight className="w-12 h-12 text-[color:var(--tour-glow,#c4b5fd)] drop-shadow-[0_0_12px_rgba(196,181,253,0.7)]" />
               </div>
@@ -577,7 +589,7 @@ export default function CoachChat() {
             <Button
               type="button"
               onClick={() => sendMessage()}
-              data-tour-send-btn={isTourCoachMessage ? "true" : undefined}
+              data-tour-send-btn={isTourCoachMessage && !tourSent ? "true" : undefined}
               disabled={sendButtonDisabled()}
               size="icon"
               className="rounded-xl my-2 flex-shrink-0 h-11 w-11"
