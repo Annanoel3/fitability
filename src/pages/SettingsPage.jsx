@@ -125,6 +125,8 @@ export default function SettingsPage() {
       if (savedRef.current?.id) {
         await base44.entities.UserProfile.update(savedRef.current.id, { onboarding_tour_completed: false });
       }
+      // Taking the tour from Settings always starts at the beginning.
+      try { localStorage.removeItem("fitability_tour_resume"); } catch { /* blocked */ }
       window.location.href = "/";
     } catch {
       setTourStarting(false);
