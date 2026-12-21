@@ -61,6 +61,38 @@ module.exports = {
   				ring: 'hsl(var(--sidebar-ring))'
   			}
   		},
+  		// Orange used AS text, a border, a ring, an outline or an icon fill reads on white only in
+  		// its darker shade (--primary-strong). Fills (bg-primary) keep the bright sunburst.
+  		textColor: {
+  			primary: {
+  				DEFAULT: 'hsl(var(--primary-strong))',
+  				foreground: 'hsl(var(--primary-foreground))'
+  			}
+  		},
+  		borderColor: {
+  			primary: {
+  				DEFAULT: 'hsl(var(--primary-strong))',
+  				foreground: 'hsl(var(--primary-foreground))'
+  			}
+  		},
+  		ringColor: {
+  			primary: {
+  				DEFAULT: 'hsl(var(--primary-strong))',
+  				foreground: 'hsl(var(--primary-foreground))'
+  			}
+  		},
+  		outlineColor: {
+  			primary: {
+  				DEFAULT: 'hsl(var(--primary-strong))',
+  				foreground: 'hsl(var(--primary-foreground))'
+  			}
+  		},
+  		fill: {
+  			primary: {
+  				DEFAULT: 'hsl(var(--primary-strong))',
+  				foreground: 'hsl(var(--primary-foreground))'
+  			}
+  		},
   		fontFamily: {
   			heading: ['var(--font-heading)'],
   			body: ['var(--font-body)'],
