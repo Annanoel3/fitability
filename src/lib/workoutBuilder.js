@@ -9,6 +9,7 @@
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
 import { exerciseAllowed, audienceKeysFor, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
+import { oneSided } from "./recovery.js";
 
 const TYPE_CATEGORIES = {
   strength: ["Strength"],
