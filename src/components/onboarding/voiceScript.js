@@ -920,7 +920,7 @@ export async function resolveAnswer(part, text, data, askAi) {
   let value = part.local ? part.local(text, data) : undefined;
   if (value === undefined && part.ai) {
     const spec = part.ai(text, data);
-    const result = await askAi(spec.prompt, spec.schema);
+    const result = await askAi(spec.prompt, spec.schema, spec.timeoutMs);
     if (result && typeof result === "object") value = spec.pick(result, text, data);
     else if (part.fallback) value = part.fallback(text, data);
   }

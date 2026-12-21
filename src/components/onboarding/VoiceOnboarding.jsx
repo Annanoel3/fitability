@@ -168,9 +168,9 @@ export default function VoiceOnboarding({
     try { stopCapture(); } catch { /* nothing was recording */ }
   };
 
-  const askAi = async (prompt, schema) => {
+  const askAi = async (prompt, schema, timeoutMs) => {
     try {
-      const res = await withTimeout(base44.functions.invoke("openaiChat", { prompt, response_json_schema: schema }), 20000);
+      const res = await withTimeout(base44.functions.invoke("openaiChat", { prompt, response_json_schema: schema }), timeoutMs || 20000);
       const data = res && res.data;
       return data && typeof data === "object" && !data.error ? data : null;
     } catch (e) {

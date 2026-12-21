@@ -5,8 +5,8 @@
 // io = {
 //   alive()                  -> false once this run was cancelled (step changed, voice turned off)
 //   say(text)                -> speaks the line and shows the same words on screen
-//   hear(maxMs)              -> listens; resolves with what was heard, or "" for nothing
-//   askAi(prompt, schema)    -> one openaiChat call; resolves with the object, or null if it failed
+//   hear(maxMs, pauseMs)     -> listens until the person stops talking; resolves with what was heard, or "" for nothing
+//   askAi(prompt, schema, timeoutMs) -> one openaiChat call; resolves with the object, or null if it failed
 //   pause(message, kind)     -> stops and waits for a tap; resolves "retry" | "skip" | "type" | "cancelled"
 //   getData()                -> the newest form data
 //   onChange(updates)        -> writes answers into the form
@@ -66,7 +66,7 @@ export async function offerSkipOrType(io, part, offerLine) {
   for (let round = 0; round < 2; round++) {
     await io.say(offerLine);
     if (!io.alive()) return "cancelled";
-    const reply = await io.hear(part.listenMs || 8000);
+    const reply = await io.hear(part.listenMs || 8000, part.pauseMs);
     if (!io.alive()) return "cancelled";
     if (!reply) continue;
     const command = parseCommand(reply);
@@ -94,7 +94,7 @@ export async function askPart(io, part) {
       io.show({ shown: part.shown || null, hint: part.hint || "", heard: "" });
       await io.say(lead + part.question);
       if (!io.alive()) return "cancelled";
-      text = await io.hear(part.listenMs || 8000);
+      text = await io.hear(part.listenMs || 8000, part.pauseMs);
       if (!io.alive()) return "cancelled";
     }
     lead = "";
@@ -171,14 +171,22 @@ export async function runVoiceStep(io, { stepKey, isFirstStep, isLastStep, cameB
   // already collected a description for each area.
   if (stepKey === "limitations") return cameBack ? "back" : "advance";
 
+  // Questions already answered in "tell us about you" are not asked again.
+  const answered = (part) => {
+    const about = io.getData()._about;
+    return !!(about && Array.isArray(about.known) && about.known.includes(part.id));
+  };
+
   const done = [];
   if (cameBack) {
-    // "Go back" from the next step lands on this step's last question.
-    buildParts(stepKey, io.getData()).slice(0, -1).forEach((p) => done.push(p.id));
+    // "Go back" from the next step lands on this step's last question that is asked.
+    const asked = buildParts(stepKey, io.getData()).filter((p) => !answered(p));
+    if (!asked.length) return "back"; // nothing is asked here: go back one more step
+    asked.slice(0, -1).forEach((p) => done.push(p.id));
   }
 
   for (;;) {
-    const part = buildParts(stepKey, io.getData()).find((p) => !done.includes(p.id));
+    const part = buildParts(stepKey, io.getData()).find((p) => !done.includes(p.id) && !answered(p));
     if (!part) break;
     const result = await askPart(io, part);
     if (result === "cancelled") return "cancelled";
