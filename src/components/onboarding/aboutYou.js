@@ -503,7 +503,11 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   const seated = (level) => level === "Mostly seated" || level === "Bedridden";
 
   // How they get around. Their words win over the AI's choice.
-  const mobility = mobilityFromWords(words);
+  // Someone who uses a wheelchair and cannot walk gets seated workouts (src/lib/userTags.js), so they are
+  // not asked to choose.
+  const cannotWalk = /\b(can't|cannot|can not|unable to|not able to) walk\b(?! (far|farther|further|more|long|very|without|unless|on|for|fast|up|down|well|much|unaided|alone|by))/i.test(words);
+  const heard = mobilityFromWords(words);
+  const mobility = heard === "mixed" && cannotWalk ? "seated" : heard;
   let level = data.activity_level;
   if (mobility === "seated" && !seated(level)) level = "Mostly seated";
   if (mobility === "mixed" && level !== "Bedridden") {
