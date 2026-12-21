@@ -541,6 +541,35 @@ function stopOf(step) {
   return step;
 }
 
+// Where the person was in the tour, kept on this device. If the app is reloaded (the phone
+// closed it in the background, or the page reloaded), the tour opens again on that step
+// instead of starting over or not showing. Cleared when the tour ends.
+const RESUME_KEY = "fitability_tour_resume";
+const RESUME_DAYS = 14;
+
+function readResumeStop(profileId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
+    if (!saved || !profileId || saved.pid !== profileId) return "welcome";
+    if (Date.now() - (saved.at || 0) > RESUME_DAYS * 24 * 60 * 60 * 1000) return "welcome";
+    const stop = stopOf(saved.step);
+    return STOPS.includes(stop) ? stop : "welcome";
+  } catch {
+    return "welcome";
+  }
+}
+
+function saveResumeStop(profileId, step) {
+  try {
+    if (!profileId) return;
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ pid: profileId, step: stopOf(step), at: Date.now() }));
+  } catch { /* storage full or blocked */ }
+}
+
+function clearResumeStop() {
+  try { localStorage.removeItem(RESUME_KEY); } catch { /* blocked */ }
+}
+
 // While a page plays its own short demo, nothing from the tour is on screen, so nothing
 // covers the demo. A screen reader still hears what is happening.
 const DEMO_STEPS = {
@@ -561,13 +590,16 @@ const BAR_STEPS = {
 export default function OnboardingTour({ profile, onComplete }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [tourStep, setTourStep] = useState("welcome");
+  // A reloaded app picks the tour up on the step the person was on.
+  const [startStop] = useState(() => readResumeStop(profile?.id));
+  const [tourStep, setTourStep] = useState(startStop);
   const [dragged, setDragged] = useState(false);
   const [demoRunning, setDemoRunning] = useState(false);
   const [askingSkip, setAskingSkip] = useState(false);
   const [, setDoneCount] = useState(0);
-  const tourStepRef = useRef("welcome");
-  const doneStepsRef = useRef(new Set());
+  const tourStepRef = useRef(startStop);
+  // Steps before the one it reopens on were already done.
+  const doneStepsRef = useRef(new Set(STOPS.slice(0, Math.max(0, STOPS.indexOf(startStop)))));
   const endedRef = useRef(false);
   const timersRef = useRef(new Set());
   const onCompleteRef = useRef(onComplete);
