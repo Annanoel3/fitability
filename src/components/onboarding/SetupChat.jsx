@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Mic, Keyboard, Send, Heart } from "lucide-react";
-import { isSpeechSupported, captureAnswer, stopCapture } from "@/lib/speechEngine";
+import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError, SPEECH_SERVICE_PROBLEM } from "@/lib/speechEngine";
 import { speakText, stopDeviceVoice } from "@/lib/deviceVoice";
 import { readVoiceChoice, storeVoiceChoice } from "@/lib/voiceChoice";
 import { vibrate } from "@/lib/workoutSignals";
@@ -185,6 +185,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
   const failedTextRef = useRef("");
+  const speechDownRef = useRef(false); // the last recording could not be turned into words
   const listEndRef = useRef(null);
   const inputRef = useRef(null);
   const promptRef = useRef(null);
@@ -358,6 +359,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     vibrate(60);
     let stopped = false;
     let words = "";
+    speechDownRef.current = false;
     try {
       words = await captureAnswer(maxMs, {
         minMs: 900,
@@ -371,6 +373,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         },
       });
     } catch (e) {
+      if (isSpeechServiceError(e)) speechDownRef.current = true;
       console.error("Listening failed:", e);
     }
     if (!stopped && alive(token)) stopChime();
@@ -398,6 +401,12 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     for (let tries = 0; tries < 2 && !heard; tries++) {
       heard = await hear(openQuestion ? 90000 : done ? 20000 : 45000, openQuestion ? 3000 : 2500, token);
       if (!alive(token)) return;
+      if (speechDownRef.current) {
+        // They were heard; the words could not be written down. Say so instead of asking again.
+        await speak(SPEECH_SERVICE_PROBLEM, token);
+        if (alive(token)) setVoicePaused(SPEECH_SERVICE_PROBLEM);
+        return;
+      }
       if (!heard && tries === 0) await speak("Sorry, I didn't catch that. Please say it again.", token);
     }
     if (!alive(token)) return;
@@ -474,6 +483,12 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           });
         } catch (e) {
           console.error("Listening for talk or type failed:", e);
+          if (isSpeechServiceError(e)) {
+            if (!live()) return;
+            setAskState("down");
+            await speakText(forSpeech(SPEECH_SERVICE_PROBLEM));
+            return;
+          }
         }
         if (!live()) return;
         const choice = readTalkOrType(words);
@@ -523,7 +538,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
               I can read my questions out loud and you answer by speaking, or you can type. Everything is also shown as text. You can switch at any time.
             </p>
             <p role="status" className="text-sm font-semibold text-primary mb-3 min-h-5">
-              {askState === "listening" ? "Listening… say talk or type." : askState === "thinking" ? "One moment…" : ""}
+              {askState === "listening" ? "Listening… say talk or type." : askState === "thinking" ? "One moment…" : askState === "down" ? SPEECH_SERVICE_PROBLEM : ""}
             </p>
             <div className="flex gap-3">
               <button ref={promptYesRef} type="button" onClick={startVoice} className="flex-1 min-h-11 py-3 rounded-xl bg-primary text-primary-foreground font-semibold">

@@ -86,6 +86,26 @@ function concatF32(a, b) {
   return out;
 }
 
+// Said (and shown) when the recording was fine but could not be turned into words, for example
+// when the speech-to-text service is down. Without it the app acted as if nobody had spoken
+// (Dec 21, 2026: the OpenAI credit ran out).
+export const SPEECH_SERVICE_PROBLEM =
+  "Voice answers aren't working right now. It's not you or your microphone. You can type instead, or try again in a little while.";
+
+// captureAnswer() and captureOnce() throw this; every other problem still answers "".
+export function isSpeechServiceError(e) {
+  return !!(e && e.speechService);
+}
+
+async function transcribeOrThrow(wavB64) {
+  try {
+    return await transcribeWav(wavB64);
+  } catch (cause) {
+    console.error("The recording could not be turned into words:", cause);
+    throw Object.assign(new Error("speech service failed"), { speechService: true });
+  }
+}
+
 async function transcribeWav(wavB64) {
   const res = await base44.functions.invoke("transcribeAudio", { audio_base64: wavB64, filename: "audio.wav", mimeType: "audio/wav" });
   const data = res && res.data ? res.data : res;
@@ -426,10 +446,11 @@ async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
     let off = 0;
     chunks.forEach((c) => { all.set(c, off); off += c.length; });
     const pcm = downsample(all, sr);
-    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch { return ""; }
-  } catch {
+    return await transcribeOrThrow(encodeWavBase64(pcm, TARGET_SR));
+  } catch (e) {
     release();
     if (_activeSession === session) _activeSession = null;
+    if (isSpeechServiceError(e)) throw e;
     return "";
   }
 }
@@ -474,8 +495,11 @@ export async function captureOnce(maxMs, minMs, onStopped) {
     try { const dec = await decodeToMono(b64ToBytes(b64)); pcm = downsample(dec.data, dec.sampleRate); }
     catch { return ""; }
     if (!hasSpeech(pcm, TARGET_SR)) return "";
-    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch { return ""; }
-  } catch { return ""; }
+    return await transcribeOrThrow(encodeWavBase64(pcm, TARGET_SR));
+  } catch (e) {
+    if (isSpeechServiceError(e)) throw e;
+    return "";
+  }
   finally {
     // Always let go of the session when this capture ends, however it ends.
     if (_activeSession === session) _activeSession = null;

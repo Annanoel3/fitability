@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { isSpeechSupported, captureAnswer, stopCapture } from "@/lib/speechEngine";
+import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError, SPEECH_SERVICE_PROBLEM } from "@/lib/speechEngine";
 import { Mic, Keyboard } from "lucide-react";
 import { withTimeout } from "@/components/onboarding/onboardingData";
 import { forSpeech } from "@/components/onboarding/voiceScript";
@@ -142,6 +142,7 @@ export default function VoiceOnboarding({
     listenChime();
     vibrate(60);
     let transcript = "";
+    let serviceDown = false;
     let chimed = false;
     try {
       transcript = await captureAnswer(maxMs, {
@@ -158,7 +159,9 @@ export default function VoiceOnboarding({
     } catch (e) {
       console.error("Listening failed:", e);
       transcript = "";
+      serviceDown = isSpeechServiceError(e);
     }
+    if (serviceDown) await say(SPEECH_SERVICE_PROBLEM, token);
     if (!chimed && alive(token)) stopChime();
     if (alive(token)) setPhase("thinking");
     return String(transcript || "").trim();

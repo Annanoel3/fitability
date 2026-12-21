@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Mic, Square, Loader2 } from "lucide-react";
-import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine";
+import { isSpeechSupported, captureOnce, stopCapture, isSpeechServiceError, SPEECH_SERVICE_PROBLEM } from "@/lib/speechEngine";
 
 // Only one Speak button records at a time. This remembers which one.
 let currentOwner = null;
@@ -39,10 +39,12 @@ export default function SpeakButton({ about, onText }) {
     setState("recording");
     setMessage("Recording. Tap Stop when you are done talking.");
     let transcript = "";
+    let serviceDown = false;
     try {
       transcript = await captureOnce(120000);
-    } catch {
+    } catch (e) {
       transcript = "";
+      serviceDown = isSpeechServiceError(e);
     }
     const replaced = currentOwner !== id; // another Speak button took over the microphone
     if (!replaced) currentOwner = null;
@@ -53,6 +55,8 @@ export default function SpeakButton({ about, onText }) {
     } else if (transcript) {
       onText(transcript);
       setMessage("Added what you said to the box.");
+    } else if (serviceDown) {
+      setMessage(SPEECH_SERVICE_PROBLEM);
     } else {
       setMessage("I did not hear anything. Tap Speak and try again, or type in the box instead.");
     }
