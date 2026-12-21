@@ -6,6 +6,8 @@ const TARGET_SR = 16000;
 const FRAME_MS = 30;
 const SPEECH_RMS = 0.03;
 const MIN_SPEECH_FRAMES = 3;
+// Live recording: the quietest level counted as talking (the room's own level sets a higher one).
+const LIVE_MIN_RMS = 0.012;
 
 function getVR() {
   try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceRecorder) || null; }
@@ -284,7 +286,147 @@ export function stopCapture() {
   if (_activeSession) _activeSession.aborted = true;
 }
 
-export async function captureOnce(maxMs, minMs) {
+/**
+ * Records one spoken answer and turns it into text.
+ *
+ * It stops by itself once the person has spoken and then gone quiet for `pauseMs`,
+ * when stopCapture() is called (a tap), or at `maxMs`. `onStopped()` is called the
+ * moment the recording stops, before the words are turned into text, so the screen
+ * can make a sound straight away instead of staying silent while it works.
+ *
+ * The recording comes from the page's own microphone stream, which lets the app hear
+ * when the person stops talking. Where that stream cannot be opened, the app's
+ * recorder plugin is used as before (it cannot tell when talking stops, so it waits
+ * for a tap or for `maxMs`).
+ */
+export async function captureAnswer(maxMs, { minMs, pauseMs, onStopped } = {}) {
+  const live = await captureLive(maxMs, { minMs, pauseMs, onStopped });
+  if (live !== null) return live;
+  return captureOnce(maxMs, minMs, onStopped);
+}
+
+// Live recording with end-of-talking detection. Answers null when the page's microphone
+// stream cannot be used here (the caller then uses the recorder plugin).
+async function captureLive(maxMs, { minMs, pauseMs, onStopped }) {
+  const media = typeof navigator !== "undefined" ? navigator.mediaDevices : null;
+  if (!media || typeof media.getUserMedia !== "function") return null;
+  const vr = getVR();
+  // The phone asks for the microphone permission through the recorder plugin, as before.
+  if (vr) {
+    try {
+      let granted = (await vr.hasAudioRecordingPermission()).value;
+      if (!granted) granted = (await vr.requestAudioRecordingPermission()).value;
+      if (!granted) return "";
+    } catch { return ""; }
+  }
+  if (_activeSession) {
+    _activeSession.aborted = true;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const session = { aborted: false };
+  _activeSession = session;
+
+  let stream = null;
+  let source = null;
+  let proc = null;
+  let mute = null;
+  let micOn = false;
+  const release = () => {
+    try { if (proc) { proc.onaudioprocess = null; proc.disconnect(); } } catch { /* already gone */ }
+    try { if (source) source.disconnect(); } catch { /* already gone */ }
+    try { if (mute) mute.disconnect(); } catch { /* already gone */ }
+    try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch { /* already gone */ }
+    if (micOn) { micOn = false; micStopped(); }
+  };
+
+  try {
+    stream = await Promise.race([
+      media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
+    ]);
+  } catch {
+    if (_activeSession === session) _activeSession = null;
+    return null;
+  }
+
+  try {
+    const ctx = audioCtx();
+    try { if (ctx.state === "suspended") await ctx.resume(); } catch { /* checked below */ }
+    if (ctx.state !== "running" || typeof ctx.createScriptProcessor !== "function") {
+      release();
+      if (_activeSession === session) _activeSession = null;
+      return null;
+    }
+    const sr = ctx.sampleRate;
+    const chunks = [];
+    let floor = 0;
+    let floorFrames = 0;
+    let voicedRun = 0;
+    let spoke = false;
+    let lastVoiceAt = 0;
+
+    source = ctx.createMediaStreamSource(stream);
+    proc = ctx.createScriptProcessor(4096, 1, 1);
+    mute = ctx.createGain();
+    mute.gain.value = 0;
+    proc.onaudioprocess = (e) => {
+      const input = e.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(input));
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length);
+      // The first moments set how loud the room is; talking is clearly louder than that.
+      if (floorFrames < 4) { floor = floorFrames ? Math.min(floor, rms) : rms; floorFrames++; return; }
+      const threshold = Math.max(LIVE_MIN_RMS, floor * 3);
+      if (rms > threshold) {
+        voicedRun++;
+        if (voicedRun >= 2) { spoke = true; lastVoiceAt = Date.now(); }
+      } else {
+        voicedRun = 0;
+      }
+    };
+    source.connect(proc);
+    proc.connect(mute);
+    mute.connect(ctx.destination);
+    micOn = true;
+    micStarted();
+
+    const start = Date.now();
+    const cap = maxMs || 9000;
+    const floorMs = minMs || 900;
+    const quietMs = pauseMs || 1500;
+    let noAudio = false;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 100));
+      const now = Date.now();
+      if (_activeSession !== session) break;
+      if (now - start > 1500 && chunks.length === 0) { noAudio = true; break; }
+      if (session.aborted && now - start >= floorMs) break;
+      if (now - start >= cap) break;
+      if (spoke && now - lastVoiceAt >= quietMs) break;
+    }
+    release();
+    if (_activeSession === session) _activeSession = null;
+    if (noAudio) return null; // the stream gave no sound at all here: use the recorder plugin
+    if (session.aborted && _activeSession !== null) return "";
+    if (onStopped) { try { onStopped(spoke); } catch { /* the screen handles its own errors */ } }
+    if (!spoke) return "";
+
+    let total = 0;
+    chunks.forEach((c) => { total += c.length; });
+    const all = new Float32Array(total);
+    let off = 0;
+    chunks.forEach((c) => { all.set(c, off); off += c.length; });
+    const pcm = downsample(all, sr);
+    try { return await transcribeWav(encodeWavBase64(pcm, TARGET_SR)); } catch { return ""; }
+  } catch {
+    release();
+    if (_activeSession === session) _activeSession = null;
+    return "";
+  }
+}
+
+export async function captureOnce(maxMs, minMs, onStopped) {
   const vr = getVR();
   if (!vr) return "";
   // Stop any existing capture session before starting a new one
@@ -315,6 +457,7 @@ export async function captureOnce(maxMs, minMs) {
       try { const rec = await vr.stopRecording(); val = rec && rec.value ? rec.value : rec; }
       catch { return ""; }
     } finally { micStopped(); }
+    if (onStopped) { try { onStopped(true); } catch { /* the screen handles its own errors */ } }
     // Clear the active session if it's still us
     if (_activeSession === session) _activeSession = null;
     const b64 = val && val.recordDataBase64;
