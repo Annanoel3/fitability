@@ -130,7 +130,8 @@ export function readAboutAnswer(res) {
 function hasAnything(v) {
   return !!(
     v.goals.length || v.activity || v.zones.length || v.notes.length || v.risks.length || v.fitness ||
-    v.severity || Object.keys(v.abilities).length || v.equipment.length || v.nothingWrong
+    v.severity || Object.keys(v.abilities).length || v.equipment.length || v.nothingWrong ||
+    Object.keys(v.painLevels).length || v.painZones.length
   );
 }
 
