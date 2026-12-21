@@ -8,9 +8,10 @@ import { signOut } from '@/lib/signOut';
 
 // Who is signed in, and how they got in.
 //
-// THE PHONE APP CARRIES ITS OWN PAGES, so they always load, signal or not. "The server did
-// not answer at all" therefore has to be told apart from "the server says nobody is signed
-// in". An error with no status is the first kind: it is marked 'offline' and App.jsx shows
+// THE PHONE APP'S PAGES ALWAYS LOAD, signal or not: packed inside the app, or (the Android
+// app since Dec 21 2026) from the copy of its screens kept on the phone (src/lib/offlineCopy.js).
+// "The server did not answer at all" therefore has to be told apart from "the server says
+// nobody is signed in". An error with no status is the first kind: it is marked 'offline' and App.jsx shows
 // a "No connection" screen with a Try again button instead of the sign-in screen.
 //
 // THE PHONE'S OWN ACCOUNT (no sign-up; src/lib/phoneAccount.js). A phone that holds the key
