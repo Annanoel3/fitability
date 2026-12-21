@@ -639,6 +639,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     tourStepRef.current = step;
     setTourStep(step);
     setDemoRunning(false);
+    saveResumeStop(profileIdRef.current, step);
     broadcastStep(step);
   }, []);
 
@@ -659,6 +660,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     logTourClose(typeof how === "string" ? how : "finish", tourStepRef.current);
     endedRef.current = true;
     tourRunning = false;
+    clearResumeStop();
     clearTimers();
     setAskingSkip(false);
     tourStepRef.current = "done";
@@ -740,6 +742,7 @@ export default function OnboardingTour({ profile, onComplete }) {
         tourStepRef.current = newStep;
         setTourStep(newStep);
         setDemoRunning(false);
+        if (newStep !== "done") saveResumeStop(profileIdRef.current, newStep);
       }
     };
     window.addEventListener("fitability-tour-step-change", stepHandler);
