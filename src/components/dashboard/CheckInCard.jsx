@@ -118,7 +118,7 @@ export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorko
           className="w-full h-12 gap-2"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {saving ? "Saving your check-in…" : "Start today's workout"}
+          {saving ? "Saving your check-in…" : "Make a workout"}
         </Button>
         {!tourActive && !ready && (
           <p id="checkin-hint" className="sr-only">
