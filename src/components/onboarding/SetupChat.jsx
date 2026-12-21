@@ -490,7 +490,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
               <Button type="button" variant="outline" className="w-full h-11" onClick={onStepByStep}>Answer the rest step by step</Button>
             </div>
           )}
-          <div ref={listEndRef} />
+          {/* The answer box sits over the bottom of the page, so the newest message stops above it. */}
+          <div ref={listEndRef} className="scroll-mb-56" />
         </div>
       </main>
 
