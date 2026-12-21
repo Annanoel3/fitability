@@ -21,6 +21,14 @@ import {
 import { openaiJson } from '../../shared/openai.ts';
 import { detectRedFlag, redFlagReply } from '../../shared/safety.ts';
 
+// In setup, a red flag gets a gentle check instead of the coach's stop message, and setup carries on:
+// someone describing an old stroke or a long-standing condition must be able to keep going.
+const SETUP_EMERGENCY_REPLY =
+  "Just to be safe: if you have chest pain, fainting, sudden weakness or numbness, or new trouble speaking right now, " +
+  "please stop and call 911 or your local emergency number. If you meant something from before, or a condition you live with, " +
+  "just tell me a bit more and we'll keep going.";
+const setupReply = (kind: string) => (kind === 'crisis' ? redFlagReply('crisis') : SETUP_EMERGENCY_REPLY);
+
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -76,7 +84,7 @@ const MISSING_TEXT: Record<string, string> = {
   fitness: 'how they would describe their fitness: just starting out, light, medium, strong or athletic',
   severity: 'how much their conditions or pain affect their daily activities: not at all, a little, moderately or severely',
   equipment: 'what exercise equipment they have, or none (a chair and a wall are always fine)',
-  veteran: 'whether they are a military veteran',
+  veteran: 'whether they have served in the military (ask plainly, for example "Have you served in the military?"; never mention benefits, perks or ads)',
   stats: 'their sex, height and weight, only if they want to share them (they may say no)',
 };
 
@@ -111,7 +119,7 @@ ${needs || '(nothing)'}
 FIELDS for "updates" (use EXACT strings and ids)
 - display_name: first name. age: number.
 - sex: Male, Female, Non-binary or Prefer not to say. height_ft, height_in, weight_lbs: numbers. stats_declined: true if they do not want to share these.
-- is_veteran: "yes" or "no".
+- is_veteran: "yes" or "no", only from their direct answer about military service. Never guess it, and never mention veteran benefits, perks or ads.
 - goals: from ${JSON.stringify(GOALS)}. Words like "get my right side moving" map to the closest goals.
 - activity_level: one of ${JSON.stringify(ACTIVITY)}. "Bedridden" = in bed most of the day. "Mostly seated" = exercises sitting down because they cannot exercise standing up, in a chair or a wheelchair. Use it only when their words clearly say which one fits.
 - marked_zones: zone ids from ${ZONES.join(', ')}. "My right side" means every right zone from shoulder to foot (right_shoulder, right_arm, right_forearm, right_wrist, right_hip, right_thigh, right_knee, right_calf, right_foot). No side given for a part with two sides: include both.
@@ -158,7 +166,7 @@ export default async function (req) {
 
     // Red flags come first: before the daily limit and before any AI call.
     const flagged = detectRedFlag(last.content);
-    if (flagged) return jsonAnswer({ reply: redFlagReply(flagged), redFlag: flagged, updates: {} });
+    if (flagged) return jsonAnswer({ reply: setupReply(flagged), redFlag: flagged, updates: {} });
 
     if (!(await takeDailyAllowance(base44, user, 'setupChat'))) return limitAnswer();
 
@@ -189,7 +197,7 @@ export default async function (req) {
       return jsonAnswer({ error: 'The answer could not be read. Please try again.' }, 502);
     }
     if (parsed.red_flag === 'emergency' || parsed.red_flag === 'crisis') {
-      return jsonAnswer({ reply: redFlagReply(parsed.red_flag), redFlag: parsed.red_flag, updates: {} });
+      return jsonAnswer({ reply: setupReply(parsed.red_flag), redFlag: parsed.red_flag, updates: {} });
     }
     const reply = cleanText(typeof parsed.reply === 'string' ? parsed.reply : '', 1500);
     const updates = parsed.updates && typeof parsed.updates === 'object' && !Array.isArray(parsed.updates) ? parsed.updates : {};

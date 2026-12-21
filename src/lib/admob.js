@@ -157,6 +157,8 @@ export async function maybeShowAdOnOpen() {
     const { base44 } = await import('@/api/base44Client');
     const profiles = await base44.entities.UserProfile.filter({});
     if (!profiles[0]?.onboarding_completed) return;
+    // Veterans never see ads (owner's rule).
+    if (profiles[0]?.is_veteran === true) return;
   } catch { return; }
 
   // Never right at the open: wait, then wait for a still moment.
