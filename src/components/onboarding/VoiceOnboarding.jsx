@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { isSpeechSupported, captureOnce, stopCapture } from "@/lib/speechEngine";
+import { isSpeechSupported, captureAnswer, stopCapture } from "@/lib/speechEngine";
 import { Mic, Keyboard } from "lucide-react";
 import { withTimeout } from "@/components/onboarding/onboardingData";
 import { forSpeech } from "@/components/onboarding/voiceScript";
@@ -48,6 +48,8 @@ function beep(freq, when, dur) {
 function listenChime() { beep(660, 0, 0.14); }
 function gotItChime() { beep(880, 0, 0.1); beep(1150, 0.11, 0.12); }
 function stopChime() { beep(520, 0, 0.16); }
+// Played the moment the person stops talking, so they know their words are being worked on.
+function workingChime() { beep(523, 0, 0.09); beep(784, 0.1, 0.14); }
 
 export default function VoiceOnboarding({
   stepKey,
@@ -130,20 +132,34 @@ export default function VoiceOnboarding({
 
   /* ───────────── listening ───────────── */
 
-  const hear = async (maxMs, token) => {
+  // How long a pause ends an answer: longer for questions that invite a long answer.
+  const pauseFor = (maxMs) => (maxMs >= 40000 ? 3000 : maxMs >= 20000 ? 2500 : maxMs >= 12000 ? 2000 : 1400);
+
+  const hear = async (maxMs, token, pauseMs) => {
     if (!alive(token)) return "";
     setPhase("listening");
     // Listening has started: a beep, a short buzz, and the word "Listening" on the screen.
     listenChime();
     vibrate(60);
     let transcript = "";
+    let chimed = false;
     try {
-      transcript = await captureOnce(maxMs, 900);
+      transcript = await captureAnswer(maxMs, {
+        minMs: 900,
+        pauseMs: pauseMs || pauseFor(maxMs || 8000),
+        // The recording has stopped: make a sound at once and show that the answer is being worked on.
+        onStopped: (heardSomething) => {
+          chimed = true;
+          if (!alive(token)) return;
+          if (heardSomething) { workingChime(); vibrate(30); } else stopChime();
+          setPhase("thinking");
+        },
+      });
     } catch (e) {
       console.error("Listening failed:", e);
       transcript = "";
     }
-    stopChime();
+    if (!chimed && alive(token)) stopChime();
     if (alive(token)) setPhase("thinking");
     return String(transcript || "").trim();
   };
@@ -209,7 +225,7 @@ export default function VoiceOnboarding({
     const io = {
       alive: () => alive(token),
       say: (text) => say(text, token),
-      hear: (maxMs) => hear(maxMs, token),
+      hear: (maxMs, pauseMs) => hear(maxMs, token, pauseMs),
       askAi,
       pause: (message, kind) => pause(message, kind, token),
       getData: () => propsRef.current.getData(),
