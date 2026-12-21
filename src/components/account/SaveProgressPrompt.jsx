@@ -15,24 +15,33 @@ import { needsSignIn, localIdentity, beginAddSignIn, beginOtherAccount, takeNote
  * WHO SEES IT. Only someone using the app with no sign-up (a phone's own account that has
  * no real sign-in yet: needsSignIn). Everyone with an account sees nothing.
  *
- * HOW OFTEN (the two numbers below are the owner's to change; they match her ADHDone app):
- * not in the first PROMPT_FIRST_DAYS days, then at most once every PROMPT_EVERY_DAYS days,
- * once per open, a little after the app has settled. Never during the setup questions, the
- * tour or a workout, never while the app is speaking or listening, and never on top of
- * another pop-up. "Not now" is a full answer: it goes away until the next time.
- * It never rings, buzzes or sends anything.
+ * HOW OFTEN (the owner's plan, Dec 20, 2026; the numbers below are hers to change):
+ *   1. The full pop-up, FULL_PROMPTS (3) times in all: the first right after they finish their first
+ *      workout (when they have progress worth saving), then PROMPT_EVERY_DAYS (14) days later, then
+ *      14 days after that. Each a little after the app has settled, at most once per open.
+ *   2. After the third, a small card at the top of Home (SaveProgressNudge) about once every
+ *      CARD_EVERY_DAYS (30) days. It blocks nothing; "Not now" or just leaving it is a full answer.
+ *   3. Always, the same offer as a card in Settings (SaveProgressCard).
+ * Never during the setup questions, the tour or a workout, never while the app is speaking or
+ * listening, and never on top of another pop-up. It never rings, buzzes or sends anything.
+ * All of it stops for good the moment they create an account (needsSignIn turns false).
+ * The counts are kept on this phone only, which is where the progress is too.
  *
  * This file also holds:
- *   - the same offer as a card for Settings (SaveProgressCard);
  *   - the dialog that opens when someone with no account taps Log out (they would have no
  *     way back in from anywhere but this phone, so it is never done blind);
  *   - the one message shown after an account was created, or could not be.
  */
-export const PROMPT_FIRST_DAYS = 3;
+export const FULL_PROMPTS = 3;
 export const PROMPT_EVERY_DAYS = 14;
+export const CARD_EVERY_DAYS = 30;
 const SETTLE_MS = 20 * 1000;
+const AFTER_WORKOUT_MS = 3 * 1000;
 const LOOK_AGAIN_MS = 60 * 1000;
 const SEEN_KEY = "fitability_account_prompt_at";
+const COUNT_KEY = "fitability_account_prompt_count";
+const CARD_KEY = "fitability_account_card_at";
+export const FINISHED_KEY = "fitability_workout_finished_at";
 const DAY = 24 * 60 * 60 * 1000;
 const QUIET_PATHS = ["/onboarding", "/workout", "/login", "/register", "/forgot-password", "/reset-password"];
 
