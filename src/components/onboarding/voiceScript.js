@@ -21,6 +21,15 @@ import {
 import { VETERAN_ORGS } from "@/components/onboarding/StepVeteran";
 import { FITNESS_OPTIONS, SEVERITY_OPTIONS } from "@/components/onboarding/StepAbilities";
 import { CLEARANCE_QUESTION, CLEARANCE_MESSAGE } from "@/components/onboarding/StepRiskFactors";
+import {
+  ABOUT_VOICE_QUESTION,
+  buildAboutRequest,
+  readAboutAnswer,
+  aboutFallback,
+  applyAbout,
+  aboutSummary,
+  zonesNeedingPain,
+} from "@/components/onboarding/aboutYou";
 
 /* ───────────────────────── text helpers ───────────────────────── */
 
@@ -276,12 +285,19 @@ const ZONE_WORDS = [
 ];
 
 // Zones named in what was said. "left knee" marks one side; "knees" marks both.
+const SIDE_PARTS = ["shoulder", "arm", "forearm", "wrist", "hip", "thigh", "knee", "calf", "foot"];
+
 export function matchZones(text) {
   let s = " " + canon(text) + " ";
   const found = [];
   const add = (id) => {
     if (ZONE_IDS.includes(id) && !found.includes(id)) found.push(id);
   };
+  // "my right side", "the left side of my body": every zone on that side.
+  s = s.replace(/\b(left|right) side\b(?: of (?:my|the) body)?/g, (_m, side) => {
+    SIDE_PARTS.forEach((part) => add(side + "_" + part));
+    return " ";
+  });
   const entries = [];
   ZONE_WORDS.forEach((entry) => entry.phrases.forEach((phrase) => entries.push({ entry, phrase })));
   entries.sort((a, b) => b.phrase.length - a.phrase.length);
@@ -304,6 +320,17 @@ export function matchZones(text) {
   }
   return ZONE_IDS.filter((id) => found.includes(id));
 }
+
+export function matchGoals(text) {
+  return GOALS.filter((g) => matchPhrases(text, GOAL_WORDS).includes(g));
+}
+
+// The "tell us about you" answer, read by the AI, or by word rules when the AI call fails.
+const aboutAi = (text) => {
+  const req = buildAboutRequest(text);
+  return { prompt: req.prompt, schema: req.response_json_schema, pick: (res) => readAboutAnswer(res), timeoutMs: 35000 };
+};
+const aboutWordRules = (text) => aboutFallback(text, { matchZones, matchGoals, matchEquipment });
 
 export function matchEquipment(text) {
   return normalizeEquipment(matchPhrases(text, EQUIPMENT_WORDS));
@@ -529,6 +556,21 @@ export function buildParts(stepKey, data) {
       return parts;
     }
 
+    case "about":
+      return [
+        {
+          id: "about",
+          question: ABOUT_VOICE_QUESTION,
+          listenMs: 90000,
+          pauseMs: 3000,
+          ai: aboutAi,
+          fallback: aboutWordRules,
+          readBack: (v) => aboutSummary(v, (id) => zoneLabel(id).toLowerCase()) || "what you said",
+          apply: (v, cur) => applyAbout(v, cur),
+          after: () => "Thank you. I will only ask about what you have not told me yet.",
+        },
+      ];
+
     case "goals":
       return [
         {
@@ -536,24 +578,19 @@ export function buildParts(stepKey, data) {
           question:
             "What are your main goals? You can name more than one. For example: build strength, reduce pain, improve balance, or lose weight.",
           shown: GOALS,
-          listenMs: 12000,
-          ai: (text) => ({
-            prompt:
-              "A person describes their fitness goals. Choose every goal from this list that matches what they said, using the EXACT text from the list: " +
-              JSON.stringify(GOALS) + ". If a goal they mention is not in the list, choose the closest one from the list. " +
-              "Return JSON { goals: [strings] }. They said: " + text,
-            schema: { type: "object", properties: { goals: { type: "array", items: { type: "string" } } }, required: ["goals"] },
-            pick: (res) => {
-              const goals = uniq((Array.isArray(res.goals) ? res.goals : []).filter((g) => GOALS.includes(g)));
-              return goals.length ? goals : undefined;
-            },
-          }),
-          fallback: (text) => {
-            const goals = GOALS.filter((g) => matchPhrases(text, GOAL_WORDS).includes(g));
-            return goals.length ? goals : undefined;
+          listenMs: 15000,
+          // The same reading as "tell us about you": anything said here about the body or health
+          // (“I had a stroke and I want to get my right side moving”) is kept and fills the later questions too.
+          ai: (text) => {
+            const spec = aboutAi(text);
+            return { ...spec, pick: (res) => { const v = readAboutAnswer(res); return v && v.goals.length ? v : undefined; } };
           },
-          readBack: (v) => list(v),
-          apply: (v) => ({ goals: v }),
+          fallback: (text) => {
+            const v = aboutWordRules(text);
+            return v && v.goals.length ? v : undefined;
+          },
+          readBack: (v) => aboutSummary(v, (id) => zoneLabel(id).toLowerCase()),
+          apply: (v, cur) => applyAbout(v, cur),
         },
       ];
 
@@ -599,15 +636,19 @@ export function buildParts(stepKey, data) {
               "Map every body part they mention to the closest zone ids. If they say left or right, use only that side. " +
               "If they give no side for a part that has a left and a right zone, include BOTH sides. " +
               "For each zone, write a short description of what they said about it in zone_descriptions, in their own words. " +
+              "In pain_zones list the zone ids where they describe pain, aching or soreness (not zones that are only weak, numb, stiff or hard to move). " +
+              "In pain_levels give { zoneId: number from 0 to 10 } only where they said a number. " +
               "Put anything else that matters for exercise and does not belong to a zone (for example low vision, hearing loss, dizziness, a lung or heart condition) into notes as plain short strings. " +
               "Do not drop anything they said. If they clearly have nothing, set no_body_areas true and leave the rest empty. " +
-              "Return JSON { marked_zones: [zone ids], zone_descriptions: { zoneId: text }, notes: [strings], no_body_areas: boolean }. " +
+              "Return JSON { marked_zones: [zone ids], zone_descriptions: { zoneId: text }, pain_zones: [zone ids], pain_levels: { zoneId: number }, notes: [strings], no_body_areas: boolean }. " +
               "They said: " + text,
             schema: {
               type: "object",
               properties: {
                 marked_zones: { type: "array", items: { type: "string" } },
                 zone_descriptions: { type: "object" },
+                pain_zones: { type: "array", items: { type: "string" } },
+                pain_levels: { type: "object" },
                 notes: { type: "array", items: { type: "string" } },
                 no_body_areas: { type: "boolean" },
               },
@@ -625,8 +666,18 @@ export function buildParts(stepKey, data) {
                 ...(Array.isArray(res.other_limitations) ? res.other_limitations : []),
               ].filter((n) => typeof n === "string" && n.trim()).map((n) => n.trim());
               const extra = uniq(notes).join("; ");
-              if (!zones.length && !extra) return res.no_body_areas === true ? { zones: [], descriptions: {}, extra: "" } : undefined;
-              return { zones, descriptions, extra };
+              const levelsIn = res.pain_levels && typeof res.pain_levels === "object" ? res.pain_levels : {};
+              const levels = {};
+              zones.forEach((id) => {
+                const n = Math.round(Number(levelsIn[id]));
+                if (levelsIn[id] !== undefined && levelsIn[id] !== null && Number.isFinite(n) && n >= 0 && n <= 10) levels[id] = n;
+              });
+              const painZones = uniq([
+                ...zones.filter((id) => (Array.isArray(res.pain_zones) ? res.pain_zones : []).includes(id)),
+                ...Object.keys(levels),
+              ]);
+              if (!zones.length && !extra) return res.no_body_areas === true ? { zones: [], descriptions: {}, extra: "", levels: {}, painZones: [] } : undefined;
+              return { zones, descriptions, extra, levels, painZones };
             },
           }),
           fallback: (text) => {
@@ -651,32 +702,75 @@ export function buildParts(stepKey, data) {
             Object.entries(cur.pain_areas || {}).forEach(([zone, level]) => {
               if (!ZONE_IDS.includes(zone) || v.zones.includes(zone)) pain[zone] = level;
             });
+            Object.entries(v.levels || {}).forEach(([zone, level]) => { pain[zone] = level; });
+            const about = cur._about && typeof cur._about === "object" ? cur._about : {};
             return {
               marked_zones: v.zones,
               ...deriveSideZones(v.zones),
               zone_descriptions: descriptions,
               pain_areas: v.zones.length ? pain : {},
               no_body_areas: v.zones.length === 0,
+              // Which areas were described as painful (word rules, without the AI, leave this to the words).
+              _about: { ...about, painZones: v.painZones ? v.painZones : null },
             };
           },
         },
       ];
-      (d.marked_zones || []).filter((id) => ZONE_IDS.includes(id)).forEach((id) => {
-        const label = zoneLabel(id).toLowerCase();
+      // One pain question, only for the areas described as painful that still have no number.
+      const needPain = zonesNeedingPain(d);
+      if (needPain.length) {
+        const labels = needPain.map((id) => zoneLabel(id).toLowerCase());
+        const many = needPain.length > 1;
+        const named = many ? labels.slice(0, -1).join(", ") + " and " + labels[labels.length - 1] : labels[0];
         parts.push({
-          id: "pain:" + id,
-          question: `From 0 to 10, how bad is the pain in your ${label}? 0 means no pain. 10 means the worst pain.`,
+          id: "pain",
+          question:
+            `From 0 to 10, how bad is the pain in your ${named}? 0 means no pain. 10 means the worst pain.` +
+            (many ? " Say one number for all of them, or a number for each one." : ""),
           shown: ["0 = no pain", "10 = the worst pain"],
-          listenMs: 6000,
+          listenMs: many ? 12000 : 6000,
           local: (text) => {
-            const n = findNumber(text, 0, 10);
-            if (n !== undefined) return n;
-            return isNone(text) || /\bno pain\b/.test(canon(text)) ? 0 : undefined;
+            const s = canon(text);
+            const numbers = s.split(" ").filter((t) => /^\d+$/.test(t)).map(Number).filter((n) => n >= 0 && n <= 10);
+            const none = isNone(text) || /\bno pain\b/.test(s);
+            // One number (or "no pain") with no body part named: it goes for every area.
+            if (!matchZones(text).length && (numbers.length === 1 || (none && !numbers.length))) {
+              const n = numbers.length ? numbers[0] : 0;
+              const levels = {};
+              needPain.forEach((id) => { levels[id] = n; });
+              return levels;
+            }
+            return undefined;
           },
-          readBack: (v) => `${v} out of 10 for your ${label}`,
-          apply: (v, cur) => ({ pain_areas: { ...(cur.pain_areas || {}), [id]: v } }),
+          ai: (text) => ({
+            prompt:
+              "A person was asked how bad the pain is, from 0 to 10, in these body areas: " +
+              JSON.stringify(needPain.map((id) => ({ id, name: zoneLabel(id) }))) + ". " +
+              "Return JSON { levels: { areaId: number } } with a number for each area they gave one for. " +
+              "If they gave one number for all of them, use it for every area. They said: " + text,
+            schema: { type: "object", properties: { levels: { type: "object" } }, required: ["levels"] },
+            pick: (res) => {
+              const src = res.levels && typeof res.levels === "object" ? res.levels : {};
+              const levels = {};
+              needPain.forEach((id) => {
+                const n = Math.round(Number(src[id]));
+                if (src[id] !== undefined && src[id] !== null && Number.isFinite(n) && n >= 0 && n <= 10) levels[id] = n;
+              });
+              return Object.keys(levels).length ? levels : undefined;
+            },
+          }),
+          fallback: (text) => {
+            const n = findNumber(text, 0, 10);
+            if (n === undefined) return undefined;
+            const levels = {};
+            needPain.forEach((id) => { levels[id] = n; });
+            return levels;
+          },
+          readBack: (levels) =>
+            needPain.filter((id) => levels[id] !== undefined).map((id) => `${levels[id]} out of 10 for your ${zoneLabel(id).toLowerCase()}`).join(", "),
+          apply: (levels, cur) => ({ pain_areas: { ...(cur.pain_areas || {}), ...levels } }),
         });
-      });
+      }
       return parts;
     }
 
