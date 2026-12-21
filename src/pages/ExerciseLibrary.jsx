@@ -104,6 +104,8 @@ export default function ExerciseLibrary() {
     const handler = (e) => {
       const step = e.detail?.tourStep;
       setTourStep(step);
+      // Coming Back to this step: close the exercise, so tapping it opens it again.
+      if (step === "library_exercise") setOpenId(null);
       if (step === "create_exercise") window.scrollTo({ top: 0 });
     };
     window.addEventListener("fitability-tour-step-change", handler);
