@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
@@ -24,6 +25,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
@@ -157,14 +159,16 @@ public class MainActivity extends BridgeActivity {
                         + ".icon{font-size:56px;margin-bottom:20px}"
                         + "h1{font-size:22px;font-weight:700;color:#1a1a2e;margin-bottom:12px}"
                         + "p{font-size:15px;color:#4b5563;line-height:1.6;margin-bottom:28px}"
-                        + "button{background:#F59E0B;color:#000;border:none;padding:14px 36px;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;width:100%}"
+                        + ".btn{display:block;background:#F59E0B;color:#000;text-decoration:none;padding:14px 36px;border-radius:12px;font-size:16px;font-weight:600;width:100%}"
                         + "</style></head><body><div class='card'>"
                         + "<div class='icon'>&#128246;</div>"
                         + "<h1>No Internet Connection</h1>"
                         + "<p>FitAbility couldn't reach the internet. Check your signal and try again.</p>"
-                        + "<button onclick='window.location.href=\"" + retryUrl.replace("\"", "%22").replace("'", "%27") + "\"'> Try Again</button>"
+                        + "<a class='btn' href='" + htmlAttr(retryUrl) + "'>Try Again</a>"
                         + "</div></body></html>";
-                    view.loadData(offlinePage, "text/html", "UTF-8");
+                    // base64, so the page's own % signs are never read as escapes.
+                    view.loadData(Base64.encodeToString(offlinePage.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP),
+                            "text/html; charset=utf-8", "base64");
                 }
             }
         });
@@ -207,7 +211,13 @@ public class MainActivity extends BridgeActivity {
         return launchExternalScheme(url, scheme);
     }
 
-    /** True for the app's own pages (https://localhost, where Capacitor serves them). */
+    /** A web address made safe to put inside an HTML attribute. */
+    private static String htmlAttr(String value) {
+        return value.replace("&", "&amp;").replace("'", "&#39;")
+                .replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** True for the app's own pages (fitability.base44.app, the address the app loads). */
     private boolean isOwnPage(Uri url) {
         try {
             Uri app = Uri.parse(getBridge().getAppUrl());
