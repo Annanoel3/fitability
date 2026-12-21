@@ -456,6 +456,9 @@ export function chatSummaryLines(d, labelFor) {
   const shortExtra = extra.length > 160 ? extra.slice(0, 157).replace(/[;,\s]+\S*$/, "") + "…" : extra;
   if (zones.length) lines.push(["Your body", zones.join(", ")]);
   else if (extra) lines.push(["Your body", shortExtra]);
+  // Conditions (Parkinson's, diabetes...) live in the notes until the profile is saved, so the
+  // short notes show too: people want to see that what they said was heard.
+  if (zones.length && extra && !(data.disabilities || []).length) lines.push(["Also noted", shortExtra]);
   else if (data.no_body_areas) lines.push(["Your body", "No pain, injuries or conditions"]);
   const words = { mild: "a little weaker", moderate: "clearly weaker", severe: "barely moves" };
   const sides = [];
