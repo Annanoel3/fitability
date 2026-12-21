@@ -346,3 +346,8 @@ main h3.font-semibold {
 .simplified .simplified-hide {
   display: none !important;
 }
+
+/* A little more room between the sections of each page. */
+main > div > .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.75rem;
+}

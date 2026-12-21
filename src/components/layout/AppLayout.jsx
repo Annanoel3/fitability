@@ -236,7 +236,7 @@ export default function AppLayout() {
 
       {/* Main content. The bottom padding leaves room for the bottom navigation on every page. */}
       <main ref={mainRef} tabIndex={-1} className="flex-1 outline-none" style={{ paddingBottom: `calc(var(${BOTTOM_NAV_HEIGHT_VAR}, 0px) + 1rem)` }}>
-        <div className="max-w-6xl mx-auto px-4 md:pb-6 py-2">
+        <div className="max-w-6xl mx-auto px-4 md:pb-6 py-4">
           <Outlet />
         </div>
       </main>
