@@ -104,6 +104,23 @@ export function equipmentWords(exercise) {
 // ctx = { restriction: Set, conditions: Set, equipment: Set, hiddenIds: Set }
 // options.forWorkout = true also leaves out versions written for a group the person is not in
 // (for example "PD: ..." for someone without Parkinson's), so workouts are not filled with them.
+// A few library versions name their group only in the name ("Dementia Friendly",
+// "(CP / Stroke)", "MS ...") and have no audience set. Read the group from the name so
+// they are treated like every other group version.
+const NAMED_AUDIENCE = [
+  [/\bdementia\b/i, ["intellectual_disability"]],
+  [/\(\s*cp\s*\/\s*stroke\s*\)/i, ["cerebral_palsy", "stroke"]],
+  [/^ms\b/i, ["multiple_sclerosis"]],
+];
+export function audienceOf(exercise) {
+  const ex = exercise || {};
+  const set = Array.isArray(ex.audience) ? ex.audience.filter(Boolean) : [];
+  if (set.length > 0) return set;
+  const name = typeof ex.name === "string" ? ex.name : "";
+  for (const [re, groups] of NAMED_AUDIENCE) { if (re.test(name)) return groups; }
+  return [];
+}
+
 export function exerciseAllowed(exercise, ctx, options = {}) {
   const ex = exercise || {};
   if (ex.retired === true) return false;
@@ -130,7 +147,7 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
     // needs standing or a move onto a bed or a mat. People in bed are handled above.
     if (ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
         (ex.position === "Standing" || ex.position === "Lying down")) return false;
-    const audience = Array.isArray(ex.audience) ? ex.audience : [];
+    const audience = audienceOf(ex);
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;
   }
   return true;
