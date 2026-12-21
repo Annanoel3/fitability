@@ -591,8 +591,6 @@ export default function OnboardingTour({ profile, onComplete }) {
         broadcastStep("done");
       }
     };
-    // Runs once, when the tour starts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clearTimers]);
 
   // Escape closes the tour from any step.
