@@ -417,7 +417,8 @@ export function applyChat(v, cur) {
       Object.assign(updates, deriveSideZones(zones));
       updates.zone_descriptions = descriptions;
       updates.pain_areas = pain;
-      updates.no_body_areas = zones.length === 0 && !descriptions._extra && !v.nothingWrong ? false : zones.length === 0 && !descriptions._extra;
+      // Taking a guessed area off never means they said nothing is wrong.
+      updates.no_body_areas = zones.length === 0 && !descriptions._extra && v.nothingWrong === true;
       about.painZones = (Array.isArray(about.painZones) ? about.painZones : []).filter((id) => !unmarked.includes(id));
     }
   }
