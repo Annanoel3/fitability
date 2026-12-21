@@ -3,6 +3,7 @@ package com.mediocreatbest.fitability;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -10,6 +11,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 
@@ -26,20 +28,28 @@ import java.util.Locale;
 
 /**
  * The one screen of the FitAbility phone app: Capacitor's built-in browser
- * showing the pages that are packed inside the app (served at
- * https://localhost; see capacitor.config.ts). Base44 is only the backend.
+ * showing fitability.base44.app, with a copy of its screens kept on the phone
+ * for when there is no signal (public/sw.js). Since Dec 21 2026 this is the
+ * same way ADHDone's and GenCare's Android apps work (capacitor.config.ts);
+ * up to build 10 the pages were packed inside the app.
  *
- * Ported from ADHDone's MainActivity, keeping only what applies when the
- * pages are inside the app:
+ * Ported from ADHDone's MainActivity:
  *   1. the page is never drawn under the phone's status bar or navigation bar;
  *   2. sound can play without a tap first (the app speaks workout coaching);
  *   3. a link to anywhere else opens outside the app, never inside it;
  *   4. the fitability://signin link that ends a Google sign-in in the browser
- *      sheet is passed on to the pages (NotifyBridge.openSignIn).
+ *      sheet is passed on to the pages (NotifyBridge.openSignIn);
+ *   5. the very first open with no signal (nothing saved on the phone yet)
+ *      shows the app's own "No Internet Connection" page, the same one
+ *      ADHDone's and GenCare's show.
  */
 public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "FitAbility";
+
+    // 5: the page that could not load, for "Try Again".
+    private String lastLoadedUrl = null;
+    private boolean isShowingOfflinePage = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -118,6 +128,44 @@ public class MainActivity extends BridgeActivity {
                     return true;
                 }
                 return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (url != null && !url.startsWith("data:")) {
+                    lastLoadedUrl = url;
+                    isShowingOfflinePage = false;
+                }
+            }
+
+            // 5: no signal and no saved copy yet (the very first open). Once the
+            // app has opened with signal, public/sw.js answers instead and this
+            // page is not needed. The same page as ADHDone's and GenCare's.
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame() && !isShowingOfflinePage) {
+                    isShowingOfflinePage = true;
+                    String retryUrl = lastLoadedUrl != null ? lastLoadedUrl : "https://fitability.base44.app/";
+                    String offlinePage = "<!DOCTYPE html><html><head>"
+                        + "<meta name='viewport' content='width=device-width, initial-scale=1.0'>"
+                        + "<style>*{box-sizing:border-box;margin:0;padding:0}"
+                        + "body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f0f4f8;"
+                        + "display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;text-align:center}"
+                        + ".card{background:#fff;border-radius:20px;padding:40px 28px;max-width:320px;box-shadow:0 4px 24px rgba(0,0,0,.08)}"
+                        + ".icon{font-size:56px;margin-bottom:20px}"
+                        + "h1{font-size:22px;font-weight:700;color:#1a1a2e;margin-bottom:12px}"
+                        + "p{font-size:15px;color:#4b5563;line-height:1.6;margin-bottom:28px}"
+                        + "button{background:#F59E0B;color:#000;border:none;padding:14px 36px;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;width:100%}"
+                        + "</style></head><body><div class='card'>"
+                        + "<div class='icon'>&#128246;</div>"
+                        + "<h1>No Internet Connection</h1>"
+                        + "<p>FitAbility needs an internet connection the first time it opens. Check your signal and try again.</p>"
+                        + "<button onclick='window.location.href=\"" + retryUrl.replace("\"", "") + "\"'> Try Again</button>"
+                        + "</div></body></html>";
+                    view.loadData(offlinePage, "text/html", "UTF-8");
+                }
             }
         });
     }
