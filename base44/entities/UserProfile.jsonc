@@ -191,6 +191,24 @@
       "type": "string",
       "description": "Persistent memory string summarizing user preferences and requests for the AI coach"
     },
+    "about_me": {
+      "type": "string",
+      "description": "The person's own description of themselves from the setup chat (goals, conditions, what they can and cannot do), in their own words, plus dated updates they gave later. Sent to the workout AI and the coach."
+    },
+    "side_severity": {
+      "type": "object",
+      "description": "One side of the body affected (for example after a stroke): { left: { arm, leg }, right: { arm, leg } }, each none, mild, moderate or severe. severe means it barely moves or cannot move."
+    },
+    "difficulty_shift": {
+      "type": "number",
+      "default": 0,
+      "description": "From -2 to 2. Moved by how workouts felt (too easy or too hard); eases or raises the next workouts."
+    },
+    "easy_streak": {
+      "type": "number",
+      "default": 0,
+      "description": "How many workouts in a row felt too easy. Used to ask, in the app, whether an affected side has got stronger."
+    },
     "last_activity_date": {
       "type": "string",
       "format": "date-time",
