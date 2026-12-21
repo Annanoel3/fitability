@@ -199,7 +199,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       if (answer.redFlag) {
         replies.push(String(answer.reply || ""));
         setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
-        setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
+        if (voiceRef.current) setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
         return;
       }
       const value = readChatUpdates(answer.updates);
@@ -498,8 +498,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
               <p role="status" aria-live="polite" className="text-sm font-semibold text-primary min-h-5">
                 {listening ? "Listening… Tap the screen when you are done talking." : thinking ? "Working on your answer…" : voicePaused || ""}
               </p>
-              {voicePaused && (
-                <Button type="button" className="w-full h-11" onClick={goOn} disabled={limitReached && !failedTextRef.current && false}>
+              {voicePaused && !limitReached && (
+                <Button type="button" className="w-full h-11" onClick={goOn}>
                   {failedTextRef.current ? "Try again" : "Go on"}
                 </Button>
               )}
@@ -530,16 +530,27 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       </footer>
 
       {listening && (
-        <button
-          type="button"
-          onClick={() => { try { stopCapture(); } catch { /* nothing was recording */ } }}
-          className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/95 p-6 text-center"
-        >
-          <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
-          <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
-          <span className="mt-3 text-base text-foreground">{(messages[messages.length - 1] || {}).content}</span>
-          <span className="mt-4 text-base text-muted-foreground">Tap anywhere on the screen when you are done talking.</span>
-        </button>
+        <div className="fixed inset-0 z-40 flex flex-col bg-background/95">
+          <div className="flex justify-end p-4">
+            <button
+              type="button"
+              onClick={switchToTyping}
+              className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full text-sm font-semibold border-2 border-primary bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/30 animate-pulse motion-reduce:animate-none select-none"
+            >
+              <Keyboard className="w-4 h-4" aria-hidden="true" /> Switch to typing
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => { try { stopCapture(); } catch { /* nothing was recording */ } }}
+            className="flex-1 flex flex-col items-center justify-center p-6 text-center"
+          >
+            <Mic className="w-20 h-20 text-primary animate-pulse" aria-hidden="true" />
+            <span className="mt-6 text-xl font-bold text-foreground">Listening…</span>
+            <span className="mt-3 text-base text-foreground">{(messages[messages.length - 1] || {}).content}</span>
+            <span className="mt-4 text-base text-muted-foreground">Tap here when you are done talking.</span>
+          </button>
+        </div>
       )}
     </div>
   );
