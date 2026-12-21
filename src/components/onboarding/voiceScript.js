@@ -561,6 +561,8 @@ export function buildParts(stepKey, data) {
     }
 
     case "about":
+      // Already told (in the setup chat, or earlier): nothing to ask here.
+      if (typeof data.about_me === "string" && data.about_me.trim()) return [];
       return [
         {
           id: "about",

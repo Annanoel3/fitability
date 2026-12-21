@@ -35,13 +35,16 @@ export function withTimeout(promise, ms) {
 
 /* ───────────────────────── steps ───────────────────────── */
 
+// "about" (tell us about you, in your own words) comes right after the basics and fills in the later
+// steps from what the person wrote (added Dec 20, 2026). First-time setup normally starts as a chat
+// (SetupChat.jsx); these steps are the step-by-step way, and how answers are changed from Settings.
 export const STEP_KEYS = [
-  "veteran", "basic", "goals", "activity", "disabilities", "limitations", "risk", "abilities", "equipment",
+  "veteran", "basic", "about", "goals", "activity", "disabilities", "limitations", "risk", "abilities", "equipment",
 ];
 
 // Which steps each edit link from Settings shows.
 export const EDIT_STEP_KEYS = {
-  all: STEP_KEYS,
+  all: STEP_KEYS.filter((key) => key !== "about"),
   goals: ["goals"],
   health: ["disabilities", "limitations", "risk", "abilities"],
 };
