@@ -3,20 +3,28 @@
 FitAbility's phone app is a Capacitor app, set up the same way as ADHDone's
 Android project. It is built on the Windows PC in Android Studio.
 
-## The one thing that is different from ADHDone on Android
+## Set up the same way as ADHDone's and GenCare's Android apps (Dec 21 2026)
 
-**The pages are inside the app.** The app does not open a website. `npm run build`
-builds the pages, `npx cap sync android` copies them into the app, and the app
-opens its own copy (at `https://localhost`, inside the phone). Base44 is only the
-backend: the data and the backend functions.
+**The app loads the website, with an offline copy.** Anna: "I don't like having
+different methods throughout apps." So, like ADHDone and GenCare, the Android
+app opens `https://fitability.base44.app` (`server.url` in `capacitor.config.ts`):
 
-What that means:
-
-- **A change to a page reaches phones only with a new app build** uploaded to
-  Play. Publishing in Base44 does not change what the phone app shows.
-- Backend functions and entities still go live from Base44 straight away, so
-  they must keep working with the pages inside the builds people already have.
-- `capacitor.config.ts` has no `server.url`, on purpose. Do not add one.
+- **A Publish in Base44 reaches every phone at its next open.** No new app build
+  and no live-update step for page changes.
+- **No signal:** the app keeps a copy of its screens on the phone
+  (`public/sw.js`, registered by `src/lib/offlineCopy.js`, the same worker as
+  ADHDone's and GenCare's), so it still opens and shows the app's own "No
+  connection" screen. The very first open with no signal (nothing saved yet)
+  shows the "No Internet Connection" page in `MainActivity`.
+- **What still needs a new app build:** native parts only (plugins, permissions,
+  the icon, the opening screen, `capacitor.config.ts`, anything under `android/`).
+- Up to build 10 (1.1.0, Dec 20 2026) the pages were packed inside the app. The
+  phone's own account survives the switch: its key is kept in the phone's own
+  storage (`NotifyBridge.keepPhoneAccount`), which the new address reads back.
+- Continue with Google still opens the website's `/app-sign-in` page in a browser
+  sheet (Google refuses an app's built-in browser), and Log out still signs out
+  on the phone: both ask "in the phone app" (`isNativeApp`), not where the pages
+  come from.
 
 ## One-time setup on the PC
 
@@ -68,37 +76,15 @@ version". ADHDone prints the same line. It is safe to ignore.
 `build:android` is `npm run build` plus one clean-up: it leaves the live-update
 files (`public/updates/`) out of the app, where they would only take up space.
 
-## Live updates (Android only)
+## Live updates: not used since Dec 21 2026
 
-The Android app can get new pages without a new app build, the same way as
-Task Twin (the code is in `src/lib/liveUpdate.js`):
-
-1. In the Base44 sandbox (or on the PC): `npm run publish-update`. It builds the
-   pages, zips them, and writes `public/updates/bundle-<stamp>.zip` and
-   `public/updates/latest.json`.
-2. Publish in Base44. The two files are then at
-   `https://fitability.base44.app/updates/`.
-3. Each phone checks that address when the app opens, downloads the new pages
-   in the background, and switches to them the next time the app is opened from
-   scratch. Nobody is reloaded while using the app.
-
-What a live update can and can't do:
-
-- It can change anything in `src/` (pages, text, colors, tour, workouts logic).
-- It can't change native parts (plugins, permissions, the icon, the opening
-  screen, `capacitor.config.ts`, anything under `android/`). Those need a new
-  app build from Play.
-- When a native plugin is added or changed, raise `MIN_NATIVE` in
-  `scripts/publish-update.mjs` to that build's `versionCode`, so older phone apps
-  wait for the Play update instead of getting pages they can't run.
-- A new app build from Play always wins over an older live update.
-- If new pages fail to start within 10 seconds, the phone goes back to the pages
-  that came with the app and never tries that update again.
-- The iPhone app never uses live updates (Apple's review rule 2.5.2). iPhone
-  changes go through App Store builds only.
-
-The first app build with live updates is the first one that can receive them;
-phones on older builds keep their pages until they get that build from Play.
+The Capgo live updates added on Dec 21 2026 are not in the Android app: with the
+website loaded, a Publish already does that job. `capacitor.config.ts` leaves
+`@capgo/capacitor-updater` out of the Android build (`android.includePlugins`),
+and `src/lib/liveUpdate.js` does nothing unless the pages are packed inside the
+app. `npm run publish-update` and `public/updates/` are left in place but are not
+needed for Android. A plugin added for Android later goes on the
+`includePlugins` list, or it is left out of the build.
 
 ## App icon and opening screen
 
@@ -194,6 +180,6 @@ The Java code's own package (`namespace`, the `com/mediocreatbest/fitability`
 folder, the proguard rules) stays `com.mediocreatbest.fitability`. Android allows
 the two to differ, and nothing outside the build sees it.
 
-Version 1.1.1 (versionCode 11), the first build with live updates; it is already set in build.gradle, so skip step 6 for that upload. 1.1.0 (10) was submitted Dec 20, 2026. Play has seen versionCodes up to 3 from the July
+Version 1.1.1 (versionCode 11), the first build that loads the website with an offline copy; it is already set in build.gradle, so skip step 6 for that upload. 1.1.0 (10) was submitted Dec 20, 2026. Play has seen versionCodes up to 3 from the July
 builds.
 Android 7.0 and up (minSdk 24), target SDK 36.
