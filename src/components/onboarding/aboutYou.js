@@ -523,6 +523,11 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
     (/\b(both|mix|mixed|some of each)\b/i.test(text) || (/\bstand/i.test(text) && readSeatAnswer(text) === "standing"))) level = "Limited walking";
   // Asked twice how they exercise and still unclear: start gently rather than ask a third time.
   if (!level && !about.askSeat && asked.includes("activity") && (Number((about.askCount || {}).activity) || 0) >= 1 && !notAnAnswer(text)) level = "Limited walking";
+  // A doctor said to wait: asked once, and an answer that settles nothing means a gentle start.
+  if (!level && !about.askSeat && asked.includes("activity") && data.needs_clearance === true) {
+    const how = readSeatAnswer(text);
+    level = /\b(in|from) (my |the )?bed\b/i.test(text) ? "Bedridden" : how === "seated" ? "Mostly seated" : "Limited walking";
+  }
   if ((level || "") !== (data.activity_level || "")) out.activity_level = level || undefined;
   const lowest = mobility === "aid" ? LOWEST_WITH_AID : mobility === "mixed" || mobility === "seated" ? LOWEST_STANDING : null;
   about.leaveOut = questionsToLeaveOut(words);

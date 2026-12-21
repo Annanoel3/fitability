@@ -19,6 +19,8 @@ export const EQUIPMENT_OPTIONS = [
   { id: "cane_walker", label: "Cane or walker", desc: "Your own walking aid" },
   { id: "wheelchair", label: "Wheelchair", desc: "For wheelchair workouts" },
   { id: "stationary_bike", label: "Exercise bike", desc: "Upright or recumbent" },
+  { id: "treadmill", label: "Treadmill", desc: "With rails and a safety clip" },
+  { id: "standing_frame", label: "Standing frame", desc: "One your therapist set up for you" },
   { id: "arm_bike", label: "Arm bike", desc: "Hand cycle or arm ergometer" },
   { id: "rowing_machine", label: "Rowing machine", desc: "" },
   { id: "elliptical", label: "Elliptical", desc: "" },

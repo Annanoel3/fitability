@@ -18,6 +18,10 @@ const CHAT_SAFETY_QUESTION =
   "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active? Tell me which, or just say none.";
 export const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 // Asked by the app itself when the AI asks nothing (for example it thought it was done).
+// Someone whose doctor said to wait is not exercising now, so "how active are you" makes no sense.
+// This is asked once, whatever they answer.
+const DOCTOR_FIRST_ACTIVITY = "For later, once your doctor says it's okay: would you exercise standing up, sitting down, or in bed?";
+
 export function fixedQuestion(key, data) {
   switch (key) {
     case "name": return "What's your first name?";
@@ -32,7 +36,7 @@ export function fixedQuestion(key, data) {
       if (areas.length > 2) return "How bad is your pain overall, from 0 to 10?";
       return areas.length ? `How bad is the pain in your ${areas.join(" and ")}, from 0 to 10?` : "How bad is the pain, from 0 to 10?";
     }
-    case "activity": return data && data._about && data._about.askSeat ? SEAT_QUESTION : "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
+    case "activity": return data && data._about && data._about.askSeat ? SEAT_QUESTION : data && data.needs_clearance === true ? DOCTOR_FIRST_ACTIVITY : "How active are you these days: do you walk only short distances, do everyday walking and chores, exercise most weeks, or exercise hard? Or do you need to exercise sitting down?";
     case "clearance": return CHAT_SAFETY_QUESTION;
     case "risks": {
       const given = (data && data.risk_factors) || [];
@@ -172,7 +176,7 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
     replies.push(CHAT_DONE);
   } else {
     const reply = plainReply(answer.reply);
-    const useAi = reply && !answer.done && !asksAnswered && !askSeat;
+    const useAi = reply && !answer.done && !asksAnswered && !askSeat && !(left[0] === "activity" && after.needs_clearance === true);
     if (useAi) {
       replies.push(reply);
       nextAsks = asks.length ? asks : askedIn(reply);

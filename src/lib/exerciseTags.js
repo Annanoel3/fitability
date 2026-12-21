@@ -76,6 +76,8 @@ export const EQUIPMENT_LABELS = {
   cane_walker: "your cane or walker",
   wheelchair: "your wheelchair",
   stationary_bike: "an exercise bike",
+  treadmill: "a treadmill",
+  standing_frame: "your standing frame",
   arm_bike: "an arm bike",
   rowing_machine: "a rowing machine",
   elliptical: "an elliptical",
@@ -156,12 +158,14 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
   }
 
   if (options.forWorkout) {
+    // A standing frame holds the person up, so its owner gets these even when they cannot stand alone.
+    const inFrame = needs.includes("standing_frame");
     // Someone who exercises seated (in a chair or a wheelchair) gets seated workouts: nothing that
     // needs standing or a move onto a bed or a mat. People in bed are handled above.
-    if (ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
+    if (!inFrame && ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
         (ex.position === "Standing" || ex.position === "Lying down")) return false;
     // Uses a wheelchair and chose some standing: seated, or standing with a firm hold, easy ones only.
-    if (ctx.restriction.has("holding_on") && !ctx.restriction.has("cannot_stand") &&
+    if (!inFrame && ctx.restriction.has("holding_on") && !ctx.restriction.has("cannot_stand") &&
         (ex.position === "Lying down" || (ex.position === "Standing" && !isHeldStanding(ex)))) return false;
     const audience = audienceOf(ex);
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;

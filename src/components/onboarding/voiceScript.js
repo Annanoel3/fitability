@@ -223,6 +223,8 @@ const EQUIPMENT_WORDS = {
   cane_walker: ["cane", "walker", "walking stick", "crutch", "rollator"],
   wheelchair: ["wheelchair", "wheel chair"],
   stationary_bike: ["exercise bike", "stationary bike", "recumbent bike", "spin bike", "bike", "bicycle"],
+  treadmill: ["treadmill", "tread mill", "running machine", "walking pad"],
+  standing_frame: ["standing frame", "stander", "standing table"],
   arm_bike: ["arm bike", "hand cycle", "hand bike", "arm cycle", "arm ergometer"],
   rowing_machine: ["rowing machine", "rower"],
   elliptical: ["elliptical"],

@@ -70,7 +70,7 @@ const ZONES = [
 ];
 const EQUIPMENT = [
   'none', 'resistance_bands', 'dumbbells', 'mat', 'ball', 'medicine_ball', 'step', 'bench', 'cane_walker', 'wheelchair',
-  'stationary_bike', 'arm_bike', 'rowing_machine', 'elliptical', 'pull_up_bar', 'punching_bag', 'jump_rope', 'foam_roller', 'pool',
+  'stationary_bike', 'treadmill', 'standing_frame', 'arm_bike', 'rowing_machine', 'elliptical', 'pull_up_bar', 'punching_bag', 'jump_rope', 'foam_roller', 'pool',
 ];
 const ABILITIES = [
   { id: 'pushups', question: 'How many push-ups can you do in a row?', options: ['None', '1-5', '6-15', '16+'] },
@@ -163,7 +163,7 @@ FIELDS for "updates" (use EXACT strings and ids)
 - needs_clearance: "yes" only if a doctor told them to avoid exercise or they get chest pain, fainting or severe breathlessness with activity; otherwise "no" once they gave any answer to the safety question (what they did not name counts as no), or a doctor or therapist wants them to exercise. A heart condition, a pacemaker or recent surgery goes in risk_factors, not here.
 - self_reported_fitness: one of ${JSON.stringify(FITNESS)}; "out of shape" = "Just starting out". condition_severity: one of ${JSON.stringify(SEVERITY)}; fill it from how they describe their days when that is clear (for example "I walk around the house and garden fine but stairs hurt" = "A little", "I can't get through the day without help" = "Severely") and do not ask it then.
 - abilities: { questionId: EXACT option } for the "what they can do" questions their words clearly answer. You may choose the lowest option when they clearly cannot do that movement at all, and the top option when they clearly say that part of their body is fine, strong or normal. Never choose a middle option from a guess, and never fill one in from "I don't know". All question ids: ${ABILITIES.map((q) => q.id).join(', ')}.
-- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none. A gym, a home gym or "full gym" = ["dumbbells","bench","mat","resistance_bands"]. Light weights = "dumbbells". Things that are not on the list (a chair, wrist weights, a stress ball) go in notes, and equipment is ["none"] when they have nothing else. "Only" or "just" one thing answers the question.
+- equipment: ids from ${JSON.stringify(EQUIPMENT)}; ["none"] if they have none. A gym, a home gym or "full gym" = ["dumbbells","bench","mat","resistance_bands"]. Light weights = "dumbbells". A walking pad = "treadmill". A stander = "standing_frame". Things that are not on the list (a chair, wrist weights, a stress ball) go in notes, and equipment is ["none"] when they have nothing else. "Only" or "just" one thing answers the question.
 
 - asks (top level, not in updates): the keys from STILL NEEDED that your reply asks about (for example ["clearance", "risks"] or ["seated_trunk"]).
 

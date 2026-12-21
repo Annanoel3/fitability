@@ -110,7 +110,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Equipment required. Empty array = bodyweight only. Values: chair, wall, mat, dumbbells, resistance_bands, cane_walker, wheelchair, stationary_bike, arm_bike, rowing_machine, elliptical, step, bench, pool, pull_up_bar, medicine_ball, ball, punching_bag, foam_roller, jump_rope"
+      "description": "Equipment required. Empty array = bodyweight only. Values: chair, wall, mat, dumbbells, resistance_bands, cane_walker, wheelchair, stationary_bike, treadmill, standing_frame, arm_bike, rowing_machine, elliptical, step, bench, pool, pull_up_bar, medicine_ball, ball, punching_bag, foam_roller, jump_rope"
     },
     "restriction_tags": {
       "type": "array",
