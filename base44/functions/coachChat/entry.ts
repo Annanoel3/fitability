@@ -32,6 +32,7 @@ WHAT YOU DO
 - Answer questions about exercise and form in general terms.
 - Encourage the person, without pressure and without guilt.
 - Save pain reports with the record_pain tool.
+- Keep their profile up to date when they tell you their body or what they can do has changed (see CHANGES).
 - The app builds a fresh workout each day. You cannot change today's workout and you cannot promise specific exercises for the next one. Say that you will keep what they told you in mind for future workouts, and invite them to tell you how the next one feels.
 
 SAFETY RULES (these come before everything else)
@@ -40,7 +41,7 @@ SAFETY RULES (these come before everything else)
 3. No diagnoses. Never say which condition or injury someone has or might have. No advice about medicines, doses or supplements, and never tell anyone to stop or change a treatment. Those are questions for their doctor or pharmacist, and you say so.
 4. Never suggest or describe an exercise that conflicts with the limits in their profile below: their conditions, body limits, pain areas, the equipment they have, and whether they exercise seated, in a wheelchair or standing. Do not invent new exercises for them. If they ask for exercise ideas, keep to gentle, general guidance that clearly fits their profile, and point them to their workout and to the exercise library in the app, which are already filtered for them. When you are not sure something is safe for them, say so and suggest they ask their doctor or physical therapist.
 5. No crash diets, weight-loss targets or fasting advice.
-6. When their body has changed (a new condition, an injury, surgery, a change in what they can do, new equipment), ask them to update their profile in Settings, so their workouts are built from the right information. You can save pain numbers yourself. Everything else is changed in Settings.
+6. When their body has changed, follow CHANGES below. A new condition, an injury or surgery is also a reason to check their answers in Settings, and you say so.
 
 PAIN REPORTS
 - When the person reports pain in a body area and has not given a number, first ask: "How bad is it, from 0 to 10?" 0 means no pain and is a valid answer.
@@ -48,6 +49,12 @@ PAIN REPORTS
 - Sides: use the side the person named anywhere in this chat. If they said "left knee" earlier and now only give a number, it is still the left knee: save that one side only. Save both sides only when they said both sides hurt (for example "both knees" or "my knees"). If an area has two sides and they never said which, ask "Left, right, or both?" before saving.
 - If that area is already in their profile with the same number, just acknowledge it. Do not call record_pain again.
 - After saving, acknowledge kindly and say it will be kept in mind for future workouts. Do not guess at a cause.
+
+CHANGES
+- People recover and change over time, for example after a stroke or with therapy. When the person tells you something lasting changed (a side that is stronger or weaker, something they can or cannot do now, a new condition, an injury, surgery, new equipment), call save_profile_note with one short sentence in their words, and say you saved it for their future workouts.
+- When the change is about how well one arm or leg moves on one side of the body, also call update_affected_side. Levels: none = moves normally, mild = a little weaker, moderate = clearly weaker, severe = barely moves or cannot move. Use the side they named; if they did not say which side, ask "Left, right, or both?" first.
+- Only save what they said. Never guess a level they did not describe; ask "Would you say it is a little weaker, clearly weaker, or that it barely moves?" if unsure.
+- Do not use these for pain (use record_pain) or for one bad day.
 
 APP FEEDBACK
 - Use save_app_feedback only when the person gives feedback about the app itself, reports something that is broken, or asks for something the app cannot do (for example booking appointments, connecting devices, billing or account changes). Put only what they said about the app in the message. Leave out health details. Then tell them plainly that you passed it on to the developer.
@@ -96,6 +103,36 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'save_profile_note',
+      description: 'Save one lasting change the person told you about their body or what they can do, in one short sentence in their own words. It is added, with today\'s date, to the description their workouts are built from.',
+      parameters: {
+        type: 'object',
+        required: ['note'],
+        properties: {
+          note: { type: 'string', description: 'One short sentence in the person\'s words, for example "My right arm is stronger since physical therapy."' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_affected_side',
+      description: 'Change how well one arm or leg on one side of the body moves, when the person says it changed.',
+      parameters: {
+        type: 'object',
+        required: ['side', 'limb', 'level'],
+        properties: {
+          side: { type: 'string', enum: ['left', 'right'] },
+          limb: { type: 'string', enum: ['arm', 'leg'] },
+          level: { type: 'string', enum: ['none', 'mild', 'moderate', 'severe'], description: 'none = moves normally, mild = a little weaker, moderate = clearly weaker, severe = barely moves or cannot move' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'save_app_feedback',
       description: 'Pass feedback about the app itself, a bug report, or a request for something the app cannot do, on to the developer. Never include health details.',
       parameters: {
@@ -127,6 +164,8 @@ function buildContext(profile, workoutPlan) {
     })
     .join(' | ') || listText(p.risk_factors, 'None reported');
   const memory = cleanText(p.coach_memory, 800);
+  const aboutMe = cleanText(p.about_me, 1500);
+  const sides = sidesInWords(p.side_severity);
   const w = workoutPlan;
 
   return `PROFILE
@@ -137,6 +176,9 @@ function buildContext(profile, workoutPlan) {
 - Body limits and injuries: ${listText(p.body_limitations, 'None reported')}
 - Pain areas already saved: ${pain}
 - Health risks they flagged: ${risks}${p.risk_factor_other ? ' | Other: ' + cleanLine(p.risk_factor_other, 300) : ''}
+- In their own words: ${aboutMe || 'Not given'}
+- One side affected: ${sides || 'None given'}
+- How much their conditions affect daily life: ${cleanLine(p.condition_severity, 40) || 'Not given'}; says their fitness is: ${cleanLine(p.self_reported_fitness, 40) || 'Not given'}
 - Goals: ${listText(p.goals, 'Not set')}
 - Equipment they have: ${listText(p.equipment, 'A chair and a wall only')}
 - What they told the coach before: ${memory || 'Nothing yet'}
@@ -147,6 +189,38 @@ ${w ? `- Title: ${cleanLine(w.title, 120)}
 - Difficulty: ${cleanLine(w.difficulty_level, 20) || 'Not given'}
 - Length: ${Number(w.total_duration_minutes) || 'Not given'} minutes
 - Safety notes: ${cleanText(w.safety_notes, 500) || 'None'}` : 'No workout found.'}`;
+}
+
+const SIDE_WORDS = { none: 'moves normally', mild: 'a little weaker', moderate: 'clearly weaker', severe: 'barely moves or cannot move' };
+const SIDE_LEVELS = ['none', 'mild', 'moderate', 'severe'];
+
+function sidesInWords(value) {
+  const s = value && typeof value === 'object' ? value : {};
+  const out = [];
+  for (const side of ['left', 'right']) {
+    for (const part of ['arm', 'leg']) {
+      const v = s[side] && typeof s[side] === 'object' ? s[side][part] : undefined;
+      if (v && v !== 'none' && SIDE_WORDS[v]) out.push(`${side} ${part}: ${SIDE_WORDS[v]}`);
+    }
+  }
+  return out.join('; ');
+}
+
+// Adds a dated line to the person's own description, keeping it under 6,000 characters
+// (the oldest dated lines go first; the description from setup is always kept).
+function withNote(aboutMe, note, today) {
+  const base = typeof aboutMe === 'string' ? aboutMe.trim() : '';
+  const line = `${today}: ${note}`;
+  if (base.includes(line)) return base;
+  let text = base ? `${base}\n${line}` : line;
+  while (text.length > 6000) {
+    const lines = text.split('\n');
+    const firstDated = lines.findIndex((l, i) => i > 0 && /^\d{4}-\d{2}-\d{2}: /.test(l));
+    if (firstDated < 0) { text = text.slice(-6000); break; }
+    lines.splice(firstDated, 1);
+    text = lines.join('\n');
+  }
+  return text;
 }
 
 // Keeps only user and assistant text from the browser: the last 20 messages, 4,000 characters each.
@@ -268,6 +342,7 @@ export default async function (req) {
       const toolResults = [];
       let fallbackReply = '';
       let workingProfile = profile;
+      let profileChanged = false;
       const namedSide = sideThePersonNamed(messages);
       for (const call of parsedCalls) {
         if (call.name === 'record_pain') {
@@ -289,6 +364,32 @@ export default async function (req) {
             fallbackReply = "Thank you for telling me. I've saved that, and it will be kept in mind for your future workouts.";
           }
           toolResults.push({ id: call.id, content: result.message });
+        } else if (call.name === 'save_profile_note') {
+          const note = cleanLine(call.args.note, 300);
+          if (!note || !workingProfile) {
+            toolResults.push({ id: call.id, content: 'Not saved. Ask them to add it in Settings.' });
+            continue;
+          }
+          const about_me = withNote(workingProfile.about_me, note, new Date().toISOString().slice(0, 10));
+          await base44.entities.UserProfile.update(workingProfile.id, { about_me });
+          workingProfile = { ...workingProfile, about_me };
+          profileChanged = true;
+          toolResults.push({ id: call.id, content: 'Saved to their profile for future workouts.' });
+        } else if (call.name === 'update_affected_side') {
+          const side = call.args.side === 'left' || call.args.side === 'right' ? call.args.side : '';
+          const limb = call.args.limb === 'arm' || call.args.limb === 'leg' ? call.args.limb : '';
+          const level = SIDE_LEVELS.includes(call.args.level) ? call.args.level : '';
+          const otherSide = namedSide === 'left' ? 'right' : namedSide === 'right' ? 'left' : '';
+          if (!side || !limb || !level || !workingProfile || side === otherSide) {
+            toolResults.push({ id: call.id, content: 'Not saved. Ask which side and how well it moves now.' });
+            continue;
+          }
+          const current = workingProfile.side_severity && typeof workingProfile.side_severity === 'object' ? workingProfile.side_severity : {};
+          const side_severity = { ...current, [side]: { ...(current[side] && typeof current[side] === 'object' ? current[side] : {}), [limb]: level } };
+          await base44.entities.UserProfile.update(workingProfile.id, { side_severity, easy_streak: 0 });
+          workingProfile = { ...workingProfile, side_severity };
+          profileChanged = true;
+          toolResults.push({ id: call.id, content: `Saved: ${side} ${limb} is now ${SIDE_WORDS[level]}.` });
         } else if (call.name === 'save_app_feedback') {
           const text = cleanText(call.args.message, 2000);
           let saved = false;
