@@ -7,6 +7,8 @@ export const LIMIT_MESSAGE = "You have reached today's limit for this feature. I
 export const DAILY_LIMITS = {
   openaiChat: 40,
   coachChat: 60,
+  // The setup conversation: one call per message the person sends while setting up.
+  setupChat: 150,
   openaiTTS: 400,
   // Voice commands send one short clip every few seconds while listening, so a voice-led
   // workout can use several hundred. 1500 is about an hour of listening a day.
