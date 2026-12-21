@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { isSpeechSupported, captureAnswer, stopCapture, isSpeechServiceError, SPEECH_SERVICE_PROBLEM } from "@/lib/speechEngine";
 import { Mic, Keyboard } from "lucide-react";
 import { withTimeout } from "@/components/onboarding/onboardingData";
-import { forSpeech } from "@/components/onboarding/voiceScript";
+import { forSpeech, parseCommand } from "@/components/onboarding/voiceScript";
 import { runVoiceStep, VOICE_LINES } from "@/components/onboarding/voiceEngine";
 import { vibrate } from "@/lib/workoutSignals";
 import { startThinkingSound } from "@/lib/thinkingSound";
@@ -86,6 +86,7 @@ export default function VoiceOnboarding({
   const tokenRef = useRef(0);
   const speakIdRef = useRef(0);
   const pauseResolveRef = useRef(null);
+  const saveTriesRef = useRef(0);
   const introSpokenRef = useRef(false);
   const directionRef = useRef("forward");
   const holdTimerRef = useRef(null);
@@ -196,7 +197,8 @@ export default function VoiceOnboarding({
     if (resolve) resolve(result);
   }, []);
 
-  // Stops and waits for a tap. Resolves "retry", "skip", "type" or "cancelled".
+  // Stops and waits for "try again", "skip" or "type", said out loud or by its button (nobody in
+  // talking mode is ever told to tap; owner's request, Dec 21, 2026). Resolves "retry", "skip", "type" or "cancelled".
   const pause = (message, kind, token) =>
     new Promise((resolve) => {
       if (!alive(token)) {
@@ -207,6 +209,23 @@ export default function VoiceOnboarding({
       setSpoken(message);
       setPaused({ message, kind });
       setPhase("paused");
+      const waiting = () => alive(token) && pauseResolveRef.current === resolve;
+      (async () => {
+        for (let i = 0; i < 10 && waiting(); i++) {
+          listenChime();
+          let words = "";
+          try {
+            words = await captureAnswer(30000, { minMs: 600, pauseMs: 1400 });
+          } catch {
+            await new Promise((r) => setTimeout(r, 15000)); // the speech service is down: wait, then listen again
+          }
+          if (!waiting()) return;
+          if (!words) continue;
+          const command = parseCommand(words);
+          resolvePause(command === "type" ? "type" : command === "skip" && kind !== "save" ? "skip" : "retry");
+          return;
+        }
+      })();
     });
 
   /* ───────────── one step ───────────── */
@@ -282,7 +301,7 @@ export default function VoiceOnboarding({
       console.error("Voice onboarding stopped:", e);
       if (!alive(token)) return;
       const result = await pause(
-        "Something went wrong with the voice questions. Tap anywhere on the screen to try again.",
+        "Something went wrong with the voice questions. When you are ready, say “try again”.",
         "question",
         token
       );
@@ -298,15 +317,23 @@ export default function VoiceOnboarding({
     };
   }, [voiceMode, stepKey, supported, runNonce]);
 
-  // A failed save is spoken too, and one tap anywhere tries again.
+  // A failed save is spoken too, and the app tries again by itself a few times.
   useEffect(() => {
     if (!voiceMode || !supported || !saveError) return undefined;
     const token = tokenRef.current;
     let cancelled = false;
     (async () => {
-      await say(saveError.replace("tap Try again", "tap anywhere on the screen to try again"), token);
+      saveTriesRef.current += 1;
+      if (saveTriesRef.current <= 3) {
+        await say("Your answers could not be saved just now. They are kept on this phone. I will try again by myself in a moment.", token);
+        await new Promise((r) => setTimeout(r, 12000));
+        if (!cancelled && alive(token)) propsRef.current.onRetrySave();
+        return;
+      }
+      const line = "Your answers still could not be saved. They are kept on this phone. Check your internet connection, then say “try again”.";
+      await say(line, token);
       if (cancelled || !alive(token)) return;
-      const result = await pause("Your answers could not be saved yet. Tap anywhere on the screen to try again.", "save", token);
+      const result = await pause(line, "save", token);
       if (result === "retry" && !cancelled) propsRef.current.onRetrySave();
     })();
     return () => { cancelled = true; };
@@ -472,7 +499,7 @@ export default function VoiceOnboarding({
             {heard && <p className="text-sm text-foreground">You said: “{heard}”</p>}
             {soundProblem && (
               <p role="alert" className="text-sm font-medium text-destructive">
-                The voice could not play. Each question is shown here as text. Check that your sound is on, or tap “Switch to typing”.
+                The voice could not play. Each question is shown here as text. Check that your sound is on, or use Switch to typing.
               </p>
             )}
           </section>
@@ -510,7 +537,7 @@ export default function VoiceOnboarding({
               >
                 <span className="text-xl font-bold text-foreground">Paused</span>
                 <span className="mt-3 text-base text-foreground">{paused.message}</span>
-                <span className="mt-4 text-base font-semibold text-primary">Tap here to try again</span>
+                <span className="mt-4 text-base font-semibold text-primary">Say “try again”</span>
               </button>
               {paused.kind !== "save" && (
                 <div className="p-4 grid grid-cols-2 gap-3 border-t border-border">

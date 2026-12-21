@@ -7,7 +7,7 @@
 //   say(text)                -> speaks the line and shows the same words on screen
 //   hear(maxMs, pauseMs)     -> listens until the person stops talking; resolves with what was heard, or "" for nothing
 //   askAi(prompt, schema, timeoutMs) -> one openaiChat call; resolves with the object, or null if it failed
-//   pause(message, kind)     -> stops and waits for a tap; resolves "retry" | "skip" | "type" | "cancelled"
+//   pause(message, kind)     -> stops and waits for "try again", "skip" or "type" (said, or its button); resolves "retry" | "skip" | "type" | "cancelled"
 //   getData()                -> the newest form data
 //   onChange(updates)        -> writes answers into the form
 //   show({ shown, hint, heard }) -> what to show next to the question (choices, a hint, what was heard)
@@ -27,7 +27,7 @@ export const VOICE_LINES = {
   notUnderstoodOffer:
     "I still could not understand the answer. Say “skip” to leave this question, say “type” to answer on the screen instead, or say your answer again.",
   stoppedListening:
-    "I did not hear anything, so I stopped listening. Tap anywhere on the screen to try this question again. " +
+    "I still did not hear anything. When you are ready, say “try again”. You can also say “skip” to leave this question, or “type” to use the keyboard. " +
     "If this keeps happening, check that the app is allowed to use the microphone.",
   yesOrNo: "Say “yes” to keep it, or “no” to change it.",
   skipped: "Okay, skipped.",

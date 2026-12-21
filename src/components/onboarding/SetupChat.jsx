@@ -44,15 +44,22 @@ const NETWORK_PROBLEM = "I couldn't reach the server. Check your internet connec
 // The AI behind the chat and the voice answers is down (it answered with an error, for example when
 // the OpenAI credit has run out). The step-by-step screens need neither, so people are sent there.
 const CHAT_DOWN = "The setup chat isn't working right now. Tap Answer step by step instead, at the bottom of the screen, or try again in a little while.";
-const SPEECH_SERVICE_PROBLEM =
-  "Voice answers aren't working right now. It's not you or your microphone. Tap Answer step by step instead, at the bottom of the screen, or try again in a little while.";
-const ASK_DOWN = "Voice answers aren't working right now. It's not you or your microphone. Tap Type to carry on.";
+// Talking mode never tells anyone to tap: someone who cannot see the screen could not follow it
+// (owner's request, Dec 21, 2026). It says what happened, then tries again by itself.
+const VOICE_DOWN = "Voice answers aren't working right now. It's not you or your microphone. I'll try again by myself in a moment.";
+const VOICE_CHAT_DOWN = "I'm having trouble working on your answer. It's not you. I'll try again by myself in a moment.";
+const VOICE_OFFLINE = "I can't reach the internet right now. I'll try again by myself in a moment.";
+const VOICE_LIMIT = "The setup chat has reached its limit for today. Your answers are saved. Open the app again tomorrow and we'll carry on from here.";
+const VOICE_GAVE_UP = "It's still not working, so I'll stop for now. Your answers are saved. Open the app again a little later and we'll carry on from here.";
+const VOICE_CRISIS = "Take all the time you need. When you want to carry on with the setup, say go on.";
+const ASK_DOWN = "Voice answers aren't working right now. It's not you or your microphone. I'll try again by myself in a moment. You can also type.";
+const ASK_STOPPED = "I'll stop asking for now. Open the app again when you're ready.";
 const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
 const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
 export const ASK_TALK_OR_TYPE =
   "Hi, welcome to FitAbility. I can set up your workouts by talking with you, or you can type your answers. Would you like to talk or type? Say talk or type.";
 const HOW_TO_TALK = "After each question you'll hear a beep. Just talk, and stop when you're done. You'll hear a soft sound while I work on your answer.";
-const NOT_HEARD = "I couldn't hear you. Tap Go on to try again, or switch to typing.";
+const NOT_HEARD = "I still can't hear you, so I'll stop listening for now. Your answers are saved. Check that the app is allowed to use the microphone, then open it again and we'll carry on from here.";
 const ASK_AGAIN = "Sorry, I didn't catch that. Say talk to answer by voice, or type to use the keyboard.";
 // "talk", "type" or "" from what was said.
 export function readTalkOrType(text) {
@@ -182,7 +189,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const [askVoice, setAskVoice] = useState(() => supported && !readVoiceChoice());
   const [askState, setAskState] = useState(""); // "" | "speaking" | "listening" | "thinking" while asking out loud
   const [listening, setListening] = useState(false);
-  const [voicePaused, setVoicePaused] = useState(""); // a message; the voice waits for a tap
+  const [voicePaused, setVoicePaused] = useState(""); // a message; the questions wait (see pauseVoice)
   const [soundProblem, setSoundProblem] = useState(false);
   const [turn, setTurn] = useState(0); // starts the voice for the newest message
   const [, setDataVersion] = useState(0);
@@ -195,6 +202,8 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   const busyRef = useRef(false);
   const failedTextRef = useRef("");
   const howToTalkSaidRef = useRef(false);
+  const pauseKindRef = useRef(""); // "retry" (tries again by itself), "crisis" (waits for "go on") or "stop"
+  const retriesRef = useRef(0);
   const speechDownRef = useRef(false); // the last recording could not be turned into words
   const listEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -220,6 +229,11 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
   useEffect(() => { if (onVoiceModeChange) onVoiceModeChange(voice); }, [voice]);
   useEffect(() => { listEndRef.current?.scrollIntoView({ block: "end" }); }, [messages, thinking, complete]);
   useEffect(() => { if (askVoice) promptYesRef.current?.focus(); }, [askVoice]);
+
+  const pauseVoice = (message, kind) => {
+    pauseKindRef.current = kind;
+    setVoicePaused(message);
+  };
 
   const setMessageList = (next) => {
     const kept = next.slice(-60);
@@ -260,10 +274,11 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       if (answer.redFlag) {
         replies.push(String(answer.reply || ""));
         setMessageList([...withMine, ...replies.filter(Boolean).map((content) => ({ role: "assistant", content }))]);
-        // A crisis waits for a tap in voice setup. The emergency check is a gentle question, and setup carries on.
-        if (answer.redFlag === "crisis" && voiceRef.current) setVoicePaused("When you are ready, tap Go on to carry on with the setup.");
+        // A crisis waits for "go on" in voice setup. The emergency check is a gentle question, and setup carries on.
+        if (answer.redFlag === "crisis" && voiceRef.current) pauseVoice(VOICE_CRISIS, "crisis");
         return;
       }
+      retriesRef.current = 0;
       const value = readChatUpdates(answer.updates);
       const current = getData() || {};
       // The answer to the open question is kept whole as their own words; later, only longer messages.
@@ -325,12 +340,15 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       failedTextRef.current = text;
       if (status === 429) {
         setLimitReached(true);
-        setProblem(LIMIT_PROBLEM);
+        if (!voiceRef.current) setProblem(LIMIT_PROBLEM);
       } else {
-        setProblem(status >= 500 ? CHAT_DOWN : NETWORK_PROBLEM);
+        if (!voiceRef.current) setProblem(status >= 500 ? CHAT_DOWN : NETWORK_PROBLEM);
         if (!voiceRef.current) setInput(text);
       }
-      if (voiceRef.current) setVoicePaused(status === 429 ? LIMIT_PROBLEM : status >= 500 ? CHAT_DOWN : NETWORK_PROBLEM);
+      if (voiceRef.current) {
+        if (status === 429) pauseVoice(VOICE_LIMIT, "stop");
+        else pauseVoice(status >= 500 ? VOICE_CHAT_DOWN : VOICE_OFFLINE, "retry");
+      }
     } finally {
       busyRef.current = false;
       if (mountedRef.current) {
@@ -412,21 +430,20 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     if (!alive(token)) return;
     const openQuestion = last && last.content.includes(CHAT_OPEN_QUESTION);
     let heard = "";
-    for (let tries = 0; tries < 2 && !heard; tries++) {
+    for (let tries = 0; tries < 5 && !heard; tries++) {
       heard = await hear(openQuestion ? 90000 : done ? 20000 : 45000, openQuestion ? 3000 : 2500, token);
       if (!alive(token)) return;
       if (speechDownRef.current) {
         // They were heard; the words could not be written down. Say so instead of asking again.
-        await speak(SPEECH_SERVICE_PROBLEM, token);
-        if (alive(token)) setVoicePaused(SPEECH_SERVICE_PROBLEM);
+        pauseVoice(VOICE_DOWN, "retry");
         return;
       }
       if (!heard && tries === 0) await speak("Sorry, I didn't catch that. Please say it again.", token);
+      if (!heard && tries === 1) await speak("I still can't hear you. I'll keep listening. You can also say type to use the keyboard.", token);
     }
     if (!alive(token)) return;
     if (!heard) {
-      await speak(NOT_HEARD, token);
-      if (alive(token)) setVoicePaused(NOT_HEARD);
+      pauseVoice(NOT_HEARD, "stop");
       return;
     }
     if (parseCommand(heard) === "type") { switchToTyping(); return; }
@@ -448,6 +465,44 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       try { stopCapture(); } catch { /* nothing was recording */ }
     };
   }, [voice, askVoice, turn, voicePaused, saving]);
+
+  // While the questions wait: say why, then carry on without anyone having to tap.
+  useEffect(() => {
+    if (!voice || !voicePaused) return undefined;
+    const token = ++tokenRef.current;
+    const kind = pauseKindRef.current;
+    (async () => {
+      if (kind === "crisis") {
+        const last = messagesRef.current[messagesRef.current.length - 1];
+        await speak(`${last && last.role === "assistant" ? last.content : ""} ${voicePaused}`, token);
+        for (let i = 0; i < 20 && alive(token); i++) {
+          const words = await hear(45000, 1800, token);
+          if (!alive(token)) return;
+          if (speechDownRef.current) { await new Promise((r) => setTimeout(r, 15000)); continue; }
+          if (!words) continue;
+          if (parseCommand(words) === "type") { switchToTyping(); return; }
+          if (/^\W*(ok(ay)?|yes|yeah)?\W*(please )?(go on|carry on|continue|keep going|i'?m ready|ready)\b/i.test(words)) { goOn(); return; }
+          // Anything else they say is answered, not skipped over.
+          send(words);
+          setVoicePaused("");
+          return;
+        }
+        return;
+      }
+      await speak(voicePaused, token);
+      if (kind !== "retry" || !alive(token)) return;
+      await new Promise((r) => setTimeout(r, 12000));
+      if (!alive(token)) return;
+      retriesRef.current += 1;
+      if (retriesRef.current > 4) pauseVoice(VOICE_GAVE_UP, "stop");
+      else goOn();
+    })();
+    return () => {
+      if (tokenRef.current === token) tokenRef.current += 1;
+      stopDeviceVoice();
+      try { stopCapture(); } catch { /* nothing was recording */ }
+    };
+  }, [voice, voicePaused]);
 
   // The soft "still working on it" sound, from the moment they stop talking until the next line.
   const working = (voice && thinking) || (askVoice && askState === "thinking");
@@ -486,9 +541,11 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
     const token = ++askTokenRef.current;
     const live = () => mountedRef.current && askTokenRef.current === token;
     (async () => {
-      for (let tries = 0; tries < 2 && live(); tries++) {
+      let down = false;
+      for (let tries = 0; tries < 5 && live(); tries++) {
         setAskState("speaking");
-        await speakText(forSpeech(tries === 0 ? ASK_TALK_OR_TYPE : ASK_AGAIN));
+        await speakText(forSpeech(tries === 0 || down ? ASK_TALK_OR_TYPE : ASK_AGAIN));
+        down = false;
         if (!live()) return;
         setAskState("listening");
         listenChime();
@@ -506,7 +563,9 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
             if (!live()) return;
             setAskState("down");
             await speakText(forSpeech(ASK_DOWN));
-            return;
+            await new Promise((r) => setTimeout(r, 12000));
+            down = true;
+            continue;
           }
         }
         if (!live()) return;
@@ -514,7 +573,9 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
         if (choice === "talk") { startVoice(); return; }
         if (choice === "type") { switchToTyping(); return; }
       }
-      if (live()) setAskState("");
+      if (!live()) return;
+      setAskState("");
+      await speakText(forSpeech(ASK_STOPPED));
     })();
     return () => {
       if (askTokenRef.current === token) askTokenRef.current += 1;
@@ -653,7 +714,7 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
           {problem && <p role="alert" className="text-sm font-medium text-destructive">{problem}</p>}
           {soundProblem && voice && (
             <p role="alert" className="text-sm font-medium text-destructive">
-              The voice could not play. Each question is shown as text. Check that your sound is on, or tap Switch to typing.
+              The voice could not play. Each question is shown as text. Check that your sound is on, or use Switch to typing.
             </p>
           )}
           {voice ? (
