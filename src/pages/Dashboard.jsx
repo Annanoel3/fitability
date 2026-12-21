@@ -11,6 +11,8 @@ import StaleWorkoutCard from "@/components/dashboard/StaleWorkoutCard.jsx";
 import TodayWorkoutCard from "@/components/dashboard/TodayWorkoutCard";
 import ArchivedWorkouts from "@/components/dashboard/ArchivedWorkouts";
 import { todayLocal } from "@/components/shared/dates";
+import { useAuth } from "@/lib/AuthContext";
+import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
 import { announce } from "@/components/shared/announce";
 import { buildContext, selectPools, buildWithoutAi, buildAiRequest, buildFromAiAnswer } from "@/lib/workoutBuilder";
 
@@ -41,6 +43,7 @@ function isFirstDay(profile) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [workouts, setWorkouts] = useState([]);
@@ -293,6 +296,8 @@ export default function Dashboard() {
           {hasTodaysWorkout ? "Your workout is ready." : "Check in, then choose today's workout."}
         </p>
       </div>
+
+      <SaveProgressNudge user={user} />
 
       {emergency && <EmergencyBanner onDismiss={() => setEmergency(false)} />}
 

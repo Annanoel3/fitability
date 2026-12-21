@@ -20,6 +20,7 @@ import { announce as announceToScreenReader } from "@/components/shared/announce
 import WorkoutAudioModal from "@/components/workout/WorkoutAudioModal";
 import WorkoutStartScreen from "@/components/workout/WorkoutStartScreen";
 import WorkoutFeedbackScreen from "@/components/workout/WorkoutFeedbackScreen";
+import { noteWorkoutFinished } from "@/components/account/SaveProgressPrompt";
 import WorkoutDoneScreen from "@/components/workout/WorkoutDoneScreen";
 import WorkoutFinishBar from "@/components/workout/WorkoutFinishBar";
 import WorkoutNotice from "@/components/workout/WorkoutNotice";
@@ -463,6 +464,7 @@ export default function WorkoutPage() {
     finishGuardRef.current = false;
     if (!mountedRef.current) return;
     try { if (progressKey) localStorage.removeItem(progressKey); } catch { /* ignore */ }
+    noteWorkoutFinished(); // the save-your-progress pop-up can now come, once they leave the workout
     setFinalCounts(counts);
     setFinishing(false);
     setLastCommand(null);
