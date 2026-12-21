@@ -48,7 +48,7 @@ const FAMILIES = [
   ["leg extension", /\b(leg|knee) extensions?\b/],
   ["arm raise", /\barm raises?\b/],
   ["shoulder roll", /\bshoulder (rolls?|shrugs?|circles?)\b/],
-  ["trunk rotation", /\b(trunk rotations?|seated twists?|torso twists?)\b/],
+  ["trunk rotation", /\b(trunk rotations?|seated (side )?twists?|torso twists?)\b/],
   ["push-up", /\bpush[- ]?ups?\b/],
   ["squat", /\bsquats?\b/],
   ["plank", /\bplanks?\b/],
