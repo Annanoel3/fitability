@@ -218,8 +218,8 @@ export default function ExerciseLibrary() {
         onOpenChange={(isOpen) => { if (!isOpen && !removing) setConfirmRemove(null); }}
         title={confirmRemove?.is_custom ? "Delete this exercise?" : "Hide this exercise?"}
         description={confirmRemove?.is_custom
-          ? "\"" + (confirmRemove?.name || "") + "\" will be deleted for good."
-          : "\"" + (confirmRemove?.name || "") + "\" will no longer show in your library or be used in your workouts."}
+          ? "\"" + shownName(confirmRemove?.name || "") + "\" will be deleted for good."
+          : "\"" + shownName(confirmRemove?.name || "") + "\" will no longer show in your library or be used in your workouts."}
         confirmLabel={confirmRemove?.is_custom ? "Yes, delete it" : "Yes, hide it"}
         cancelLabel="No, keep it"
         onConfirm={removeExercise}
