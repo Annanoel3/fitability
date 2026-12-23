@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import CheckInCard from "@/components/dashboard/CheckInCard";
 import StreakCard from "@/components/dashboard/StreakCard";
@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
 import { announce } from "@/components/shared/announce";
 import { buildContext, selectPools, buildWithoutAi, buildAiRequest, buildFromAiAnswer } from "@/lib/workoutBuilder";
+import { FIRST_WORKOUT_PREFS, clearTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 
 // Workouts are put together in src/lib/workoutBuilder.js. Only exercises from the checked
 // library are used; the AI chooses among them and sets the amounts.
@@ -48,6 +49,9 @@ function isFirstDay(profile) {
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // The check-in from the end of setup, which asks Home to build the first workout. Read once.
+  const firstWorkoutRef = useRef(location.state?.firstWorkout || null);
   const [profile, setProfile] = useState(null);
   const [workouts, setWorkouts] = useState([]);
   const [todayCheckin, setTodayCheckin] = useState(null);
@@ -166,9 +170,10 @@ export default function Dashboard() {
     handleGenerateWorkout(todayCheckin, preferences);
   };
 
-  const handleGenerateWorkout = async (checkin, preferences = {}) => {
+  const handleGenerateWorkout = async (checkin, preferences = {}, opts = {}) => {
     if (generatingRef.current || !profile) return;
     if (needsDoctorFirst) return;
+    const isFirst = opts.first === true;
     generatingRef.current = true;
     setGenerating(true);
     setGenerateError("");
@@ -236,10 +241,15 @@ export default function Dashboard() {
       const updated = await base44.entities.WorkoutPlan.filter({ archived: false }, "-date", 30).catch(() => null);
       if (mountedRef.current && updated) setWorkouts(updated);
       announce("Your workout is ready.");
-      if (mountedRef.current && pageVisibleRef.current && !startedDuringTour) {
+      // The first workout starts while the tour may be opening, so it checks for a running tour
+      // when it is ready: with the tour on screen it waits on Home; otherwise it opens.
+      const tourRunningNow = !!window.fitabilityTourStep && window.fitabilityTourStep !== "done";
+      if (mountedRef.current && pageVisibleRef.current && !startedDuringTour && !(isFirst && tourRunningNow)) {
         navigate("/workout", { state: { workout: { ...created, workout_data: JSON.stringify(workout) } } });
       }
     } catch (e) {
+      // No first workout: the tour keeps its own "Make a workout" stop.
+      if (isFirst) clearTourSkipsWorkout(profile.id);
       if (mountedRef.current) {
         setGenerateError(e?.plain || "Your workout could not be made. Check your internet connection and try again.");
       }
