@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Bot, BookOpen, TrendingUp, ArrowRight, ArrowLeft, ArrowDown, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { tourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 
 // Shared tour styles, injected once
 const ANIM_STYLE = `
@@ -542,6 +543,14 @@ const STEP_PAGE = {
   progress_log: "/progress", home_end: "/",
 };
 
+// The stops for this person. When the end of setup already made their first workout (or showed
+// the safety banner after a "Severe pain" check-in), the tour leaves out its "Make a workout"
+// stop so they never make one twice. A step outside the list falls back to the full list.
+function stopsAround(profileId, step) {
+  const stops = tourSkipsWorkout(profileId) ? STOPS.filter((s) => s !== "workout") : STOPS;
+  return stops.includes(stopOf(step)) ? stops : STOPS;
+}
+
 // Short in-between steps belong to the step they came from.
 function stopOf(step) {
   if (step === "workout_picking" || step === "workout_generated") return "workout";
@@ -562,6 +571,7 @@ function readResumeStop(profileId) {
     if (!saved || !profileId || saved.pid !== profileId) return "welcome";
     if (Date.now() - (saved.at || 0) > RESUME_DAYS * 24 * 60 * 60 * 1000) return "welcome";
     const stop = stopOf(saved.step);
+    if (stop === "workout" && tourSkipsWorkout(profileId)) return "coach";
     return STOPS.includes(stop) ? stop : "welcome";
   } catch {
     return "welcome";
@@ -687,9 +697,10 @@ export default function OnboardingTour({ profile, onComplete }) {
   // Back: one step earlier, on the page that step belongs to.
   const goBack = useCallback(() => {
     if (endedRef.current) return;
-    const i = STOPS.indexOf(stopOf(tourStepRef.current));
+    const stops = stopsAround(profileIdRef.current, tourStepRef.current);
+    const i = stops.indexOf(stopOf(tourStepRef.current));
     if (i <= 0) return;
-    const prev = STOPS[i - 1];
+    const prev = stops[i - 1];
     clearTimers();
     goTo(STEP_PAGE[prev]);
     showStep(prev);
@@ -698,9 +709,10 @@ export default function OnboardingTour({ profile, onComplete }) {
   // Next: only on steps that just tell something, or on a step they already did.
   const goNext = useCallback(() => {
     const cur = tourStepRef.current;
-    const i = STOPS.indexOf(stopOf(cur));
-    if (cur === "home_end" || i < 0 || i >= STOPS.length - 1) { endTour(); return; }
-    advance(STOPS[i + 1]);
+    const stops = stopsAround(profileIdRef.current, cur);
+    const i = stops.indexOf(stopOf(cur));
+    if (cur === "home_end" || i < 0 || i >= stops.length - 1) { endTour(); return; }
+    advance(stops[i + 1]);
   }, [advance, endTour]);
 
   // Start: tell the other pages the tour is on. Leaving without finishing unlocks them again.
