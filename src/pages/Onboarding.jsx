@@ -17,6 +17,8 @@ import StepEquipment from "@/components/onboarding/StepEquipment";
 import VoiceOnboarding from "@/components/onboarding/VoiceOnboarding";
 import StepAboutYou from "@/components/onboarding/StepAboutYou";
 import SetupChat from "@/components/onboarding/SetupChat";
+import CheckInCard from "@/components/dashboard/CheckInCard";
+import { markTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 import { buildAboutRequest, readAboutAnswer, applyAbout } from "@/components/onboarding/aboutYou";
 import {
   STEP_KEYS,
@@ -79,6 +81,8 @@ export default function Onboarding() {
   const [confirmStartOver, setConfirmStartOver] = useState(false);
   const [startOverError, setStartOverError] = useState("");
   const [busy, setBusy] = useState(""); // "" | "next" | "save" | "startover"
+  // After first-time setup is saved: the check-in that makes the person's first workout.
+  const [firstWorkout, setFirstWorkout] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
   const [spokenHint, setSpokenHint] = useState(""); // read out when Continue is tapped too early
@@ -414,6 +418,7 @@ export default function Onboarding() {
       if (mountedRef.current) setNotice("This is taking longer than usual. Please keep the app open.");
     }, 15000);
     const mode = editModeRef.current;
+    let savedPayload = null;
     try {
       if (mode !== "goals") await runDetection(false);
       await enqueue(() => {
@@ -427,11 +432,18 @@ export default function Onboarding() {
           : buildFinalProfile(current);
         // The tour does not speak its cards, so it is not started for people who used voice onboarding.
         if (!mode && voiceModeRef.current) payload.onboarding_tour_completed = true;
+        savedPayload = payload;
         return writeProfile(payload);
       });
       dirtyRef.current = false;
       clearDraft(userId);
-      navigate(mode ? "/settings" : "/");
+      // First-time setup ends by making the first workout, unless the person must talk to a
+      // doctor first (Home then shows that message and offers no workouts).
+      if (!mode && savedPayload && savedPayload.needs_clearance !== true) {
+        if (mountedRef.current) setFirstWorkout(true);
+      } else {
+        navigate(mode ? "/settings" : "/");
+      }
     } catch (e) {
       console.error("Onboarding save failed:", e);
       finishingRef.current = false;
