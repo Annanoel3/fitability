@@ -260,6 +260,21 @@ export default function Dashboard() {
     }
   };
 
+  // The end of setup sent today's check-in: build the first workout from it, once.
+  useEffect(() => {
+    const req = firstWorkoutRef.current;
+    if (!req || loading || !profile) return;
+    firstWorkoutRef.current = null;
+    // Clear it from the page's history, so a reload or Back never builds it again.
+    navigate(location.pathname, { replace: true, state: null });
+    setTodayCheckin((prev) => prev || req);
+    if (req.mood === "Severe pain") { setEmergency(true); return; }
+    if (needsDoctorFirst) { clearTourSkipsWorkout(profile.id); return; }
+    if (workouts.some((w) => w.date === todayLocal())) return;
+    handleGenerateWorkout(req, FIRST_WORKOUT_PREFS, { first: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, profile]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-live="polite">
