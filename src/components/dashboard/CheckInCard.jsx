@@ -42,7 +42,8 @@ function ChoiceButton({ selected, onClick, icon: Icon, label }) {
   );
 }
 
-export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorkoutClick }) {
+// title and buttonLabel let the end of setup reuse this card for the first workout.
+export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorkoutClick, title, buttonLabel }) {
   const [mood, setMood] = useState(null);
   const [energy, setEnergy] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -73,7 +74,7 @@ export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorko
   return (
     <section aria-labelledby="checkin-heading" className="bg-card rounded-2xl border border-border p-6 space-y-6">
       <div>
-        <h2 id="checkin-heading" className="font-heading font-bold text-lg text-foreground">How are you feeling today?</h2>
+        <h2 id="checkin-heading" className="font-heading font-bold text-lg text-foreground">{title || "How are you feeling today?"}</h2>
         <p className="text-sm text-muted-foreground mt-1">Your workout is built around how you feel right now.</p>
       </div>
 
@@ -118,7 +119,7 @@ export default function CheckInCard({ onCheckInComplete, tourActive, onTourWorko
           className="w-full h-12 gap-2"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {saving ? "Saving your check-in…" : "Make a workout"}
+          {saving ? "Saving your check-in…" : (buttonLabel || "Make a workout")}
         </Button>
         {!tourActive && !ready && (
           <p id="checkin-hint" className="sr-only">
