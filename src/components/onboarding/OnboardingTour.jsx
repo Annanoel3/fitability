@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Bot, BookOpen, TrendingUp, ArrowRight, ArrowLeft, ArrowDown, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { tourSkipsWorkout } from "@/components/onboarding/firstWorkout";
+import { tourSkipsWorkout, clearTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 
 // Shared tour styles, injected once
 const ANIM_STYLE = `
@@ -692,6 +692,8 @@ export default function OnboardingTour({ profile, onComplete }) {
       console.error("Closing the tour failed:", e);
     }
     saveTourDone(profileIdRef.current);
+    // A tour taken again later from Settings shows its "Make a workout" stop again.
+    clearTourSkipsWorkout(profileIdRef.current);
   }, [clearTimers]);
 
   // Back: one step earlier, on the page that step belongs to.
