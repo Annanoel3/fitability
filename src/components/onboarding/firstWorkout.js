@@ -17,7 +17,12 @@ export function tourSkipsWorkout(profileId) {
   try { return !!profileId && localStorage.getItem(KEY) === String(profileId); } catch { return false; }
 }
 
-// What the first workout asks for: a bit of everything at Easy, the same choice the tour's
-// demo made. The person's goals still steer which exercises are picked, and the usual
-// safety caps and difficulty floor still apply.
-export const FIRST_WORKOUT_PREFS = { workoutTypes: ["mixed"], intensity: "easy" };
+// What the first workout asks for: a bit of everything, steered by the person's goals.
+// Easy for most people; Moderate for someone active most days or who called themselves
+// Strong or Athletic, so it is not insultingly easy. The usual safety caps (risk factors,
+// pain, today's check-in) and the difficulty floor still apply on top of this.
+export function firstWorkoutPrefs(profile) {
+  const active = profile?.activity_level === "Active";
+  const strong = ["Strong", "Athletic"].includes(profile?.self_reported_fitness);
+  return { workoutTypes: ["mixed"], intensity: active || strong ? "moderate" : "easy" };
+}

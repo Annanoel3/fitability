@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
 import { announce } from "@/components/shared/announce";
 import { buildContext, selectPools, buildWithoutAi, buildAiRequest, buildFromAiAnswer } from "@/lib/workoutBuilder";
-import { FIRST_WORKOUT_PREFS, clearTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
+import { firstWorkoutPrefs, clearTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 
 // Workouts are put together in src/lib/workoutBuilder.js. Only exercises from the checked
 // library are used; the AI chooses among them and sets the amounts.
@@ -271,7 +271,7 @@ export default function Dashboard() {
     if (req.mood === "Severe pain") { setEmergency(true); return; }
     if (needsDoctorFirst) { clearTourSkipsWorkout(profile.id); return; }
     if (workouts.some((w) => w.date === todayLocal())) return;
-    handleGenerateWorkout(req, FIRST_WORKOUT_PREFS, { first: true });
+    handleGenerateWorkout(req, firstWorkoutPrefs(profile), { first: true });
   }, [loading, profile]);
 
   if (loading) {
