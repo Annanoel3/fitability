@@ -575,6 +575,31 @@ export default function Onboarding() {
     );
   }
 
+  // End of first-time setup: today's check-in, then Home builds the first workout from it.
+  // The tour then skips its own "Make a workout" stop, so nobody makes one twice.
+  if (firstWorkout) {
+    const startFirstWorkout = (checkin) => {
+      markTourSkipsWorkout(profileIdRef.current);
+      navigate("/", { replace: true, state: { firstWorkout: { mood: checkin.mood, energy: checkin.energy } } });
+    };
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-8">
+        <div className="max-w-lg w-full space-y-4">
+          <div className="flex items-center justify-center gap-2">
+            <Heart className="w-7 h-7 text-primary fill-[hsl(var(--primary))]" aria-hidden="true" />
+            <span className="font-heading font-bold text-xl">FitAbility</span>
+          </div>
+          <p className="text-center text-muted-foreground">You're set up. Last thing: tell us how you feel today, and we'll make your first workout.</p>
+          <CheckInCard
+            onCheckInComplete={startFirstWorkout}
+            title="How are you feeling today?"
+            buttonLabel="Make my first workout"
+          />
+        </div>
+      </div>
+    );
+  }
+
   // Resume prompt — shown when a half-finished onboarding is found
   if (phase === "resume") {
     return (
