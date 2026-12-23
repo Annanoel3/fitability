@@ -272,7 +272,6 @@ export default function Dashboard() {
     if (needsDoctorFirst) { clearTourSkipsWorkout(profile.id); return; }
     if (workouts.some((w) => w.date === todayLocal())) return;
     handleGenerateWorkout(req, FIRST_WORKOUT_PREFS, { first: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, profile]);
 
   if (loading) {
