@@ -614,11 +614,11 @@ const PACED_STEPS = {
 };
 
 const BAR_STEPS = {
-  workout: { hint: "Tap the glowing Make a workout button to make your first workout.", target: '[data-tour-start-workout="true"]', arrow: true },
+  workout: { hint: "Tap the glowing Make a workout button. Then just watch: the app shows you how it is done.", target: '[data-tour-start-workout="true"]', arrow: true },
   coach_message: { hint: "Tap the glowing Send button to send this message to your Coach.", target: '[data-tour-send-btn="true"]' },
   library_exercise: { hint: "Tap the first exercise in the list to open it.", target: '[data-tour-first-exercise="true"]' },
-  create_exercise: { hint: "Tap the glowing Create Exercise button to see how to add your own exercise.", target: '[data-tour-create-exercise="true"]' },
-  progress_log: { hint: "Tap the glowing Log Progress button to see how to log your day.", target: '[data-tour-log-button="true"]' },
+  create_exercise: { hint: "Tap the glowing Create Exercise button. Then just watch: the app fills it in to show you how.", target: '[data-tour-create-exercise="true"]' },
+  progress_log: { hint: "Tap the glowing Log Progress button. Then just watch: the app fills it in to show you how.", target: '[data-tour-log-button="true"]' },
 };
 
 export default function OnboardingTour({ profile, onComplete }) {
@@ -1054,7 +1054,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     return (
       <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onBack={backFor} onSkip={askSkip}>
         <p>
-          Follow the glowing buttons and tap where they point. Each step moves on once you do it. Some buttons are paused until the tour is done. Tap Back to go back a step, or Skip tour to leave at any time.
+          All you do is tap the glowing button on each step. Sometimes the app then plays a short demo by itself: just watch, there is nothing to tap until the next glowing button. Some buttons are paused until the tour is done. Tap Back to go back a step, or Skip tour to leave at any time.
         </p>
       </TourCard>
     );

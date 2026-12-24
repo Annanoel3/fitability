@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollBehavior } from "@/lib/motion";
+import DemoNote from "@/components/onboarding/DemoNote";
 import NumberStepper from "@/components/shared/NumberStepper";
 import ProgressCharts from "@/components/shared/ProgressCharts";
 import { announce } from "@/components/shared/announce";
@@ -43,6 +44,7 @@ export default function ProgressPage() {
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null);
   const demoTimersRef = useRef([]);
+  const skipDemoRef = useRef(null);
   const isTourProgressLog = tourStep === "progress_log";
 
   // Refs for each element the demo "taps" during the tour
@@ -98,9 +100,10 @@ export default function ProgressPage() {
     demoTimersRef.current.forEach(clearTimeout);
     // The tour hides its bar while this form fills itself in, so nothing covers it.
     window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
-    setDemoCaption("Here's how you'll log each day...");
+    setDemoCaption("This is how you log a day.");
 
-    // Slow on purpose (a tester asked for it, Dec 24 2026): about three seconds for each answer.
+    // About two and a half seconds for each answer, and the strip at the top names each step,
+    // so the wait reads as a demo and not as the app being stuck (owner's worry, Dec 24 2026).
     // The form is part of the page, so the page itself scrolls to each answer as it is filled in.
     const flashTap = (key, at) => setTimeout(() => {
       setTapTarget(key);
@@ -108,26 +111,36 @@ export default function ProgressPage() {
       if (el) el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
       setTimeout(() => setTapTarget(null), 1500);
     }, at);
+    const say = (text, at) => setTimeout(() => setDemoCaption(text), at);
 
-    const tap1 = flashTap("activityYes", 2500);
-    const t1 = setTimeout(() => setLogData(p => ({ ...p, activity_pct: 100 })), 3000);
-    const tap2 = flashTap("energy", 5500);
-    const t2 = setTimeout(() => setLogData(p => ({ ...p, energy_level: 7 })), 6000);
-    const tap3 = flashTap("pain", 8500);
-    const t3 = setTimeout(() => setLogData(p => ({ ...p, overall_pain: 2 })), 9000);
-    const tap4 = flashTap("mood", 11500);
-    const t4 = setTimeout(() => setLogData(p => ({ ...p, mood_score: 4 })), 12000);
-    const tap5 = flashTap("save", 14500);
-    const t5 = setTimeout(() => { setDemoCaption("Saving your check-in…"); setDemoPressing(true); }, 15000);
-    const t6 = setTimeout(() => {
+    const c1 = say("Step 1 of 5: did you do any activity today?", 1500);
+    const tap1 = flashTap("activityYes", 2000);
+    const t1 = setTimeout(() => setLogData(p => ({ ...p, activity_pct: 100 })), 2500);
+    const c2 = say("Step 2 of 5: your energy level.", 4000);
+    const tap2 = flashTap("energy", 4500);
+    const t2 = setTimeout(() => setLogData(p => ({ ...p, energy_level: 7 })), 5000);
+    const c3 = say("Step 3 of 5: your pain level.", 6500);
+    const tap3 = flashTap("pain", 7000);
+    const t3 = setTimeout(() => setLogData(p => ({ ...p, overall_pain: 2 })), 7500);
+    const c4 = say("Step 4 of 5: your mood.", 9000);
+    const tap4 = flashTap("mood", 9500);
+    const t4 = setTimeout(() => setLogData(p => ({ ...p, mood_score: 4 })), 10000);
+    const c5 = say("Step 5 of 5: tapping Save.", 11500);
+    const tap5 = flashTap("save", 12000);
+    const t5 = setTimeout(() => setDemoPressing(true), 12500);
+    const finish = () => {
+      demoTimersRef.current.forEach(clearTimeout);
       setDemoPressing(false);
       setDemoCaption("");
+      setTapTarget(null);
       setShowLogForm(false);
       setLogData({});
       window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "progress_logged" }));
-    }, 17500);
-    demoTimersRef.current = [t1, t2, t3, t4, t5, t6, tap1, tap2, tap3, tap4, tap5];
-    return () => demoTimersRef.current.forEach(clearTimeout);
+    };
+    const t6 = setTimeout(finish, 15000);
+    skipDemoRef.current = finish;
+    demoTimersRef.current = [t1, t2, t3, t4, t5, t6, tap1, tap2, tap3, tap4, tap5, c1, c2, c3, c4, c5];
+    return () => { demoTimersRef.current.forEach(clearTimeout); skipDemoRef.current = null; };
   }, [showLogForm, tourStep]);
 
   const openOrCloseForm = () => {
@@ -308,14 +321,14 @@ export default function ProgressPage() {
 
       {showLogForm && (
         <section id="progress-log-form" aria-labelledby="progress-log-heading" className="bg-card rounded-2xl border border-border p-6 space-y-5">
-          {isTourProgressLog && (
-            <div className="tour-demo-label">DEMO</div>
+          {/* Fixed to the top of the screen, because the page scrolls to each answer during the demo. */}
+          {isTourProgressLog && demoCaption && (
+            <div className="fixed left-0 right-0 top-0 z-[110] flex justify-center px-3 pt-2">
+              <DemoNote className="w-full max-w-md shadow-xl" text={demoCaption} onSkip={() => skipDemoRef.current && skipDemoRef.current()} />
+            </div>
           )}
           <h2 id="progress-log-heading" className="font-heading font-semibold text-foreground">Log today's progress</h2>
           <p className="text-sm text-muted-foreground">Answer as many as you like. Anything you skip is left out.</p>
-          {demoCaption && (
-            <p className="text-sm text-primary font-medium animate-pulse">{demoCaption}</p>
-          )}
 
           <div role="group" aria-labelledby="log-activity-label">
             <p id="log-activity-label" className="text-sm font-medium text-foreground">Did you do any activity today?</p>

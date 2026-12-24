@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { X, Dumbbell, Heart, Wind, Layers, Zap, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
+import DemoNote from "@/components/onboarding/DemoNote";
 import { scrollIntoScrollableParent, slowScrollTo } from "@/lib/tourScroll";
 import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
 
@@ -57,18 +58,18 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
     // take in each step. First the whole list scrolls by, so nothing looks left out, then each
     // tap gets about three seconds, and the pressed button stays for two and a half.
     let stopScroll = () => {};
-    const t0 = setTimeout(() => setDemoCaption("First, a look at everything you can choose."), 300);
+    const t0 = setTimeout(() => setDemoCaption("Step 1 of 4: a look at everything you can choose."), 300);
     const s1 = setTimeout(() => { const el = listRef.current; if (el) stopScroll = slowScrollTo(el, el.scrollHeight, 3000); }, 2500);
     const s2 = setTimeout(() => { stopScroll(); const el = listRef.current; if (el) stopScroll = slowScrollTo(el, 0, 2000); }, 8000);
-    const t1 = setTimeout(() => setDemoCaption("Pick the kinds of movement you want. You can choose more than one."), 10500);
+    const t1 = setTimeout(() => setDemoCaption("Step 2 of 4: picking the kinds of movement. You can choose more than one."), 10500);
     const tap1 = flashTap("strength", 13400);
     const t2 = setTimeout(() => setTypes(["strength"]), 13600);
     const tap2 = flashTap("cardio", 16400);
     const t3 = setTimeout(() => setTypes(["strength", "cardio"]), 16600);
-    const t4 = setTimeout(() => setDemoCaption("Then choose how hard to push today."), 19500);
+    const t4 = setTimeout(() => setDemoCaption("Step 3 of 4: choosing how hard to push today."), 19500);
     const tap3 = flashTap("easy", 22400);
     const t5 = setTimeout(() => setIntensity("easy"), 22600);
-    const t6a = setTimeout(() => setDemoCaption("Now tapping Build my workout…"), 25500);
+    const t6a = setTimeout(() => setDemoCaption("Step 4 of 4: tapping Build my workout."), 25500);
     const tap4 = flashTap("generate", 28300);
     const t6 = setTimeout(() => setDemoPressing(true), 28500);
     const t6b = setTimeout(() => setDemoClosing(true), 31000);
@@ -123,25 +124,17 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
         style={{ marginBottom: "calc(var(--app-bottom-nav-height, 0px) + 0.5rem)" }}
       >
         {isTourPicking && (
-          <div className="tour-demo-label mt-3">DEMO</div>
+          <DemoNote className="mx-4 mt-4" text={demoCaption || "Starting…"} onSkip={() => skipDemoRef.current && skipDemoRef.current()} />
         )}
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <h2 id="picker-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Choose Your Workout</h2>
-          {isTourPicking && (
-            <button type="button" onClick={() => skipDemoRef.current && skipDemoRef.current()} className="relative z-[70] flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground">
-              Skip this demo
-            </button>
-          )}
           {!isTourPicking && (
             <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
           )}
         </div>
-        {demoCaption && (
-          <p className="px-5 pb-2 text-sm text-primary font-medium" role="status" aria-live="polite">{demoCaption}</p>
-        )}
 
         <div ref={listRef} className="overflow-y-auto flex-1 px-5 pt-1 space-y-5">
           {/* Workout Type */}

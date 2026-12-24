@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Loader2, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
+import DemoNote from "@/components/onboarding/DemoNote";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
 import { prefersReducedMotion } from "@/lib/motion";
 import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
@@ -21,7 +22,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null);
   const [demoOpen, setDemoOpen] = useState(null); // which drop-down list the demo is showing
-  const [demoNote, setDemoNote] = useState("Filling this in for you...");
+  const [demoNote, setDemoNote] = useState("Starting…");
   const bodyRef = useRef(null);
   const skipDemoRef = useRef(null);
 
@@ -131,17 +132,17 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
       t += HOLD + 400;
     };
 
-    type("name", "name", "Seated Marches", "Typing a name for the exercise…");
-    type("description", "description", "Gentle warm-up. March in place at your own pace.", "Saying what the exercise is for…");
-    type("instructions", "instructions", "1. Sit tall in your chair.\n2. Lift one knee, then the other, as if marching.\n3. Keep a steady rhythm for 30 seconds.", "Writing the steps…");
-    choose("category", "category", "Cardio", "Choosing the kind of exercise from the list…");
-    choose("position", "position", "Seated", "Choosing the position from the list…");
-    choose("difficulty", "difficulty", "Easy", "Choosing how hard it is from the list…");
-    number("sets", "default_sets", 3, "Setting how many sets…");
-    number("reps", "default_reps", 12, "Setting how many reps…");
-    number("seconds", "default_duration_seconds", 30, "Setting how many seconds…");
-    type("muscles", "muscles_used", "quads, hip flexors, core", "Typing the muscles it works…");
-    at(() => setDemoNote("Now tapping Create…"));
+    type("name", "name", "Seated Marches", "Step 1 of 11: the name.");
+    type("description", "description", "Gentle warm-up. March in place at your own pace.", "Step 2 of 11: what it is for.");
+    type("instructions", "instructions", "1. Sit tall in your chair.\n2. Lift one knee, then the other, as if marching.\n3. Keep a steady rhythm for 30 seconds.", "Step 3 of 11: the steps.");
+    choose("category", "category", "Cardio", "Step 4 of 11: the kind of exercise, from a list.");
+    choose("position", "position", "Seated", "Step 5 of 11: the position, from a list.");
+    choose("difficulty", "difficulty", "Easy", "Step 6 of 11: how hard it is, from a list.");
+    number("sets", "default_sets", 3, "Step 7 of 11: sets.");
+    number("reps", "default_reps", 12, "Step 8 of 11: reps.");
+    number("seconds", "default_duration_seconds", 30, "Step 9 of 11: seconds.");
+    type("muscles", "muscles_used", "quads, hip flexors, core", "Step 10 of 11: the muscles it works.");
+    at(() => setDemoNote("Step 11 of 11: tapping Create."));
     tap("create");
     t += 600;
     at(() => setDemoPressing(true));
@@ -200,21 +201,16 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
       {tourFilling && <div className="absolute inset-0 z-[60]" aria-hidden="true" />}
       <div className="bg-card rounded-2xl border border-border w-full max-w-md shadow-xl flex flex-col max-h-[90vh]">
         {tourFilling && (
-          <div className="tour-demo-label px-5 pt-4">DEMO</div>
+          <DemoNote className="mx-4 mt-4" text={demoNote} onSkip={() => skipDemoRef.current && skipDemoRef.current()} />
         )}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <div>
             <h2 id="ce-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Create Exercise</h2>
-            {tourFilling && <p className="text-sm text-primary font-medium mt-0.5" role="status" aria-live="polite">{demoNote}</p>}
           </div>
-          {tourFilling ? (
-            <button type="button" onClick={() => skipDemoRef.current && skipDemoRef.current()} className="relative z-[70] flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground">
-              Skip this demo
-            </button>
-          ) : (
-            <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
+          {!tourFilling && (
+          <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
           )}
         </div>
 
