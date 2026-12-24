@@ -224,8 +224,9 @@ export default function ExerciseLibrary() {
       />
       {actionError && <p className="mb-4 text-sm text-destructive dark:text-red-300" role="alert">{actionError}</p>}
 
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      {/* The button drops under the words when there is no room beside them (large text, narrow phone). */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[11rem] flex-1">
           <h1 className="text-2xl font-heading font-bold text-foreground">Exercise Library</h1>
           <p className="text-muted-foreground mt-1">
             {exercises.length} {exercises.length === 1 ? "exercise" : "exercises"} picked for your profile. Change your profile in Settings anytime.

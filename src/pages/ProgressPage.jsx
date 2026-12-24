@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import TapIndicator from "@/components/onboarding/TapIndicator";
-import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import { scrollBehavior } from "@/lib/motion";
 import NumberStepper from "@/components/shared/NumberStepper";
 import ProgressCharts from "@/components/shared/ProgressCharts";
 import { announce } from "@/components/shared/announce";
@@ -100,30 +100,32 @@ export default function ProgressPage() {
     window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
     setDemoCaption("Here's how you'll log each day...");
 
-    // Helper: flash tap indicator on a field for 900ms (matches TapIndicator fade animation)
+    // Slow on purpose (a tester asked for it, Dec 24 2026): about three seconds for each answer.
+    // The form is part of the page, so the page itself scrolls to each answer as it is filled in.
     const flashTap = (key, at) => setTimeout(() => {
       setTapTarget(key);
-      scrollIntoScrollableParent(demoRefs[key]?.current);
-      setTimeout(() => setTapTarget(null), 900);
+      const el = demoRefs[key]?.current;
+      if (el) el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+      setTimeout(() => setTapTarget(null), 1500);
     }, at);
 
-    const t1 = setTimeout(() => setLogData(p => ({ ...p, activity_pct: 100 })), 350);
-    const tap1 = flashTap("activityYes", 300);
-    const t2 = setTimeout(() => setLogData(p => ({ ...p, energy_level: 7 })), 1100);
-    const tap2 = flashTap("energy", 1050);
-    const t3 = setTimeout(() => setLogData(p => ({ ...p, overall_pain: 2 })), 1850);
-    const tap3 = flashTap("pain", 1800);
-    const t4 = setTimeout(() => setLogData(p => ({ ...p, mood_score: 4 })), 2600);
-    const tap4 = flashTap("mood", 2550);
-    const t5 = setTimeout(() => { setDemoCaption("Saving your check-in…"); setDemoPressing(true); }, 3400);
-    const tap5 = flashTap("save", 3350);
+    const tap1 = flashTap("activityYes", 2500);
+    const t1 = setTimeout(() => setLogData(p => ({ ...p, activity_pct: 100 })), 3000);
+    const tap2 = flashTap("energy", 5500);
+    const t2 = setTimeout(() => setLogData(p => ({ ...p, energy_level: 7 })), 6000);
+    const tap3 = flashTap("pain", 8500);
+    const t3 = setTimeout(() => setLogData(p => ({ ...p, overall_pain: 2 })), 9000);
+    const tap4 = flashTap("mood", 11500);
+    const t4 = setTimeout(() => setLogData(p => ({ ...p, mood_score: 4 })), 12000);
+    const tap5 = flashTap("save", 14500);
+    const t5 = setTimeout(() => { setDemoCaption("Saving your check-in…"); setDemoPressing(true); }, 15000);
     const t6 = setTimeout(() => {
       setDemoPressing(false);
       setDemoCaption("");
       setShowLogForm(false);
       setLogData({});
       window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "progress_logged" }));
-    }, 4400);
+    }, 17500);
     demoTimersRef.current = [t1, t2, t3, t4, t5, t6, tap1, tap2, tap3, tap4, tap5];
     return () => demoTimersRef.current.forEach(clearTimeout);
   }, [showLogForm, tourStep]);
@@ -256,8 +258,9 @@ export default function ProgressPage() {
   return (
     <div className="space-y-6">
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      {/* The button drops under the words when there is no room beside them (large text, narrow phone). */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[11rem] flex-1">
           <h1 className="text-2xl font-heading font-bold text-foreground">Progress</h1>
           <p className="text-muted-foreground mt-1">See how you are doing over time.</p>
         </div>

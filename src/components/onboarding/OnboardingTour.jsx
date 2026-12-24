@@ -605,7 +605,8 @@ const DEMO_STEPS = {
 // The page can be scrolled meanwhile; taps on it are held until the tour is done.
 const PACED_STEPS = {
   workout_ready: { hint: "Your workout is being made. It shows here on Home when it is ready. Look it over, then tap Next.", next: "coach" },
-  coach_replied: { hint: "Read your Coach's reply. When you are ready, tap Next.", next: "library" },
+  // On the Coach page the reply sits at the bottom, so this bar goes at the top.
+  coach_replied: { hint: "Read your Coach's reply. When you are ready, tap Next.", next: "library", place: "top" },
   library_exercise_clicked: { hint: "This is what an exercise looks like. Scroll to read it, then tap Next.", next: "create_exercise" },
 };
 
@@ -891,7 +892,7 @@ export default function OnboardingTour({ profile, onComplete }) {
           onBack={backFor}
           onNext={() => advance(PACED_STEPS[tourStep].next)}
           onSkip={askSkip}
-          fixedPlace="bottom"
+          fixedPlace={PACED_STEPS[tourStep].place || "bottom"}
         />
       </>
     );
