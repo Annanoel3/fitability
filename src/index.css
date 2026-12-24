@@ -237,20 +237,24 @@ html[data-text-size="xlarge"] {
  * mode). The outline and arrows use the navy on light pages and a light blue on dark pages,
  * each at least 9:1 against the page.
  */
+/* The tour's own colour. It was navy blue until Dec 24 2026; the owner found the blue made the
+   app look medical, so it is now a deep burnt orange that sits with the app's orange. The names
+   still say "navy" because many files use them. White text on each of these passes contrast
+   (light 7:1, dark 5:1, high contrast 9:1). */
 :root {
-  --tour-navy: #1e3a8a;
-  --tour-navy-hover: #172554;
-  --tour-navy-glow: rgba(30, 58, 138, 0.35);
-  --tour-glow: #1e3a8a;
+  --tour-navy: #9a3412;
+  --tour-navy-hover: #7c2d12;
+  --tour-navy-glow: rgba(154, 52, 18, 0.35);
+  --tour-glow: #9a3412;
 }
 .dark {
-  --tour-navy: #1e40af;
-  --tour-navy-hover: #1e3a8a;
-  --tour-navy-glow: rgba(147, 197, 253, 0.4);
-  --tour-glow: #93c5fd;
+  --tour-navy: #c2410c;
+  --tour-navy-hover: #9a3412;
+  --tour-navy-glow: rgba(253, 186, 116, 0.4);
+  --tour-glow: #fdba74;
 }
-.high-contrast { --tour-glow: #172554; --tour-navy: #172554; }
-.dark.high-contrast { --tour-glow: #bfdbfe; }
+.high-contrast { --tour-glow: #7c2d12; --tour-navy: #7c2d12; }
+.dark.high-contrast { --tour-glow: #fed7aa; }
 .tour-arrow-icon {
   color: var(--tour-glow);
   filter: drop-shadow(0 0 8px var(--tour-navy-glow));
