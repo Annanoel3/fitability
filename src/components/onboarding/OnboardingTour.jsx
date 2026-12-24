@@ -402,7 +402,7 @@ function TourCard({ tourStep, title, children, primaryLabel, onPrimary, onBack, 
 // Steps where the person has to tap one glowing thing on the page get this small bar
 // instead of a card. It sits at the top or the bottom, whichever is away from the
 // glowing thing, so it never covers what it points at.
-function TourBar({ tourStep, hint, target, onBack, onNext, onSkip, arrow = false }) {
+function TourBar({ tourStep, hint, target, onBack, onNext, onSkip, arrow = false, fixedPlace = "" }) {
   const barRef = useRef(null);
   const [place, setPlace] = useState("top");
   const [arrowAt, setArrowAt] = useState(null); // where the bouncing arrow points: just above the target
@@ -436,7 +436,8 @@ function TourBar({ tourStep, hint, target, onBack, onNext, onSkip, arrow = false
     return () => clearInterval(id);
   }, [target, tourStep]);
 
-  const spotStyle = place === "bottom"
+  const shownPlace = fixedPlace || place;
+  const spotStyle = shownPlace === "bottom"
     ? { bottom: "calc(var(--app-bottom-nav-height, 0px) + 0.5rem)" }
     : { top: 0, paddingTop: "0.5rem" };
 
@@ -553,7 +554,8 @@ function stopsAround(profileId, step) {
 
 // Short in-between steps belong to the step they came from.
 function stopOf(step) {
-  if (step === "workout_picking" || step === "workout_generated") return "workout";
+  if (step === "workout_picking" || step === "workout_generated" || step === "workout_ready") return "workout";
+  if (step === "coach_replied") return "coach_message";
   if (step === "library_exercise_clicked") return "library_exercise";
   if (step === "navigating_home") return "progress_log";
   return step;
@@ -594,8 +596,17 @@ function clearResumeStop() {
 const DEMO_STEPS = {
   workout_picking: "Watch the short demo of choosing a workout.",
   workout_generated: "Your workout is being made.",
-  library_exercise_clicked: "Take a moment to look at the exercise.",
   navigating_home: "Going back to Home.",
+};
+
+// Steps that show something to read. They used to move on by themselves after a second or
+// two, which was too fast to take in (a tester said so, Dec 24 2026). Now each one waits:
+// a small bar at the bottom says what is on screen, and Next moves on when the person is ready.
+// The page can be scrolled meanwhile; taps on it are held until the tour is done.
+const PACED_STEPS = {
+  workout_ready: { hint: "Your workout is being made. It shows here on Home when it is ready. Look it over, then tap Next.", next: "coach" },
+  coach_replied: { hint: "Read your Coach's reply. When you are ready, tap Next.", next: "library" },
+  library_exercise_clicked: { hint: "This is what an exercise looks like. Scroll to read it, then tap Next.", next: "create_exercise" },
 };
 
 const BAR_STEPS = {
@@ -792,17 +803,15 @@ export default function OnboardingTour({ profile, onComplete }) {
       }
       if (e.detail === "workout_generated" && (tourStepRef.current === "workout" || tourStepRef.current === "workout_picking")) {
         later(() => {
-          if (tourStepRef.current === "workout" || tourStepRef.current === "workout_picking") advance("coach");
-        }, 1500);
+          if (tourStepRef.current === "workout" || tourStepRef.current === "workout_picking") advance("workout_ready");
+        }, 600);
       }
       if (e.detail === "coach_message_sent" && tourStepRef.current === "coach_message") {
-        advance("library");
+        advance("coach_replied");
       }
       if (e.detail === "first_exercise_clicked" && tourStepRef.current === "library_exercise") {
+        // Waits there for Next (see PACED_STEPS).
         advance("library_exercise_clicked");
-        later(() => {
-          if (tourStepRef.current === "library_exercise_clicked") advance("create_exercise");
-        }, 2000);
       }
       if (e.detail === "create_exercise_filled" && tourStepRef.current === "create_exercise") {
         advance("progress");
@@ -811,7 +820,7 @@ export default function OnboardingTour({ profile, onComplete }) {
         advance("navigating_home");
         later(() => {
           if (tourStepRef.current === "navigating_home") advance("home_end");
-        }, 800);
+        }, 1500);
       }
     };
     window.addEventListener("fitability-tour-action", handler);
@@ -834,7 +843,7 @@ export default function OnboardingTour({ profile, onComplete }) {
       el.style.cssText = "position:fixed;inset:0;z-index:45;background:rgba(0,0,0,0);transition:background 0.25s ease;";
       document.body.appendChild(el);
     }
-    const hiddenSteps = ["coach_message", "workout_picking", "workout_generated", "library_exercise_clicked", "navigating_home", "progress_log"];
+    const hiddenSteps = ["coach_message", "coach_replied", "workout_picking", "workout_generated", "workout_ready", "library_exercise_clicked", "navigating_home", "progress_log"];
     const visible = tourStep && !demoRunning && !hiddenSteps.includes(tourStep);
     el.style.background = visible ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0)";
     const allowScroll = tourStep === "library_exercise" || tourStep === "coach" || tourStep === "coach_message";
@@ -865,9 +874,32 @@ export default function OnboardingTour({ profile, onComplete }) {
   const backFor = STOPS.indexOf(stopOf(tourStep)) > 0 ? goBack : undefined;
   const nextFor = doneStepsRef.current.has(tourStep) ? goNext : undefined;
 
+  // ── Something to read: the page stays clear, and a bar at the bottom waits for Next ──
+  if (PACED_STEPS[tourStep] && !demoRunning) {
+    return (
+      <>
+        <div
+          className="fixed inset-0 z-[100]"
+          aria-hidden="true"
+          style={{ pointerEvents: "auto", touchAction: "pan-y", userSelect: "none", background: "transparent" }}
+          onClick={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+        />
+        <TourBar
+          tourStep={tourStep}
+          hint={PACED_STEPS[tourStep].hint}
+          onBack={backFor}
+          onNext={() => advance(PACED_STEPS[tourStep].next)}
+          onSkip={askSkip}
+          fixedPlace="bottom"
+        />
+      </>
+    );
+  }
+
   // ── A page is playing its own demo: show nothing over it ──
   if (demoRunning || DEMO_STEPS[tourStep]) {
-    const blocksTaps = tourStep === "library_exercise_clicked" || tourStep === "navigating_home";
+    const blocksTaps = tourStep === "navigating_home";
     return (
       <>
         {blocksTaps && (

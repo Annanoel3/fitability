@@ -141,7 +141,8 @@ export default function CoachChat() {
   const textareaRef = useRef(null);
   const hasWelcomed = useRef(false);
   const tourStepRef = useRef(null);
-  const isTourCoachMessage = tourStep === "coach_message";
+  // "coach_replied" is the same step waiting for Next: the tour's messages stay on screen meanwhile.
+  const isTourCoachMessage = tourStep === "coach_message" || tourStep === "coach_replied";
 
   const mic = useSpeechToText({
     onResult: (t) => {
@@ -360,9 +361,10 @@ export default function CoachChat() {
           content: "Perfect! Tell me any time how your workouts feel, or if your health or what you can do changes, and your next workouts will use it."
         }]);
         tourTimersRef.current.push(setTimeout(() => {
+          // The tour now waits for Next here, so the reply can be read at the person's own speed.
           window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "coach_message_sent" }));
-        }, 4000));
-      }, 1000));
+        }, 1200));
+      }, 1800));
       return;
     }
 
