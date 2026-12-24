@@ -37,7 +37,7 @@ const ANIM_STYLE = `
   .tour-bar button.tour-primary,
   .tour-skip-dialog button.tour-primary {
     background-color: var(--tour-navy) !important;
-    color: #ffffff !important;
+    color: var(--tour-ink) !important;
     box-shadow: 0 0 14px 3px var(--tour-navy-glow) !important;
     border: none !important;
   }
@@ -68,7 +68,7 @@ const ANIM_STYLE = `
     padding: 0.2rem 0.5rem;
     margin: 0.375rem auto 0.25rem auto;
     background: var(--tour-navy) !important;
-    color: #ffffff !important;
+    color: var(--tour-ink) !important;
     border-radius: 0.375rem;
     width: fit-content;
   }

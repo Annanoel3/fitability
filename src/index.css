@@ -237,24 +237,30 @@ html[data-text-size="xlarge"] {
  * mode). The outline and arrows use the navy on light pages and a light blue on dark pages,
  * each at least 9:1 against the page.
  */
-/* The tour's own colour. It was navy blue until Dec 24 2026; the owner found the blue made the
-   app look medical, so it is now a deep burnt orange that sits with the app's orange. The names
-   still say "navy" because many files use them. White text on each of these passes contrast
-   (light 7:1, dark 5:1, high contrast 9:1). */
+/* The tour's own colours, all set here so the look can change in one place.
+     --tour-navy   the fill of tour buttons, the DEMO tag and the demo strip
+     --tour-ink    the text on that fill
+     --tour-glow   the outline and arrows that point at a glowing button
+   It was navy blue until Dec 24 2026 (the owner found the blue made the app look medical),
+   then a burnt orange for an hour (she liked it no better). It is now the app's own orange
+   with the app's dark text, the same pair as every main button. The names still say "navy"
+   because many files use them. */
 :root {
-  --tour-navy: #9a3412;
-  --tour-navy-hover: #7c2d12;
-  --tour-navy-glow: rgba(154, 52, 18, 0.35);
-  --tour-glow: #9a3412;
+  --tour-navy: hsl(38 95% 54%);
+  --tour-navy-hover: hsl(38 95% 48%);
+  --tour-navy-glow: hsla(38, 95%, 54%, 0.45);
+  --tour-ink: hsl(222 47% 11%);
+  --tour-glow: hsl(222 47% 11%);
 }
 .dark {
-  --tour-navy: #c2410c;
-  --tour-navy-hover: #9a3412;
-  --tour-navy-glow: rgba(253, 186, 116, 0.4);
-  --tour-glow: #fdba74;
+  --tour-navy: hsl(38 95% 56%);
+  --tour-navy-hover: hsl(38 95% 50%);
+  --tour-navy-glow: hsla(38, 95%, 56%, 0.45);
+  --tour-ink: hsl(210 25% 8%);
+  --tour-glow: #fff7ed;
 }
-.high-contrast { --tour-glow: #7c2d12; --tour-navy: #7c2d12; }
-.dark.high-contrast { --tour-glow: #fed7aa; }
+.high-contrast { --tour-navy: hsl(28 100% 24%); --tour-navy-hover: hsl(28 100% 20%); --tour-ink: #ffffff; --tour-glow: #000000; }
+.dark.high-contrast { --tour-navy: hsl(38 100% 62%); --tour-navy-hover: hsl(38 100% 56%); --tour-ink: #000000; --tour-glow: #ffffff; }
 .tour-arrow-icon {
   color: var(--tour-glow);
   filter: drop-shadow(0 0 8px var(--tour-navy-glow));
@@ -263,7 +269,7 @@ html[data-text-size="xlarge"] {
 .tour-done-btn,
 .tour-done-btn:hover {
   background-color: var(--tour-navy) !important;
-  color: #ffffff !important;
+  color: var(--tour-ink) !important;
 }
 
 /*

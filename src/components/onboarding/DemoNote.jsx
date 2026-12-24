@@ -9,8 +9,8 @@ import React from "react";
 export default function DemoNote({ text, onSkip, className = "" }) {
   return (
     <div
-      className={`relative z-[70] flex items-center gap-2 rounded-xl px-3 py-2 text-white ${className}`}
-      style={{ backgroundColor: "var(--tour-navy)" }}
+      className={`relative z-[70] flex items-center gap-2 rounded-xl px-3 py-2 ${className}`}
+      style={{ backgroundColor: "var(--tour-navy)", color: "var(--tour-ink)" }}
     >
       <div className="min-w-0 flex-1">
         <p className="text-xs font-bold tracking-wide">DEMO · Just watch. Nothing to tap.</p>
@@ -20,7 +20,7 @@ export default function DemoNote({ text, onSkip, className = "" }) {
         <button
           type="button"
           onClick={onSkip}
-          className="flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium text-white underline underline-offset-4 rounded-lg"
+          className="flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium underline underline-offset-4 rounded-lg"
         >
           Skip demo
         </button>
