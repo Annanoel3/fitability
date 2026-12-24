@@ -1,4 +1,4 @@
-import { scrollBehavior } from "./motion.js";
+import { scrollBehavior, prefersReducedMotion } from "./motion.js";
 
 /**
  * Scrolls an element into view within its nearest scrollable ancestor.
@@ -37,4 +37,29 @@ export function scrollIntoScrollableParent(el, padding = 16) {
     }
     parent = parent.parentElement;
   }
+}
+
+/**
+ * Scrolls a container to `top` slowly, over `ms`, so a person can read what passes by.
+ * (The browser's own "smooth" scroll takes well under a second, too fast for a demo.)
+ * With Reduce motion on, it jumps there. Returns a function that stops the scroll.
+ */
+export function slowScrollTo(el, top, ms = 2500) {
+  if (!el) return () => {};
+  const from = el.scrollTop;
+  const to = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+  if (prefersReducedMotion() || Math.abs(to - from) < 2 || typeof requestAnimationFrame !== "function") {
+    el.scrollTop = to;
+    return () => {};
+  }
+  let stopped = false;
+  const startAt = performance.now();
+  const step = (now) => {
+    if (stopped) return;
+    const k = Math.min(1, (now - startAt) / ms);
+    el.scrollTop = from + (to - from) * k;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  return () => { stopped = true; };
 }

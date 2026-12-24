@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { X, Dumbbell, Heart, Wind, Layers, Zap, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
-import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import { scrollIntoScrollableParent, slowScrollTo } from "@/lib/tourScroll";
 import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
 
 const WORKOUT_TYPES = [
@@ -30,6 +30,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const timersRef = useRef([]);
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
+  const listRef = useRef(null);
 
   // Refs for each button that gets tapped during the demo
   const btnRefs = {
@@ -44,35 +45,40 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
 
   useEffect(() => {
     if (!isTourPicking) return;
-    // Helper: flash tap indicator on a button for 600ms
+    // Helper: show the tap pointer on a button for a second and a half
     const flashTap = (key, at) => setTimeout(() => {
       setTapTarget(key);
       scrollIntoScrollableParent(btnRefs[key]?.current);
-      setTimeout(() => setTapTarget(null), 600);
+      setTimeout(() => setTapTarget(null), 1500);
     }, at);
 
-    // Paced so each tap can be followed: about a second and a half between taps, the pressed
-    // button stays on screen for two seconds, then the pop-up fades out instead of vanishing.
-    const t1 = setTimeout(() => setDemoCaption("Pick the kinds of movement you want. You can choose more than one."), 200);
-    const tap1 = flashTap("strength", 1200);
-    const t2 = setTimeout(() => setTypes(["strength"]), 1300);
-    const tap2 = flashTap("cardio", 2700);
-    const t3 = setTimeout(() => setTypes(["strength", "cardio"]), 2800);
-    const t4 = setTimeout(() => setDemoCaption("Then choose how hard to push today."), 4000);
-    const tap3 = flashTap("easy", 5300);
-    const t5 = setTimeout(() => setIntensity("easy"), 5400);
-    const t6a = setTimeout(() => setDemoCaption("Now tapping Build my workout…"), 6600);
-    const tap4 = flashTap("generate", 7600);
-    const t6 = setTimeout(() => setDemoPressing(true), 7700);
-    const t6b = setTimeout(() => setDemoClosing(true), 9700);
+    // Slow on purpose (a tester asked for it, Dec 24 2026): some people need longer to read and
+    // take in each step. First the whole list scrolls by, so nothing looks left out, then each
+    // tap gets about three seconds, and the pressed button stays for two and a half.
+    let stopScroll = () => {};
+    const t0 = setTimeout(() => setDemoCaption("First, a look at everything you can choose."), 300);
+    const s1 = setTimeout(() => { const el = listRef.current; if (el) stopScroll = slowScrollTo(el, el.scrollHeight, 3000); }, 2500);
+    const s2 = setTimeout(() => { stopScroll(); const el = listRef.current; if (el) stopScroll = slowScrollTo(el, 0, 2000); }, 8000);
+    const t1 = setTimeout(() => setDemoCaption("Pick the kinds of movement you want. You can choose more than one."), 10500);
+    const tap1 = flashTap("strength", 13400);
+    const t2 = setTimeout(() => setTypes(["strength"]), 13600);
+    const tap2 = flashTap("cardio", 16400);
+    const t3 = setTimeout(() => setTypes(["strength", "cardio"]), 16600);
+    const t4 = setTimeout(() => setDemoCaption("Then choose how hard to push today."), 19500);
+    const tap3 = flashTap("easy", 22400);
+    const t5 = setTimeout(() => setIntensity("easy"), 22600);
+    const t6a = setTimeout(() => setDemoCaption("Now tapping Build my workout…"), 25500);
+    const tap4 = flashTap("generate", 28300);
+    const t6 = setTimeout(() => setDemoPressing(true), 28500);
+    const t6b = setTimeout(() => setDemoClosing(true), 31000);
     const t7 = setTimeout(() => {
       // If the tour was skipped while this demo was running, just close without making a workout.
       const stillInTour = window.fitabilityTourStep === "workout_picking" || window.fitabilityTourStep === "workout";
       if (stillInTour) onConfirm({ workoutTypes: ["strength", "cardio"], intensity: "easy" });
       onClose();
-    }, 10200);
-    timersRef.current = [t1, t2, t3, t4, t5, t6a, t6, t6b, t7, tap1, tap2, tap3, tap4];
-    return () => timersRef.current.forEach(clearTimeout);
+    }, 31500);
+    timersRef.current = [t0, s1, s2, t1, t2, t3, t4, t5, t6a, t6, t6b, t7, tap1, tap2, tap3, tap4];
+    return () => { stopScroll(); timersRef.current.forEach(clearTimeout); };
   }, []); // Runs once, when the pop-up opens.
 
   // When the pop-up opens, focus moves to its title (a screen reader reads it).
@@ -126,11 +132,11 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
           <p className="px-5 pb-2 text-sm text-primary font-medium" role="status" aria-live="polite">{demoCaption}</p>
         )}
 
-        <div className="overflow-y-auto flex-1 px-5 pt-1 space-y-5">
+        <div ref={listRef} className="overflow-y-auto flex-1 px-5 pt-1 space-y-5">
           {/* Workout Type */}
           <div>
             <p className="text-sm font-semibold text-foreground mb-2">What type of workout? Choose one or more.</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
               {WORKOUT_TYPES.map(t => {
                 const Icon = t.icon;
                 const selected = types.includes(t.id);
@@ -145,7 +151,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
                       selected
                         ? "border-primary bg-primary/10 text-foreground"
                         : "border-border bg-background text-muted-foreground hover:border-primary/40"
-                    } ${t.id === "mixed" ? "col-span-2" : ""}`}
+                    } ${t.id === "mixed" ? "col-span-full" : ""}`}
                   >
                     <Icon className={`w-5 h-5 flex-shrink-0 ${selected ? "text-primary" : ""}`} aria-hidden="true" />
                     {/* Icon above the words, so the words get the whole width and never break in the middle. */}
@@ -164,7 +170,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
           {/* Intensity */}
           <div>
             <p className="text-sm font-semibold text-foreground mb-2">How intense?</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
               {INTENSITIES.map(i => {
                 const selected = intensity === i.id;
                 return (
