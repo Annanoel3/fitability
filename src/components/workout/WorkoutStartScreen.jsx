@@ -164,7 +164,7 @@ export default function WorkoutStartScreen({
                 </li>
               )}
             </ol>
-            <p className="mt-3 text-sm text-muted-foreground">Want something changed? Tell your Coach before you start.</p>
+            <p className="mt-3 text-sm text-muted-foreground">If an exercise does not suit you today, you can skip it during the workout.</p>
           </section>
         </div>
       )}
