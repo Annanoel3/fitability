@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { X, Loader2, Check } from "lucide-react";
 import TapIndicator from "@/components/onboarding/TapIndicator";
 import { scrollIntoScrollableParent } from "@/lib/tourScroll";
+import { prefersReducedMotion } from "@/lib/motion";
 import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
 
 const CATEGORIES = ["Warmup", "Strength", "Cardio", "Balance", "Flexibility", "Cooldown", "Breathing", "Recovery"];
@@ -19,6 +20,8 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
   const [tourFilling, setTourFilling] = useState(false);
   const [demoPressing, setDemoPressing] = useState(false);
   const [tapTarget, setTapTarget] = useState(null);
+  const [demoOpen, setDemoOpen] = useState(null); // which drop-down list the demo is showing
+  const [demoNote, setDemoNote] = useState("Filling this in for you...");
   const bodyRef = useRef(null);
 
   // Refs for each field the demo "taps" during the tour
@@ -73,50 +76,83 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
     // The tour hides its bar while this form fills itself in, so nothing covers it.
     window.dispatchEvent(new CustomEvent("fitability-tour-demo", { detail: true }));
 
-    // Helper: flash tap indicator on a field for 900ms
-    const flashTap = (key, at) => setTimeout(() => {
-      setTapTarget(key);
-      scrollIntoScrollableParent(fieldRefs[key]?.current);
-      setTimeout(() => setTapTarget(null), 900);
-    }, at);
+    // Slow on purpose (a tester asked for it, Dec 24 2026): the words are typed letter by letter,
+    // each drop-down list opens so its choices can be seen before one is picked, and every
+    // field stays still for a moment before the next one. One clock (t) runs through it all.
+    const timers = [];
+    let t = 800;
+    const at = (fn) => timers.push(setTimeout(fn, t));
+    const tap = (key, ms = 1400) => {
+      at(() => { setTapTarget(key); scrollIntoScrollableParent(fieldRefs[key]?.current); });
+      const end = t + ms;
+      timers.push(setTimeout(() => setTapTarget((cur) => (cur === key ? null : cur)), end));
+    };
+    const HOLD = 1300;
+    const instant = prefersReducedMotion();
+    // Types `text` into a form field. With Reduce motion on, the whole text appears at once.
+    const type = (key, field, text, note) => {
+      at(() => setDemoNote(note));
+      tap(key);
+      t += 500;
+      if (instant) {
+        at(() => setForm((f) => ({ ...f, [field]: text })));
+      } else {
+        for (let k = 1; k <= text.length; k++) {
+          const part = text.slice(0, k);
+          timers.push(setTimeout(() => {
+            setForm((f) => ({ ...f, [field]: part }));
+            // A long text keeps its newest line in view inside its own box.
+            const box = fieldRefs[key]?.current?.querySelector("textarea");
+            if (box) box.scrollTop = box.scrollHeight;
+          }, t + k * 40));
+        }
+        t += text.length * 40;
+      }
+      t += HOLD;
+    };
+    // Opens a drop-down list, leaves its choices on screen, then picks one.
+    const choose = (key, field, value, note) => {
+      at(() => setDemoNote(note));
+      tap(key, 1000);
+      t += 900;
+      at(() => setDemoOpen(key));
+      t += 2200;
+      at(() => setForm((f) => ({ ...f, [field]: value })));
+      t += 900;
+      at(() => setDemoOpen(null));
+      t += HOLD;
+    };
+    const number = (key, field, value, note) => {
+      at(() => setDemoNote(note));
+      tap(key);
+      t += 600;
+      at(() => setForm((f) => ({ ...f, [field]: value })));
+      t += HOLD + 400;
+    };
 
-    const steps = [
-      [500,  () => setForm(f => ({ ...f, name: "Seated Marches" }))],
-      [1800, () => setForm(f => ({ ...f, description: "Gentle warm-up — march in place at your own pace." }))],
-      [3100, () => setForm(f => ({ ...f, instructions: "1. Sit tall in your chair.\n2. Lift one knee, then the other, as if marching.\n3. Keep a steady rhythm for 30 seconds." }))],
-      [4400, () => setForm(f => ({ ...f, category: "Cardio" }))],
-      [5700, () => setForm(f => ({ ...f, position: "Seated" }))],
-      [7000, () => setForm(f => ({ ...f, difficulty: "Easy" }))],
-      [8300, () => setForm(f => ({ ...f, default_sets: 3 }))],
-      [9600, () => setForm(f => ({ ...f, default_reps: 12 }))],
-      [10900, () => setForm(f => ({ ...f, default_duration_seconds: 30 }))],
-      [12200, () => setForm(f => ({ ...f, muscles_used: "quads, hip flexors, core" }))],
-      [13500, () => {
-        setDemoPressing(true);
-      }],
-      [15200, () => {
-        setTourFilling(false);
-        setDemoPressing(false);
-        onClose();
-        window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "create_exercise_filled" }));
-      }],
-    ];
-    // Tap indicators fire slightly before each field is filled
-    const taps = [
-      flashTap("name", 400),
-      flashTap("description", 1700),
-      flashTap("instructions", 3000),
-      flashTap("category", 4300),
-      flashTap("position", 5600),
-      flashTap("difficulty", 6900),
-      flashTap("sets", 8200),
-      flashTap("reps", 9500),
-      flashTap("seconds", 10800),
-      flashTap("muscles", 12100),
-      flashTap("create", 13400),
-    ];
-    const timers = steps.map(([delay, fn]) => setTimeout(fn, delay));
-    return () => { timers.forEach(clearTimeout); taps.forEach(clearTimeout); };
+    type("name", "name", "Seated Marches", "Typing a name for the exercise…");
+    type("description", "description", "Gentle warm-up. March in place at your own pace.", "Saying what the exercise is for…");
+    type("instructions", "instructions", "1. Sit tall in your chair.\n2. Lift one knee, then the other, as if marching.\n3. Keep a steady rhythm for 30 seconds.", "Writing the steps…");
+    choose("category", "category", "Cardio", "Choosing the kind of exercise from the list…");
+    choose("position", "position", "Seated", "Choosing the position from the list…");
+    choose("difficulty", "difficulty", "Easy", "Choosing how hard it is from the list…");
+    number("sets", "default_sets", 3, "Setting how many sets…");
+    number("reps", "default_reps", 12, "Setting how many reps…");
+    number("seconds", "default_duration_seconds", 30, "Setting how many seconds…");
+    type("muscles", "muscles_used", "quads, hip flexors, core", "Typing the muscles it works…");
+    at(() => setDemoNote("Now tapping Create…"));
+    tap("create");
+    t += 600;
+    at(() => setDemoPressing(true));
+    t += 2500;
+    at(() => {
+      setTourFilling(false);
+      setDemoPressing(false);
+      setDemoOpen(null);
+      onClose();
+      window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "create_exercise_filled" }));
+    });
+    return () => { timers.forEach(clearTimeout); };
   }, []);
 
   const handleSubmit = async () => {
@@ -164,7 +200,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <div>
             <h2 id="ce-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Create Exercise</h2>
-            {tourFilling && <p className="text-xs text-primary font-medium mt-0.5">Filling this in for you...</p>}
+            {tourFilling && <p className="text-sm text-primary font-medium mt-0.5" role="status" aria-live="polite">{demoNote}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
             <X className="w-5 h-5" aria-hidden="true" />
@@ -208,22 +244,22 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
           <div className="grid grid-cols-2 gap-2">
             <div ref={fieldRefs.category}>
               <label htmlFor="ce-cat" className="text-sm font-semibold text-foreground">Category *</label>
-              <Select value={form.category} onValueChange={v => setForm({...form, category: v})}>
+              <Select value={form.category} onValueChange={v => setForm({...form, category: v})} {...(tourFilling ? { open: demoOpen === "category" } : {})}>
                 <SelectTrigger id="ce-cat" aria-label="Category" className="mt-1 h-11">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={tourFilling ? "pointer-events-none" : undefined}>
                   {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div ref={fieldRefs.position}>
               <label htmlFor="ce-pos" className="text-sm font-semibold text-foreground">Position *</label>
-              <Select value={form.position} onValueChange={v => setForm({...form, position: v})}>
+              <Select value={form.position} onValueChange={v => setForm({...form, position: v})} {...(tourFilling ? { open: demoOpen === "position" } : {})}>
                 <SelectTrigger id="ce-pos" aria-label="Position" className="mt-1 h-11">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className={tourFilling ? "pointer-events-none" : undefined}>
                   {POSITIONS.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -232,11 +268,11 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
 
           <div ref={fieldRefs.difficulty}>
             <label htmlFor="ce-diff" className="text-sm font-semibold text-foreground">Difficulty</label>
-            <Select value={form.difficulty} onValueChange={v => setForm({...form, difficulty: v})}>
+            <Select value={form.difficulty} onValueChange={v => setForm({...form, difficulty: v})} {...(tourFilling ? { open: demoOpen === "difficulty" } : {})}>
               <SelectTrigger id="ce-diff" aria-label="Difficulty" className="mt-1 h-11">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={tourFilling ? "pointer-events-none" : undefined}>
                 {DIFFICULTIES.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
               </SelectContent>
             </Select>
