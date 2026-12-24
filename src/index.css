@@ -244,17 +244,17 @@ html[data-text-size="xlarge"] {
      --tour-ink    the text on that fill
      --tour-glow   the outline and arrows that point at a glowing button
    It was navy blue until Dec 24 2026 (the owner found the blue made the app look medical),
-   then a burnt orange (she liked it no better). She then chose the dark green "Tom Thumb"
-   (#2F4D2A) from an orange palette she liked, which also has "Chalet Green" (#616D3D): that
-   lighter green is the fill in dark mode, where Tom Thumb would sink into the background.
-   White text passes contrast on both (about 10:1 and 5.5:1). The names still say "navy"
-   because many files use them. */
+   then a burnt orange (she liked it no better). She then picked greens from an orange palette
+   she liked: first the dark "Tom Thumb" (#2F4D2A), then, the same day, the lighter army green
+   "Chalet Green" (#616D3D), which is the fill in light and dark mode now. Tom Thumb is kept,
+   a shade darker, for high contrast. White text on Chalet Green is about 5.5:1. The names still
+   say "navy" because many files use them. */
 :root {
-  --tour-navy: #2f4d2a;
-  --tour-navy-hover: #223a1f;
-  --tour-navy-glow: rgba(47, 77, 42, 0.35);
+  --tour-navy: #616d3d;
+  --tour-navy-hover: #525c33;
+  --tour-navy-glow: rgba(97, 109, 61, 0.35);
   --tour-ink: #ffffff;
-  --tour-glow: #2f4d2a;
+  --tour-glow: #616d3d;
 }
 .dark {
   --tour-navy: #616d3d;
