@@ -583,7 +583,10 @@ function readResumeStop(profileId) {
 function saveResumeStop(profileId, step) {
   try {
     if (!profileId) return;
-    localStorage.setItem(RESUME_KEY, JSON.stringify({ pid: profileId, step: stopOf(step), at: Date.now() }));
+    // A step that waits for Next has already done its part (the workout is made, the message is
+    // sent), so a reload goes on to the step after it instead of asking for the same thing twice.
+    const resumeAt = PACED_STEPS[step] ? PACED_STEPS[step].next : stopOf(step);
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ pid: profileId, step: resumeAt, at: Date.now() }));
   } catch { /* storage full or blocked */ }
 }
 
