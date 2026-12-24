@@ -242,25 +242,27 @@ html[data-text-size="xlarge"] {
      --tour-ink    the text on that fill
      --tour-glow   the outline and arrows that point at a glowing button
    It was navy blue until Dec 24 2026 (the owner found the blue made the app look medical),
-   then a burnt orange for an hour (she liked it no better). It is now the app's own orange
-   with the app's dark text, the same pair as every main button. The names still say "navy"
+   then a burnt orange (she liked it no better). She then chose the dark green "Tom Thumb"
+   (#2F4D2A) from an orange palette she liked, which also has "Chalet Green" (#616D3D): that
+   lighter green is the fill in dark mode, where Tom Thumb would sink into the background.
+   White text passes contrast on both (about 10:1 and 5.5:1). The names still say "navy"
    because many files use them. */
 :root {
-  --tour-navy: hsl(38 95% 54%);
-  --tour-navy-hover: hsl(38 95% 48%);
-  --tour-navy-glow: hsla(38, 95%, 54%, 0.45);
-  --tour-ink: hsl(222 47% 11%);
-  --tour-glow: hsl(222 47% 11%);
+  --tour-navy: #2f4d2a;
+  --tour-navy-hover: #223a1f;
+  --tour-navy-glow: rgba(47, 77, 42, 0.35);
+  --tour-ink: #ffffff;
+  --tour-glow: #2f4d2a;
 }
 .dark {
-  --tour-navy: hsl(38 95% 56%);
-  --tour-navy-hover: hsl(38 95% 50%);
-  --tour-navy-glow: hsla(38, 95%, 56%, 0.45);
-  --tour-ink: hsl(210 25% 8%);
-  --tour-glow: #fff7ed;
+  --tour-navy: #616d3d;
+  --tour-navy-hover: #525c33;
+  --tour-navy-glow: rgba(197, 214, 163, 0.4);
+  --tour-ink: #ffffff;
+  --tour-glow: #c5d6a3;
 }
-.high-contrast { --tour-navy: hsl(28 100% 24%); --tour-navy-hover: hsl(28 100% 20%); --tour-ink: #ffffff; --tour-glow: #000000; }
-.dark.high-contrast { --tour-navy: hsl(38 100% 62%); --tour-navy-hover: hsl(38 100% 56%); --tour-ink: #000000; --tour-glow: #ffffff; }
+.high-contrast { --tour-navy: #1f3a1c; --tour-navy-hover: #142812; --tour-ink: #ffffff; --tour-glow: #1f3a1c; }
+.dark.high-contrast { --tour-navy: #4c5630; --tour-ink: #ffffff; --tour-glow: #e3f0c8; }
 .tour-arrow-icon {
   color: var(--tour-glow);
   filter: drop-shadow(0 0 8px var(--tour-navy-glow));
