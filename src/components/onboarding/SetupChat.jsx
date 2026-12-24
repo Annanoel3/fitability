@@ -627,6 +627,10 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) submitTyped(e); }}
                 rows={2}
                 placeholder="Type your answer"
+                autoCorrect="on"
+                autoCapitalize="sentences"
+                autoComplete="on"
+                spellCheck={true}
                 disabled={limitReached}
                 className="text-base flex-1 min-h-11"
               />

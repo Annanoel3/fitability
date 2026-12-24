@@ -814,6 +814,9 @@ export default function WorkoutPage() {
           audioOn={audio.audioMode}
           voiceOn={audio.voiceOn}
           preferAudio={preferAudio}
+          exercises={exercises}
+          warmup={workoutData?.warmup}
+          cooldown={workoutData?.cooldown}
           onStart={() => beginWorkout("fresh")}
           onContinue={() => beginWorkout("continue")}
           onStartOver={() => beginWorkout("fresh")}

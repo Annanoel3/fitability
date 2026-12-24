@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Headphones, Play, RotateCcw, Timer, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { exerciseCountText, shownName } from "@/lib/workoutData";
 
 /**
  * The screen before a workout starts. Large buttons only:
@@ -8,12 +9,17 @@ import { Button } from "@/components/ui/button";
  *
  * `preferAudio` is true for a person who chose to answer the setup questions by voice.
  * For them the audio coaching button comes first, with a line that says why.
+ *
+ * Under the buttons: what to have ready (equipment and positions) and the list of exercises,
+ * so a person can set up, or decide to change something, before starting (asked for by a
+ * tester, Dec 24 2026). Both are left out when the workout has no exercise list.
  */
 export default function WorkoutStartScreen({
   title, minutes, level, exerciseCount,
   savedDoneCount, hasSavedProgress, isRestart,
   audioOn, voiceOn, preferAudio,
   onStart, onContinue, onStartOver, onAudioOn, onAudioOff, onBack,
+  exercises, warmup, cooldown,
 }) {
   const audioFirst = !!preferAudio && !audioOn;
   // When audio coaching is offered first it is the filled button, and the start buttons are outlined.
@@ -28,6 +34,19 @@ export default function WorkoutStartScreen({
     level || null,
     exerciseCount ? `${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"}` : null,
   ].filter(Boolean).join(", ");
+
+  const list = Array.isArray(exercises) ? exercises.filter((ex) => ex && ex.name) : [];
+  const unique = (values) => {
+    const seen = new Set();
+    return values.filter((v) => {
+      const key = String(v || "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+  const gear = unique(list.flatMap((ex) => (Array.isArray(ex.equipment) ? ex.equipment : [])));
+  const positions = unique(list.map((ex) => ex.position));
 
   return (
     <div className="mx-auto flex min-h-[60vh] w-full max-w-sm flex-col items-center justify-center gap-5 px-4 py-6 text-center">
@@ -109,6 +128,46 @@ export default function WorkoutStartScreen({
           Go back to Home
         </Button>
       </div>
+
+      {list.length > 0 && (
+        <div className="w-full space-y-4 text-left">
+          <section aria-labelledby="start-need-heading" className="rounded-xl border border-border bg-card p-4">
+            <h2 id="start-need-heading" className="font-heading text-lg font-semibold text-foreground">What to have ready</h2>
+            <p className="mt-1 text-base text-foreground">
+              {gear.length > 0 ? `Equipment: ${gear.join(", ")}.` : "No equipment is needed."}
+            </p>
+            {positions.length > 0 && (
+              <p className="mt-1 text-base text-foreground">Positions: {positions.join(", ")}.</p>
+            )}
+          </section>
+          <section aria-labelledby="start-list-heading" className="rounded-xl border border-border bg-card p-4">
+            <h2 id="start-list-heading" className="font-heading text-lg font-semibold text-foreground">In this workout</h2>
+            <ol className="mt-2 space-y-2">
+              {warmup && (
+                <li className="text-base text-foreground">
+                  <span className="font-medium">Warm-up{warmup.name ? `: ${shownName(warmup.name)}` : ""}</span>
+                </li>
+              )}
+              {list.map((ex, i) => {
+                const amount = exerciseCountText(ex);
+                const extra = [ex.position, amount].filter(Boolean).join(", ");
+                return (
+                  <li key={(ex.exercise_id || ex.name) + "-" + i} className="text-base text-foreground">
+                    <span className="font-medium">{i + 1}. {shownName(ex.name)}</span>
+                    {extra ? <span className="block text-sm text-muted-foreground">{extra}</span> : null}
+                  </li>
+                );
+              })}
+              {cooldown && (
+                <li className="text-base text-foreground">
+                  <span className="font-medium">Cool-down{cooldown.name ? `: ${shownName(cooldown.name)}` : ""}</span>
+                </li>
+              )}
+            </ol>
+            <p className="mt-3 text-sm text-muted-foreground">Want something changed? Tell your Coach before you start.</p>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
