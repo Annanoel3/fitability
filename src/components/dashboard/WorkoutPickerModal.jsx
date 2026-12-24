@@ -31,6 +31,7 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   const dialogRef = useRef(null);
   const titleRef = useRef(null);
   const listRef = useRef(null);
+  const skipDemoRef = useRef(null);
 
   // Refs for each button that gets tapped during the demo
   const btnRefs = {
@@ -71,14 +72,19 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
     const tap4 = flashTap("generate", 28300);
     const t6 = setTimeout(() => setDemoPressing(true), 28500);
     const t6b = setTimeout(() => setDemoClosing(true), 31000);
-    const t7 = setTimeout(() => {
+    const finish = () => {
+      stopScroll();
+      timersRef.current.forEach(clearTimeout);
       // If the tour was skipped while this demo was running, just close without making a workout.
       const stillInTour = window.fitabilityTourStep === "workout_picking" || window.fitabilityTourStep === "workout";
       if (stillInTour) onConfirm({ workoutTypes: ["strength", "cardio"], intensity: "easy" });
       onClose();
-    }, 31500);
+    };
+    const t7 = setTimeout(finish, 31500);
     timersRef.current = [t0, s1, s2, t1, t2, t3, t4, t5, t6a, t6, t6b, t7, tap1, tap2, tap3, tap4];
-    return () => { stopScroll(); timersRef.current.forEach(clearTimeout); };
+    // "Skip this demo" in the corner ends it early, for anyone who does not want to watch it all.
+    skipDemoRef.current = finish;
+    return () => { stopScroll(); timersRef.current.forEach(clearTimeout); skipDemoRef.current = null; };
   }, []); // Runs once, when the pop-up opens.
 
   // When the pop-up opens, focus moves to its title (a screen reader reads it).
@@ -122,6 +128,11 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
           <h2 id="picker-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Choose Your Workout</h2>
+          {isTourPicking && (
+            <button type="button" onClick={() => skipDemoRef.current && skipDemoRef.current()} className="relative z-[70] flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground">
+              Skip this demo
+            </button>
+          )}
           {!isTourPicking && (
             <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
               <X className="w-5 h-5" aria-hidden="true" />

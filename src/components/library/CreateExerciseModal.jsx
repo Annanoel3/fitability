@@ -23,6 +23,7 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
   const [demoOpen, setDemoOpen] = useState(null); // which drop-down list the demo is showing
   const [demoNote, setDemoNote] = useState("Filling this in for you...");
   const bodyRef = useRef(null);
+  const skipDemoRef = useRef(null);
 
   // Refs for each field the demo "taps" during the tour
   const fieldRefs = {
@@ -145,14 +146,18 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
     t += 600;
     at(() => setDemoPressing(true));
     t += 2500;
-    at(() => {
+    const finish = () => {
+      timers.forEach(clearTimeout);
       setTourFilling(false);
       setDemoPressing(false);
       setDemoOpen(null);
       onClose();
       window.dispatchEvent(new CustomEvent("fitability-tour-action", { detail: "create_exercise_filled" }));
-    });
-    return () => { timers.forEach(clearTimeout); };
+    };
+    at(finish);
+    // "Skip this demo" in the corner ends it early, for anyone who does not want to watch it all.
+    skipDemoRef.current = finish;
+    return () => { timers.forEach(clearTimeout); skipDemoRef.current = null; };
   }, []);
 
   const handleSubmit = async () => {
@@ -202,9 +207,15 @@ export default function CreateExerciseModal({ onClose, onSuccess }) {
             <h2 id="ce-title" ref={titleRef} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Create Exercise</h2>
             {tourFilling && <p className="text-sm text-primary font-medium mt-0.5" role="status" aria-live="polite">{demoNote}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          {tourFilling ? (
+            <button type="button" onClick={() => skipDemoRef.current && skipDemoRef.current()} className="relative z-[70] flex-shrink-0 min-h-[2.75rem] px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 rounded-lg hover:bg-muted/60 hover:text-foreground">
+              Skip this demo
+            </button>
+          ) : (
+            <button type="button" onClick={onClose} aria-label="Close" className="p-2 min-w-[2.75rem] min-h-[2.75rem] flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground">
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div ref={bodyRef} className="overflow-y-auto flex-1 px-5 space-y-3">
