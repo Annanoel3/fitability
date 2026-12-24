@@ -1054,7 +1054,7 @@ export default function OnboardingTour({ profile, onComplete }) {
     return (
       <TourCard tourStep={tourStep} title="You're in the tour" primaryLabel="Got it, let's go" onPrimary={goNext} onBack={backFor} onSkip={askSkip}>
         <p>
-          All you do is tap the glowing button on each step. Sometimes the app then plays a short demo by itself: just watch, there is nothing to tap until the next glowing button. Some buttons are paused until the tour is done. Tap Back to go back a step, or Skip tour to leave at any time.
+          All you do is tap the glowing button on each step. Sometimes the app then plays a short demo by itself. Just watch until the next glowing button. Back goes back a step, and Skip tour leaves at any time.
         </p>
       </TourCard>
     );
