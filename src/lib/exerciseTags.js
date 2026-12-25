@@ -198,6 +198,8 @@ export const AUDIENCE_LABELS = {
   quadriplegia: "people with paralysis of the arms and legs",
   spinal_cord_injury: "people with a spinal cord injury",
   stroke: "people recovering from a stroke",
+  weak_arm_help: "people with one arm that barely moves",
+  weak_leg_help: "people with one leg that barely moves",
   copd: "people with a lung condition",
   heart_condition: "people with a heart condition",
   low_vision: "people who are blind or have low vision",
@@ -216,6 +218,8 @@ export function audienceKeysFor(conditions, restriction) {
   if (out.has("quadriplegia") || out.has("paraplegia")) out.add("spinal_cord_injury");
   if (out.has("bilateral_leg_amputee")) out.add("wheelchair_user");
   if (out.has("partial_paralysis")) out.add("stroke");
+  // One weaker side that the person is working on gets the one-side recovery versions too.
+  if (out.has("one_side_rehab")) out.add("stroke");
   if (out.has("dementia")) out.add("intellectual_disability");
   if (out.has("vertigo") || out.has("neuropathy")) out.add("balance_disorder");
   if (restriction && restriction.has("knee_pain")) out.add("knee_pain");

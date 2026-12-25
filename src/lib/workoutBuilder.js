@@ -8,6 +8,7 @@
 //    workout without it, so the person always gets one.
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
+import { sideNote, sidePlanOf } from "./sidePlan.js";
 import { exerciseAllowed, audienceKeysFor, audienceOf, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
 import { oneSided } from "./recovery.js";
 
@@ -102,6 +103,7 @@ export function buildContext(profile, extra = {}) {
     profileConditions: tags.conditions,
     equipment: userEquipment(profile, tags.conditions),
     hiddenIds: extra.hiddenIds || new Set(),
+    sideNote: sideNote(profile),
     floor: getDifficultyFloor(profile, tags.restriction),
     // How the last workouts felt: -2 (too hard) to 2 (too easy). Moves the level by one step at most.
     shift: Math.max(-2, Math.min(2, Math.round(Number(profile && profile.difficulty_shift) || 0))),
@@ -405,6 +407,8 @@ function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi
     exercises: items,
     cooldown: section(coolEx, "Cool-down", "Sit or lie comfortably. Breathe slowly in through your nose and out through your mouth."),
     safety_review: notes.join(" "),
+    // What to do with a weaker side in this workout (shown before it starts, and read out).
+    side_note: ctx.sideNote || "",
     built_with_ai: usedAi === true,
   };
 }
@@ -448,7 +452,9 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
     "- Asked for: " + types + ", intensity " + pools.level.label + ".",
     sidesInWords(p)
       ? (oneSided(p.side_severity)
-        ? "- One side of the body is affected: " + sidesInWords(p) + ". Prefer exercises the stronger side can lead or that are done seated or supported. Never give a limb that barely moves weight to bear or a load to lift; keep loads light and sets small for any affected limb."
+        ? (sidePlanOf(p) === "rest"
+          ? "- One side of the body is weaker: " + sidesInWords(p) + ". They were told to rest or protect that side. Choose exercises the stronger side and the rest of the body can do, and none that load the weaker arm or leg."
+          : "- One side of the body is weaker: " + sidesInWords(p) + ". They are working on that side, so do NOT avoid it: weaker limbs are exercised at their own level. Include exercises that use the weaker arm or leg, and prefer ones where both sides work together or the stronger side can help the weaker one. For exercises that use a clearly weaker limb, give the usual amounts or fewer, never more. A limb that barely moves never bears weight and never lifts a load: it only gets movements that a hand helps with (their names say \"Helps\"); pick at least one of those when the list has one.")
         : "- Affected arms and legs: " + sidesInWords(p) + ". Never give a limb that barely moves weight to bear or a load to lift, and never an exercise that needs it to move; keep loads light and sets small for any affected limb.")
       : "",
     p.about_me

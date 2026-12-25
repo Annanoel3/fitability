@@ -109,6 +109,7 @@ export function parseWorkoutData(raw) {
     warmup: normalizeSection(data.warmup),
     exercises: list.filter((e) => e && typeof e === "object" && !Array.isArray(e)).map(normalizeExercise),
     cooldown: normalizeSection(data.cooldown),
+    side_note: text(data.side_note).replace(/\s+/g, " ").slice(0, 400),
   };
 }
 

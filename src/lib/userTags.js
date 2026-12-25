@@ -13,6 +13,7 @@
 // condition rules are listed there too.
 
 import { conditionKeyFromLabel } from "./conditionList.js";
+import { sidePlanOf } from "./sidePlan.js";
 
 export const DIFFICULTY_RANK = { Beginner: 1, Easy: 2, Moderate: 3, Advanced: 4 };
 
@@ -419,6 +420,14 @@ export function buildUserTags(profile) {
   if (bothLegsSevere) addR("no_legs", "cannot_stand", "no_floor", "no_high_impact", "balance_issues");
   const sameBothSides = ["arm", "leg"].every((part) => (levelOf("left", part) || "none") === (levelOf("right", part) || "none"));
   if (anySide && !sameBothSides) addC("stroke_recovery", "coordination", "fall_prevention");
+  // A weaker side is worked, at its own level, unless the person was told to rest it
+  // (src/lib/sidePlan.js). Working it brings in the exercises written for one-side recovery,
+  // and, for an arm or a leg that barely moves, the ones where the stronger hand helps it move.
+  if (anySide && !sameBothSides && sidePlanOf(p) === "work") {
+    conditions.add("one_side_rehab");
+    if (!bothArmsSevere && (levelOf("left", "arm") === "severe" || levelOf("right", "arm") === "severe")) conditions.add("weak_arm_help");
+    if (!bothLegsSevere && (levelOf("left", "leg") === "severe" || levelOf("right", "leg") === "severe")) conditions.add("weak_leg_help");
+  }
 
   // 5. Ability answers (exact option strings from the onboarding questions).
   const ca = (p.current_abilities && typeof p.current_abilities === "object") ? p.current_abilities : {};

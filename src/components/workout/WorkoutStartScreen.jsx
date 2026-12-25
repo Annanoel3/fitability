@@ -19,7 +19,7 @@ export default function WorkoutStartScreen({
   savedDoneCount, hasSavedProgress, isRestart,
   audioOn, voiceOn, preferAudio,
   onStart, onContinue, onStartOver, onAudioOn, onAudioOff, onBack,
-  exercises, warmup, cooldown,
+  exercises, warmup, cooldown, sideNote,
 }) {
   const audioFirst = !!preferAudio && !audioOn;
   // When audio coaching is offered first it is the filled button, and the start buttons are outlined.
@@ -140,6 +140,12 @@ export default function WorkoutStartScreen({
               <p className="mt-1 text-base text-foreground">Positions: {positions.join(", ")}.</p>
             )}
           </section>
+          {sideNote ? (
+            <section aria-labelledby="start-side-heading" className="rounded-xl border border-border bg-card p-4">
+              <h2 id="start-side-heading" className="font-heading text-lg font-semibold text-foreground">Your weaker side</h2>
+              <p className="mt-1 text-base text-foreground">{sideNote}</p>
+            </section>
+          ) : null}
           <section aria-labelledby="start-list-heading" className="rounded-xl border border-border bg-card p-4">
             <h2 id="start-list-heading" className="font-heading text-lg font-semibold text-foreground">In this workout</h2>
             <ol className="mt-2 space-y-2">

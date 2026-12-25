@@ -96,6 +96,8 @@ export function welcomeLines(title, options) {
   } else {
     lines.push("Use the large buttons on the screen to move through the workout.");
   }
+  // What to do with a weaker side, for people who do not read the start screen.
+  if (opts.sideNote) splitIntoLines(endSentence(cleanForSpeech(opts.sideNote))).forEach((l) => lines.push(l));
   return lines;
 }
 
