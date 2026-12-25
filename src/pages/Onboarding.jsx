@@ -74,6 +74,7 @@ export default function Onboarding() {
 
   const [phase, setPhase] = useState("loading"); // loading | error | resume | chat | steps
   const [resumeChat, setResumeChat] = useState(false); // the half-finished setup was the chat
+  const [backToChat, setBackToChat] = useState(false); // came back to the chat from the step-by-step screens
   const [editMode, setEditMode] = useState(null); // null = first-time onboarding
   const [step, setStep] = useState(0);
   const [data, setData] = useState({});
@@ -551,6 +552,16 @@ export default function Onboarding() {
 
   const saveChatProgress = useCallback(() => queueProgressSave(0), [queueProgressSave]);
 
+  // From the step-by-step screens back to the chat (owner's request, Dec 24, 2026: someone who
+  // tapped "Answer step by step instead" by accident must be able to get back). Everything
+  // answered on the screens is kept; the chat asks only about what is still open.
+  const goToChat = useCallback(() => {
+    if (busyRef.current || editModeRef.current) return;
+    queueProgressSave(0);
+    setBackToChat(true);
+    setPhase("chat");
+  }, [queueProgressSave]);
+
   /* ───────────── screens ───────────── */
 
   if (phase === "loading") {
@@ -673,6 +684,7 @@ export default function Onboarding() {
         onVoiceModeChange={handleVoiceMode}
         saving={busy === "save"}
         saveError={saveError}
+        returning={backToChat}
       />
     );
   }
@@ -725,15 +737,15 @@ export default function Onboarding() {
       {/* Scrollable Step Content */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto onboarding-scroll">
         <style>{`
-          .onboarding-scroll { scroll-padding-bottom: 13rem; }
+          .onboarding-scroll { scroll-padding-bottom: 16rem; }
           .onboarding-scroll input,
           .onboarding-scroll select,
           .onboarding-scroll textarea,
           .onboarding-scroll [tabindex]:not([tabindex="-1"]) {
-            scroll-margin-bottom: 13rem;
+            scroll-margin-bottom: 16rem;
           }
         `}</style>
-        <div className="max-w-2xl mx-auto px-4 py-6 pb-56">
+        <div className="max-w-2xl mx-auto px-4 py-6 pb-72">
           <VoiceOnboarding
             stepKey={stepKey}
             isFirstStep={step === 0}
@@ -796,6 +808,11 @@ export default function Onboarding() {
               {!isLastStep && !busy && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
             </Button>
           </div>
+          {!editMode && (
+            <button type="button" onClick={goToChat} disabled={!!busy} className="mt-1 w-full min-h-11 text-sm text-muted-foreground underline">
+              Go back to the chat instead
+            </button>
+          )}
         </div>
       </div>
     </div>

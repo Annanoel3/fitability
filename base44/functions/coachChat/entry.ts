@@ -55,6 +55,7 @@ PAIN REPORTS
 CHANGES
 - People recover and change over time, for example after a stroke or with therapy. When the person tells you something lasting changed (a side that is stronger or weaker, something they can or cannot do now, a new condition, an injury, surgery, new equipment), call save_profile_note with one short sentence in their words, and say you saved it for their future workouts.
 - When the change is about how well one arm or leg moves on one side of the body, also call update_affected_side. Levels: none = moves normally, mild = a little weaker, moderate = clearly weaker, severe = barely moves or cannot move. Use the side they named; if they did not say which side, ask "Left, right, or both?" first.
+- A weaker side is worked, at its own level, unless the profile says they were told to rest it (see "Plan for the weaker side"). Never tell someone to avoid using a weaker arm or leg unless that plan says rest. When they tell you a doctor or therapist said to rest or protect that side, or that they are now cleared or told to exercise it, call set_weaker_side_plan and say their next workouts will follow it. Never choose it for them.
 - Only save what they said. Never guess a level they did not describe; ask "Would you say it is a little weaker, clearly weaker, or that it barely moves?" if unsure.
 - Do not use these for pain (use record_pain) or for one bad day.
 
@@ -135,6 +136,20 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'set_weaker_side_plan',
+      description: 'Save what the person says their workouts should do with a weaker side: work it at its own level, or rest it because a doctor or therapist told them to.',
+      parameters: {
+        type: 'object',
+        required: ['plan'],
+        properties: {
+          plan: { type: 'string', enum: ['work', 'rest'], description: 'work = exercise the weaker side too, at its own level; rest = they were told to rest or protect it' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'save_app_feedback',
       description: 'Pass feedback about the app itself, a bug report, or a request for something the app cannot do, on to the developer. Never include health details.',
       parameters: {
@@ -180,6 +195,7 @@ function buildContext(profile, workoutPlan) {
 - Health risks they flagged: ${risks}${p.risk_factor_other ? ' | Other: ' + cleanLine(p.risk_factor_other, 300) : ''}
 - In their own words: ${aboutMe || 'Not given'}
 - One side affected: ${sides || 'None given'}
+- Plan for the weaker side: ${!sides ? 'Does not apply' : p.side_plan === 'rest' ? 'Rest it (they were told to protect it); the stronger side does the work' : 'Work it too, at its own level'}
 - How much their conditions affect daily life: ${cleanLine(p.condition_severity, 40) || 'Not given'}; says their fitness is: ${cleanLine(p.self_reported_fitness, 40) || 'Not given'}
 - Goals: ${listText(p.goals, 'Not set')}
 - Equipment they have: ${listText(p.equipment, 'A chair and a wall only')}
@@ -389,6 +405,15 @@ export default async function (req) {
           await base44.entities.UserProfile.update(workingProfile.id, { side_severity, easy_streak: 0 });
           workingProfile = { ...workingProfile, side_severity };
           toolResults.push({ id: call.id, content: `Saved: ${side} ${limb} is now ${SIDE_WORDS[level]}.` });
+        } else if (call.name === 'set_weaker_side_plan') {
+          const plan = call.args.plan === 'work' || call.args.plan === 'rest' ? call.args.plan : '';
+          if (!plan || !workingProfile) {
+            toolResults.push({ id: call.id, content: 'Not saved. Ask whether they were told to work that side or to rest it.' });
+            continue;
+          }
+          await base44.entities.UserProfile.update(workingProfile.id, { side_plan: plan });
+          workingProfile = { ...workingProfile, side_plan: plan };
+          toolResults.push({ id: call.id, content: plan === 'rest' ? 'Saved: their next workouts go easy on the weaker side.' : 'Saved: their next workouts work the weaker side too, at its own level.' });
         } else if (call.name === 'save_app_feedback') {
           const text = cleanText(call.args.message, 2000);
           let saved = false;

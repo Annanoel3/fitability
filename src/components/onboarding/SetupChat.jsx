@@ -77,7 +77,7 @@ const listenChime = () => beep(660, 0, 0.14);
 const workingChime = () => { beep(523, 0, 0.09); beep(784, 0.1, 0.14); };
 const stopChime = () => beep(520, 0, 0.16);
 
-export default function SetupChat({ getData, onChange, onSaveProgress, onFinish, onStepByStep, onVoiceModeChange, saving, saveError }) {
+export default function SetupChat({ getData, onChange, onSaveProgress, onFinish, onStepByStep, onVoiceModeChange, saving, saveError, returning }) {
   const supported = isSpeechSupported();
   // A message whose answer never came back (the app was closed while it was sent) goes back into the box.
   const [unsent] = useState(() => {
@@ -93,16 +93,29 @@ export default function SetupChat({ getData, onChange, onSaveProgress, onFinish,
       // Kept as "here is what I have", but something is open again (for example after an app
       // update added a question): ask it, so the chat never ends on a summary that is not there.
       const end = kept[kept.length - 1];
-      const { missing } = missingFor(d);
+      const { missing, abilityIds } = missingFor(d);
+      // Back from the step-by-step screens: answers given there may have settled the question the
+      // chat ended on, so the next open one is asked (or the summary shown) instead of the old one.
+      if (returning) {
+        const ask = missing.length ? fixedQuestion(missing[0], d) : "";
+        if (!ask) return end && end.content === CHAT_DONE ? kept : [...kept, { role: "assistant", content: CHAT_DONE }];
+        return [...kept, {
+          role: "assistant",
+          content: "Okay, back to the chat. I kept what you answered on the other screens. " + ask,
+          asks: missing[0] === "abilities" ? abilityIds.slice(0, 2) : [missing[0]],
+        }];
+      }
       if (end && end.role === "assistant" && end.content === CHAT_DONE && missing.length) {
         return [...kept, { role: "assistant", content: "One more thing. " + fixedQuestion(missing[0], d) }];
       }
       return kept;
     }
     if (d.display_name) {
-      const { missing } = missingFor(d);
+      const { missing, abilityIds } = missingFor(d);
       const ask = missing.length ? fixedQuestion(missing[0], d) : CHAT_DONE;
-      return [{ role: "assistant", content: `Welcome back, ${d.display_name}. Let's finish setting up. ${ask}` }];
+      const first = { role: "assistant", content: `Welcome back, ${d.display_name}. Let's finish setting up. ${ask}` };
+      if (missing.length) first.asks = missing[0] === "abilities" ? abilityIds.slice(0, 2) : [missing[0]];
+      return [first];
     }
     return [{ role: "assistant", content: CHAT_GREETING }];
   });
