@@ -696,7 +696,7 @@ export function chatSummaryLines(d, labelFor) {
   }));
   if (sides.length) lines.push(["Arms and legs", sides.join("; ")]);
   if (weakerLimbs(data.side_severity).length) {
-    lines.push(["Your weaker side", sidePlanOf(data) === "rest" ? "Go easy on it. Your stronger side does the work" : "Work it too, at its own level"]);
+    lines.push(["Your weaker side", sidePlanOf(data) === "rest" ? "Go easy on that side. Your stronger side does the work" : "Work that side too, at its own level"]);
   }
   if ((data.disabilities || []).length) lines.push(["Conditions", data.disabilities.join(", ")]);
   const pain = Object.entries(data.pain_areas || {}).filter(([z]) => ZONE_IDS.includes(z)).map(([z, n]) => `${labelFor(z)} ${n}/10`);

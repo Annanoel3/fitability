@@ -33,8 +33,8 @@ export function hasSideSet(value) {
 }
 
 const PLAN_CHOICES = [
-  ["work", "Work it too, at its own level", "For building it back up, for example after a stroke or in rehab."],
-  ["rest", "Go easy on it", "A doctor or therapist told me to rest or protect it."],
+  ["work", "Work that side too, at its own level", "For building it back up, for example after a stroke or in rehab."],
+  ["rest", "Go easy on that side", "A doctor or therapist told me to rest or protect it."],
 ];
 
 export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, idPrefix = "side" }) {
@@ -98,7 +98,7 @@ export default function SideSeverityPicker({ value, onChange, plan, onPlanChange
             );
           })}
           {!cleanSidePlan(plan) && (
-            <p className="text-sm text-muted-foreground">Until you choose, your workouts work it too, gently, at its own level.</p>
+            <p className="text-sm text-muted-foreground">Until you choose, your workouts work that side too, gently, at its own level.</p>
           )}
         </fieldset>
       ) : null}
