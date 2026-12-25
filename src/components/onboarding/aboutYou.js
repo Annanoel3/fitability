@@ -5,6 +5,7 @@
 //
 // No React in this file. Everything is turned into exactly the same values the tap
 // flow saves (zone ids, goal and option strings, equipment ids).
+import { cleanSidePlan, sidePlanOf, weakerLimbs } from "@/lib/sidePlan";
 import {
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
@@ -398,6 +399,7 @@ export function readChatUpdates(u) {
     veteran: yesNo(src.is_veteran),
     oneSide: src.one_side_affected === true,
     sides,
+    sidePlan: cleanSidePlan(src.side_plan),
     noRisks: src.no_risk_factors === true,
     clearance: yesNo(src.needs_clearance),
   };
@@ -442,6 +444,8 @@ export function applyChat(v, cur) {
     updates.side_severity = next;
     about.oneSide = true;
   }
+  // What to do with the weaker side: work it at its own level, or rest it (src/lib/sidePlan.js).
+  if (v.sidePlan) updates.side_plan = v.sidePlan;
   if (v.noRisks && !v.risks.length && !(c.risk_factors || []).length) {
     updates.no_risk_factors = true;
     updates.risk_factors = [];
@@ -581,8 +585,14 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   about.askCount = counts;
   // "I don't know" and "skip" are answers. A "what can you do" question is only ever asked once.
   // Every item is on this list, so no question can ever go round in circles.
-  const canSkip = ["name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
-  const once = ["severity", "stats", "clearance"];
+  // After a stroke, or in rehab or therapy, the weaker side is worked: that is never asked.
+  // Only read from their own words when they have not said what to do with it.
+  if (!cleanSidePlan(data.side_plan) && out.side_plan === undefined &&
+      /\b(strokes?|hemipleg\w*|hemipares\w*|rehab\w*|physio\w*|(physical|occupational) therap\w*|\bpt\b)/i.test(words)) {
+    out.side_plan = "work";
+  }
+  const canSkip = ["side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  const once = ["severity", "stats", "clearance", "side_plan"];
   const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
     if (canSkip.includes(k) && (counts[k] >= 2 || told || (!unclear && (once.includes(k) || DONT_KNOW.test(text) || asked.length === 1)))) skip.add(k);
@@ -608,6 +618,8 @@ export function chatMissing(d, checklist) {
     !!str(isObj(data.zone_descriptions) ? data.zone_descriptions._extra : "");
   if (!hasBody) missing.push("body");
   if ((about.oneSide || looksOneSided(data)) && !sideNamed(data)) missing.push("sides");
+  // One side is weaker and they have not said whether to work it or rest it.
+  if (weakerLimbs(data.side_severity).length && !cleanSidePlan(data.side_plan)) missing.push("side_plan");
   if (zonesNeedingPain(data).length) missing.push("pain");
   if (!data.activity_level) missing.push("activity");
   if (typeof data.needs_clearance !== "boolean") missing.push("clearance");
@@ -681,6 +693,9 @@ export function chatSummaryLines(d, labelFor) {
     if (words[v]) sides.push(`${side} ${part}: ${words[v]}`);
   }));
   if (sides.length) lines.push(["Arms and legs", sides.join("; ")]);
+  if (weakerLimbs(data.side_severity).length) {
+    lines.push(["Your weaker side", sidePlanOf(data) === "rest" ? "Go easy on it. Your stronger side does the work" : "Work it too, at its own level"]);
+  }
   if ((data.disabilities || []).length) lines.push(["Conditions", data.disabilities.join(", ")]);
   const pain = Object.entries(data.pain_areas || {}).filter(([z]) => ZONE_IDS.includes(z)).map(([z, n]) => `${labelFor(z)} ${n}/10`);
   if (pain.length) lines.push(["Pain", pain.join(", ")]);
