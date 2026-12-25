@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { cleanSidePlan, weakerInWords } from "@/lib/sidePlan";
+import { MOVE_OPTIONS, SIDE_PLAN_LABELS, cleanSideMoves, cleanSidePlan, movePartsFor, planFromProfile, weakerInWords } from "@/lib/sidePlan";
 
 // "One side affected" (owner's request, Dec 20, 2026): how well each arm and leg moves, for
 // example after a stroke. Saved on the profile as side_severity { left: { arm, leg }, right: {...} }
@@ -33,11 +33,18 @@ export function hasSideSet(value) {
 }
 
 const PLAN_CHOICES = [
-  ["work", "Work that side too, at its own level", "For building it back up, for example after a stroke or in rehab."],
-  ["rest", "Go easy on that side", "A doctor or therapist told me to rest or protect it."],
+  ["work", SIDE_PLAN_LABELS.work, "For building it back up, for example after a stroke or in rehab."],
+  ["gentle", SIDE_PLAN_LABELS.gentle, "For conditions where weak muscles tire easily or should not be pushed, such as MS, post-polio or muscular dystrophy."],
+  ["rest", SIDE_PLAN_LABELS.rest, "A doctor or therapist told me to rest or protect it, or it is freshly injured."],
 ];
 
-export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, idPrefix = "side" }) {
+// `profile` is the rest of what is known about the person (their conditions and own words). With
+// no choice made, the app reads the plan from it, and this shows which one that is.
+export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, moves, onMovesChange, profile, idPrefix = "side" }) {
+  const known = { ...(profile || {}), side_severity: value, side_plan: cleanSidePlan(plan) || undefined };
+  const fromConditions = planFromProfile(known) || "work";
+  const partsToAsk = onMovesChange ? movePartsFor(known) : [];
+  const savedMoves = cleanSideMoves(moves);
   const [open, setOpen] = useState(() => hasSideSet(value));
 
   const setLevel = (side, limb, level) => {
@@ -98,9 +105,41 @@ export default function SideSeverityPicker({ value, onChange, plan, onPlanChange
             );
           })}
           {!cleanSidePlan(plan) && (
-            <p className="text-sm text-muted-foreground">Until you choose, your workouts work that side too, gently, at its own level.</p>
+            <p className="text-sm text-muted-foreground">
+              You do not have to choose. From what you told us, your workouts will use: {SIDE_PLAN_LABELS[fromConditions]}.
+            </p>
           )}
         </fieldset>
+      ) : null}
+      {open && partsToAsk.length > 0 ? (
+        <div className="space-y-3 pt-1">
+          <p className="text-sm text-muted-foreground">
+            What can that side do right now? Every stroke and every injury is different, so your workouts start from here. Small movements count.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {partsToAsk.map(({ part, side }) => {
+              const id = `${idPrefix}-move-${part}`;
+              return (
+                <div key={id}>
+                  <label htmlFor={id} className="block text-sm font-medium text-foreground mb-1">Your {side} {part}</label>
+                  <select
+                    id={id}
+                    value={savedMoves[part] || ""}
+                    onChange={(e) => {
+                      const next = { ...savedMoves };
+                      if (e.target.value) next[part] = e.target.value; else delete next[part];
+                      onMovesChange(next);
+                    }}
+                    className="w-full min-h-11 rounded-lg border border-border bg-background px-3 text-base text-foreground"
+                  >
+                    <option value="">Not sure</option>
+                    {MOVE_OPTIONS[part].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : null}
     </section>
   );

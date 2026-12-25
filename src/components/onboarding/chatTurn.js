@@ -6,6 +6,7 @@ import { activeAbilityChecklist, zoneLabel } from "@/components/onboarding/onboa
 import {
   ASKS_ABILITY, addOwnWords, applyChat, chatMissing, checkOwnWords, readChatUpdates, zonesNeedingPain,
 } from "@/components/onboarding/aboutYou";
+import { weakerLimbs } from "@/lib/sidePlan";
 import { DONT_KNOW, SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply, straight } from "@/components/onboarding/ownWords";
 
 export const CHAT_GREETING = "Hi, I'm here to set up your workouts. First, what's your first name, and how old are you?";
@@ -29,7 +30,15 @@ export function fixedQuestion(key, data) {
     case "goals": return "What do you want to get out of exercise?";
     case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
     case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all?";
-    case "side_plan": return "Are you working on building your weaker side back up, or have you been told to rest it?";
+    case "side_plan": return "What caused the weakness on that side? For example a stroke, an injury or a condition. And has a doctor or therapist told you to rest it?";
+    case "arm_moves": {
+      const arm = weakerLimbs(data && data.side_severity).find((l) => l.limb === "arm");
+      return `What can your ${arm ? arm.side + " " : "weaker "}hand and arm do right now? For example wiggle the fingers, make a fist, pick things up, or lift the arm. Any small movement counts.`;
+    }
+    case "leg_moves": {
+      const leg = weakerLimbs(data && data.side_severity).find((l) => l.limb === "leg");
+      return `What can your ${leg ? leg.side + " " : "weaker "}foot and leg do right now? For example wiggle the toes, move the ankle, lift the knee, or stand on it.`;
+    }
     case "pain": {
       // Name the areas, so they know which pain is meant.
       const areas = zonesNeedingPain(data).map((id) => zoneLabel(id).toLowerCase());
@@ -65,7 +74,7 @@ export function fixedQuestion(key, data) {
 export function knownFor(d) {
   const keys = [
     "display_name", "age", "sex", "height_ft", "height_in", "weight_lbs", "is_veteran", "goals", "activity_level",
-    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "risk_factors", "no_risk_factors",
+    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "risk_factors", "no_risk_factors",
     "needs_clearance", "self_reported_fitness", "condition_severity", "current_abilities", "equipment",
   ];
   const out = {};
@@ -91,7 +100,9 @@ function askedIn(text) {
   if (/affect your d(aily|ay)/i.test(t)) out.push("severity");
   if (/equipment/i.test(t)) out.push("equipment");
   if (/0 to 10/i.test(t)) out.push("pain");
-  if (/weaker side back up|told to rest it/i.test(t)) out.push("side_plan");
+  if (/caused the weakness/i.test(t)) out.push("side_plan");
+  if (/hand and arm do right now/i.test(t)) out.push("arm_moves");
+  if (/foot and leg do right now/i.test(t)) out.push("leg_moves");
   if (/height and weight/i.test(t)) out.push("stats");
   return out;
 }

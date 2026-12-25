@@ -208,6 +208,9 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   if (canStand && steady && (ex.position === "Seated" || ex.position === "Wheelchair")
     && ["Strength", "Cardio", "Balance"].includes(ex.category)) s -= 3;
   if (audienceOf(ex).length > 0) s += 1; // a version written for this person's group
+  // Written for what this person's weaker hand, arm, foot or leg can do right now: these must
+  // reach the list the AI chooses from, or a stroke survivor's workout misses the point.
+  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$/.test(a))) s += 3;
   if (ex.is_custom) s += 1;
   return s;
 }

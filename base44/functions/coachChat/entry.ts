@@ -55,7 +55,8 @@ PAIN REPORTS
 CHANGES
 - People recover and change over time, for example after a stroke or with therapy. When the person tells you something lasting changed (a side that is stronger or weaker, something they can or cannot do now, a new condition, an injury, surgery, new equipment), call save_profile_note with one short sentence in their words, and say you saved it for their future workouts.
 - When the change is about how well one arm or leg moves on one side of the body, also call update_affected_side. Levels: none = moves normally, mild = a little weaker, moderate = clearly weaker, severe = barely moves or cannot move. Use the side they named; if they did not say which side, ask "Left, right, or both?" first.
-- A weaker side is worked, at its own level, unless the profile says they were told to rest it (see "Plan for the weaker side"). Never tell someone to avoid using a weaker arm or leg unless that plan says rest. When they tell you a doctor or therapist said to rest or protect that side, or that they are now cleared or told to exercise it, call set_weaker_side_plan and say their next workouts will follow it. Never choose it for them.
+- What is done with a weaker side depends on why it is weak (see "Plan for the weaker side"): work = build it back up at its own level (a stroke and other causes that do not get worse by themselves); gentle = keep it moving but never push it (MS, post-polio, ALS, muscular dystrophy and similar); rest = told to rest or protect it. Never tell someone to avoid using a weaker arm or leg unless the plan says rest. When they tell you something that changes it (a doctor or therapist said to rest or protect that side, they are now cleared or told to exercise it, or a new diagnosis), call set_weaker_side_plan and say their next workouts will follow it.
+- After a stroke, recovery often shows first as a small movement. When they tell you what the weaker hand, arm, foot or leg can do now ("I can wiggle my fingers", "I can lift my knee"), be glad with them, call update_weaker_side_moves, and say their next workouts will build on it.
 - Only save what they said. Never guess a level they did not describe; ask "Would you say it is a little weaker, clearly weaker, or that it barely moves?" if unsure.
 - Do not use these for pain (use record_pain) or for one bad day.
 
@@ -142,7 +143,22 @@ const TOOLS = [
         type: 'object',
         required: ['plan'],
         properties: {
-          plan: { type: 'string', enum: ['work', 'rest'], description: 'work = exercise the weaker side too, at its own level; rest = they were told to rest or protect it' },
+          plan: { type: 'string', enum: ['work', 'gentle', 'rest'], description: 'work = exercise the weaker side too, at its own level; gentle = keep it moving but never push it; rest = they were told to rest or protect it' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_weaker_side_moves',
+      description: 'Save what the weaker hand, arm, foot or leg can do right now, when the person tells you. Choose the highest thing they say it can do.',
+      parameters: {
+        type: 'object',
+        required: ['part', 'can'],
+        properties: {
+          part: { type: 'string', enum: ['hand', 'arm', 'foot', 'leg'] },
+          can: { type: 'string', description: 'hand: none | flicker (wiggles the fingers a little) | fist (opens and closes) | grasp (picks things up and lets go). arm: none | little (shrugs or moves a little) | part (lifts part of the way) | shoulder (lifts to shoulder height). foot: none | toes (wiggles the toes) | ankle (moves the ankle up and down). leg: none | slide (slides the foot) | lift (lifts the knee when sitting) | stand (stands on it).' },
         },
       },
     },
@@ -195,7 +211,8 @@ function buildContext(profile, workoutPlan) {
 - Health risks they flagged: ${risks}${p.risk_factor_other ? ' | Other: ' + cleanLine(p.risk_factor_other, 300) : ''}
 - In their own words: ${aboutMe || 'Not given'}
 - One side affected: ${sides || 'None given'}
-- Plan for the weaker side: ${!sides ? 'Does not apply' : p.side_plan === 'rest' ? 'Rest it (they were told to protect it); the stronger side does the work' : 'Work it too, at its own level'}
+- Plan for the weaker side: ${!sides ? 'Does not apply' : p.side_plan === 'rest' ? 'Rest it (they were told to protect it); the stronger side does the work' : p.side_plan === 'gentle' ? 'Keep it moving gently, never push it' : p.side_plan === 'work' ? 'Work it too, at its own level' : 'Not chosen: the app works it at its own level, or keeps it moving gently when their conditions call for that'}
+- What the weaker side can do right now: ${movesText(p.side_moves) || 'Not given'}
 - How much their conditions affect daily life: ${cleanLine(p.condition_severity, 40) || 'Not given'}; says their fitness is: ${cleanLine(p.self_reported_fitness, 40) || 'Not given'}
 - Goals: ${listText(p.goals, 'Not set')}
 - Equipment they have: ${listText(p.equipment, 'A chair and a wall only')}
@@ -207,6 +224,18 @@ ${w ? `- Title: ${cleanLine(w.title, 120)}
 - Difficulty: ${cleanLine(w.difficulty_level, 20) || 'Not given'}
 - Length: ${Number(w.total_duration_minutes) || 'Not given'} minutes
 - Safety notes: ${cleanText(w.safety_notes, 500) || 'None'}` : 'No workout found.'}`;
+}
+
+const MOVE_VALUES = { hand: ['none', 'flicker', 'fist', 'grasp'], arm: ['none', 'little', 'part', 'shoulder'], foot: ['none', 'toes', 'ankle'], leg: ['none', 'slide', 'lift', 'stand'] };
+const MOVE_WORDS = {
+  hand: { none: 'cannot move it', flicker: 'can wiggle the fingers a little', fist: 'can open and close it', grasp: 'can pick things up and let go' },
+  arm: { none: 'cannot lift it', little: 'can shrug or move it a little', part: 'can lift it part of the way', shoulder: 'can lift it to shoulder height' },
+  foot: { none: 'cannot move it', toes: 'can wiggle the toes', ankle: 'can move the ankle up and down' },
+  leg: { none: 'cannot lift it', slide: 'can slide the foot along the floor', lift: 'can lift the knee when sitting', stand: 'can stand on it' },
+};
+function movesText(value) {
+  const m = value && typeof value === 'object' ? value : {};
+  return Object.keys(MOVE_VALUES).filter((part) => MOVE_VALUES[part].includes(m[part])).map((part) => `${part}: ${MOVE_WORDS[part][m[part]]}`).join('; ');
 }
 
 const SIDE_WORDS = { none: 'moves normally', mild: 'a little weaker', moderate: 'clearly weaker', severe: 'barely moves or cannot move' };
@@ -406,14 +435,25 @@ export default async function (req) {
           workingProfile = { ...workingProfile, side_severity };
           toolResults.push({ id: call.id, content: `Saved: ${side} ${limb} is now ${SIDE_WORDS[level]}.` });
         } else if (call.name === 'set_weaker_side_plan') {
-          const plan = call.args.plan === 'work' || call.args.plan === 'rest' ? call.args.plan : '';
+          const plan = ['work', 'gentle', 'rest'].includes(call.args.plan) ? call.args.plan : '';
           if (!plan || !workingProfile) {
             toolResults.push({ id: call.id, content: 'Not saved. Ask whether they were told to work that side or to rest it.' });
             continue;
           }
           await base44.entities.UserProfile.update(workingProfile.id, { side_plan: plan });
           workingProfile = { ...workingProfile, side_plan: plan };
-          toolResults.push({ id: call.id, content: plan === 'rest' ? 'Saved: their next workouts go easy on the weaker side.' : 'Saved: their next workouts work the weaker side too, at its own level.' });
+          toolResults.push({ id: call.id, content: plan === 'rest' ? 'Saved: their next workouts go easy on the weaker side.' : plan === 'gentle' ? 'Saved: their next workouts keep the weaker side moving gently.' : 'Saved: their next workouts work the weaker side too, at its own level.' });
+        } else if (call.name === 'update_weaker_side_moves') {
+          const part = Object.keys(MOVE_VALUES).includes(call.args.part) ? call.args.part : '';
+          const can = part && MOVE_VALUES[part].includes(call.args.can) ? call.args.can : '';
+          if (!part || !can || !workingProfile) {
+            toolResults.push({ id: call.id, content: 'Not saved. Ask what that hand, arm, foot or leg can do right now.' });
+            continue;
+          }
+          const side_moves = { ...(workingProfile.side_moves && typeof workingProfile.side_moves === 'object' ? workingProfile.side_moves : {}), [part]: can };
+          await base44.entities.UserProfile.update(workingProfile.id, { side_moves });
+          workingProfile = { ...workingProfile, side_moves };
+          toolResults.push({ id: call.id, content: `Saved: their weaker ${part} ${MOVE_WORDS[part][can]}. Their next workouts build on it.` });
         } else if (call.name === 'save_app_feedback') {
           const text = cleanText(call.args.message, 2000);
           let saved = false;
