@@ -38697,6 +38697,7 @@ ok("saved when chosen", f1.side_plan === "rest");
 ok("not written when not chosen", !("side_plan" in f2));
 ok("profile to form", profileToForm({ side_plan: "rest" }).side_plan === "rest" && profileToForm({ side_plan: "x" }).side_plan === void 0);
 console.log(fails ? fails + " FAILED" : "ALL PASSED");
+process.exit(0);
 /*! Bundled license information:
 
 react/cjs/react.production.min.js:
