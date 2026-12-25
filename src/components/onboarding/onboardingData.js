@@ -1,8 +1,8 @@
+import { cleanSidePlan } from "@/lib/sidePlan";
 // Shared rules for onboarding data. No React in this file.
 // The tap flow, the voice flow, edit mode and the final save all use these
 // functions, so every path cleans and shapes the profile in the same way.
 import {
-import { cleanSidePlan } from "@/lib/sidePlan";
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
   ALL_ACTIVITY_VALUES,
