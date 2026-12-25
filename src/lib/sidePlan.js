@@ -1,31 +1,89 @@
-// What workouts do with a weaker side (owner's request, Dec 24, 2026).
-// A weaker side is not simply avoided. After a stroke, and in most rehab, people are told to
-// work the weaker side so it can come back, at the level it is at. Some people are told the
-// opposite for their condition (rest or protect that side). So the profile holds a plan:
-//   side_plan "work" = work the weaker side too, at its own level (also used when nothing is chosen)
-//   side_plan "rest" = go easy on it; the stronger side does the work
+// What workouts do with a weaker side (owner's requests, Dec 24, 2026).
+//
+// 1. A weaker side is not simply avoided. What to do with it depends on WHY it is weak:
+//    "work"   = build it back up, at the level it is at. For weakness from a stroke, a brain
+//               injury, cerebral palsy and other causes that do not get worse by themselves.
+//               Also used when nothing else is known.
+//    "gentle" = keep it moving, but never push it. For conditions where weak muscles tire
+//               easily or keep getting weaker (MS, post-polio, ALS, muscular dystrophy...).
+//    "rest"   = leave it out. Only when the person was told to rest or protect it, or it is
+//               freshly injured. The stronger side does the work.
+//    The person's own choice (side_plan on the profile) always wins. With none, the app reads
+//    their conditions and their own words (planFromProfile).
+// 2. Every stroke is different. For an arm or a leg that is clearly weaker or barely moves,
+//    the profile can also hold what that hand, arm, foot and leg can do right now (side_moves),
+//    from "cannot move it" to "can pick things up". Workouts start at that point, even if that
+//    is wiggling a finger: the matching small-movement exercises are offered (moveKeys).
+//
 // Sources read Dec 24, 2026: American Heart Association / American Stroke Association 2026
-// guideline for adult stroke rehabilitation (strength training of the more-affected leg, task
-// practice with the affected arm), Canadian Stroke Best Practice Recommendations (training
-// should encourage use of the affected arm; never pull on it), Academy of Neurologic Physical
-// Therapy fact sheet on post-polio (weak muscles are not pushed to fatigue).
+// guideline for adult stroke rehabilitation; Canadian Stroke Best Practice Recommendations (use
+// the affected arm in training; never pull on it); GRASP home arm and hand programme (University
+// of British Columbia); NCHPAD resistance training for people with physical disabilities
+// (non-progressive conditions can work harder than progressive ones); Academy of Neurologic
+// Physical Therapy fact sheets on post-polio and ALS; University of Michigan ALS therapy
+// protocol; Muscular Dystrophy UK.
 // No React here, so it can be tested on its own.
+import { conditionKeyFromLabel } from "./conditionList.js";
 
-export const SIDE_PLANS = ["work", "rest"];
+export const SIDE_PLANS = ["work", "gentle", "rest"];
+export const SIDE_PLAN_LABELS = {
+  work: "Work that side too, at its own level",
+  gentle: "Keep that side moving, gently",
+  rest: "Go easy on that side",
+};
 const LEVELS = ["none", "mild", "moderate", "severe"];
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
 export function cleanSidePlan(value) {
   return SIDE_PLANS.includes(value) ? value : "";
 }
 
-/** The plan in use. Nothing chosen means the weaker side is worked, at its own level. */
+// Conditions where weak muscles are kept moving but not pushed.
+const GENTLE_KEYS = ["muscular_dystrophy", "multiple_sclerosis", "chronic_fatigue"];
+const GENTLE_WORDS = /\b(post[- ]?polio|polio|als|lou gehrig'?s?|motor neuron\w*|muscular dystrophy|duchenne|myotonic|spinal muscular atrophy|myasthenia|guillain|cidp|charcot[- ]marie|multiple sclerosis|ms|myositis|me\/cfs|chronic fatigue)\b/i;
+// Causes that do not get worse by themselves: the weaker side is worked.
+const WORK_KEYS = ["stroke", "partial_paralysis", "brain_injury", "cerebral_palsy", "spinal_cord_injury"];
+const WORK_WORDS = /\b(strokes?|hemipleg\w*|hemipares\w*|brain injur\w*|tbi|cerebral palsy|rehab\w*|physio\w*|(physical|occupational) therap\w*)\b/i;
+// Words about resting or protecting it: nothing is decided from the condition then.
+const REST_WORDS = /\b(rest(ing)?|protect\w*|stay off|keep off|keep it still|immobili[sz]\w*|(not|n't|never) (to )?(use|exercise|work|move|lift|load|put weight)\w*)\b/i;
+
+/** "gentle", "work" or "" from condition keys and free text. Gentle wins when both fit. */
+export function planFromText(text, keys) {
+  const t = String(text || "");
+  const k = Array.isArray(keys) ? keys : [];
+  if (k.some((x) => GENTLE_KEYS.includes(x)) || GENTLE_WORDS.test(t)) return "gentle";
+  if (REST_WORDS.test(t)) return "";
+  if (k.some((x) => WORK_KEYS.includes(x)) || WORK_WORDS.test(t)) return "work";
+  return "";
+}
+
+function profileText(p) {
+  const parts = [];
+  if (typeof p.about_me === "string") parts.push(p.about_me);
+  if (isObj(p.zone_descriptions)) Object.values(p.zone_descriptions).forEach((v) => { if (typeof v === "string") parts.push(v); });
+  (Array.isArray(p.body_limitations) ? p.body_limitations : []).forEach((v) => { if (typeof v === "string") parts.push(v); });
+  if (typeof p.risk_factor_other === "string") parts.push(p.risk_factor_other);
+  (Array.isArray(p.disabilities) ? p.disabilities : []).forEach((v) => { if (typeof v === "string") parts.push(v); });
+  // While setup is still a chat, their messages are the only place the cause is written.
+  (Array.isArray(p._chat) ? p._chat : []).forEach((m) => { if (m && m.role === "user" && typeof m.content === "string") parts.push(m.content); });
+  return parts.join("\n");
+}
+
+/** What their conditions and own words say, with no choice of their own: "gentle", "work" or "". */
+export function planFromProfile(profile) {
+  const p = profile || {};
+  const keys = (Array.isArray(p.disabilities) ? p.disabilities : []).map((l) => conditionKeyFromLabel(l)).filter(Boolean);
+  return planFromText(profileText(p), keys);
+}
+
+/** The plan in use: their choice, else what their conditions say, else work it at its own level. */
 export function sidePlanOf(profile) {
-  return cleanSidePlan(profile && profile.side_plan) || "work";
+  return cleanSidePlan(profile && profile.side_plan) || planFromProfile(profile) || "work";
 }
 
 const rank = (sideSeverity, side, limb) => {
-  const s = sideSeverity && typeof sideSeverity === "object" ? sideSeverity[side] : null;
-  const i = s && typeof s === "object" ? LEVELS.indexOf(s[limb]) : -1;
+  const s = isObj(sideSeverity) ? sideSeverity[side] : null;
+  const i = isObj(s) ? LEVELS.indexOf(s[limb]) : -1;
   return i > 0 ? i : 0;
 };
 
@@ -49,6 +107,72 @@ export function weakerInWords(sideSeverity) {
   return joined(weakerLimbs(sideSeverity).map(({ side, limb }) => side + " " + limb));
 }
 
+/* ───────── what the weaker hand, arm, foot and leg can do right now ───────── */
+
+// Lowest first. The position in the list is the level used to choose exercises.
+export const MOVE_OPTIONS = {
+  hand: [["none", "Cannot move it"], ["flicker", "Can wiggle the fingers a little"], ["fist", "Can open and close it"], ["grasp", "Can pick things up and let go"]],
+  arm: [["none", "Cannot lift it"], ["little", "Can shrug or move it a little"], ["part", "Can lift it part of the way"], ["shoulder", "Can lift it to shoulder height"]],
+  foot: [["none", "Cannot move it"], ["toes", "Can wiggle the toes"], ["ankle", "Can move the ankle up and down"]],
+  leg: [["none", "Cannot lift it"], ["slide", "Can slide the foot along the floor"], ["lift", "Can lift the knee when sitting"], ["stand", "Can stand on it, with or without support"]],
+};
+export const MOVE_PARTS = ["hand", "arm", "foot", "leg"];
+const LIMB_OF = { hand: "arm", arm: "arm", foot: "leg", leg: "leg" };
+const idsOf = (part) => MOVE_OPTIONS[part].map(([id]) => id);
+
+/** Only the app's own values are kept: { hand, arm, foot, leg }. */
+export function cleanSideMoves(value) {
+  const out = {};
+  if (!isObj(value)) return out;
+  MOVE_PARTS.forEach((part) => { if (idsOf(part).includes(value[part])) out[part] = value[part]; });
+  return out;
+}
+
+/** Which parts are asked about: the weaker arm and leg that are clearly weaker or barely move. */
+export function movePartsFor(profile) {
+  const p = profile || {};
+  if (sidePlanOf(p) === "rest") return [];
+  const limbs = weakerLimbs(p.side_severity).filter((l) => l.level === "moderate" || l.level === "severe");
+  return MOVE_PARTS.filter((part) => limbs.some((l) => l.limb === LIMB_OF[part]))
+    .map((part) => ({ part, side: limbs.find((l) => l.limb === LIMB_OF[part]).side }));
+}
+
+/**
+ * The level of each weaker part, 0 = cannot move it: { hand: 1, arm: 2, ... }. From what they said
+ * it can do; without that, from how weak the limb is (barely moves = 0, clearly weaker = the
+ * middle, a little weaker = the top).
+ */
+export function partLevels(profile) {
+  const p = profile || {};
+  const moves = cleanSideMoves(p.side_moves);
+  const out = {};
+  weakerLimbs(p.side_severity).forEach(({ limb, level }) => {
+    MOVE_PARTS.filter((part) => LIMB_OF[part] === limb).forEach((part) => {
+      const ids = idsOf(part);
+      const top = ids.length - 1;
+      if (moves[part] && level !== "mild") out[part] = ids.indexOf(moves[part]);
+      else out[part] = level === "severe" ? 0 : level === "moderate" ? Math.min(2, top) : top;
+    });
+  });
+  return out;
+}
+
+/** Keys that bring in the exercises written for that level: ["hand_1", "arm_2", ...]. None when resting it. */
+export function moveKeys(profile) {
+  if (sidePlanOf(profile) === "rest") return [];
+  return Object.entries(partLevels(profile)).map(([part, level]) => part + "_" + level);
+}
+
+/** "left hand: can wiggle the fingers a little; left arm: can lift it part of the way", or "". */
+export function movesInWords(profile) {
+  const p = profile || {};
+  const moves = cleanSideMoves(p.side_moves);
+  return movePartsFor(p).filter(({ part }) => moves[part]).map(({ part, side }) => {
+    const label = MOVE_OPTIONS[part].find(([id]) => id === moves[part])[1];
+    return side + " " + part + ": " + label.charAt(0).toLowerCase() + label.slice(1);
+  }).join("; ");
+}
+
 /**
  * One or two plain sentences for the person, shown before a workout starts and read out with
  * audio coaching. "" when no side is weaker than the other.
@@ -59,11 +183,16 @@ export function sideNote(profile) {
   if (!limbs.length) return "";
   const words = weakerInWords(p.side_severity);
   const many = limbs.length > 1;
-  if (sidePlanOf(p) === "rest") {
-    return "You asked us to go easy on your " + words + ". Let your stronger side do the work, and leave " +
+  const plan = sidePlanOf(p);
+  if (plan === "rest") {
+    return "This workout goes easy on your " + words + ". Let your stronger side do the work, and leave " +
       (many ? "them" : "it") + " out of anything that loads " + (many ? "them" : "it") + ".";
   }
+  if (plan === "gentle") {
+    return "Your " + words + " " + (many ? "are" : "is") + " weaker. Keep " + (many ? "them" : "it") +
+      " moving gently: small, comfortable movements, no added weight on that side, and stop well before it feels tired.";
+  }
   return "Your " + words + " " + (many ? "are" : "is") + " weaker, so work " + (many ? "them" : "it") +
-    " too, at " + (many ? "their" : "its") + " own level. A smaller movement, fewer reps or less weight on that side is fine, " +
+    " too, at " + (many ? "their" : "its") + " own level. Small movements count. Fewer reps or less weight on that side is fine, " +
     "and your stronger hand can help. Stop if it hurts.";
 }
