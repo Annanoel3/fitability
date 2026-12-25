@@ -587,8 +587,10 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   // Every item is on this list, so no question can ever go round in circles.
   // After a stroke, or in rehab or therapy, the weaker side is worked: that is never asked.
   // Only read from their own words when they have not said what to do with it.
+  // Words about resting or protecting it leave the question open, so it is asked.
   if (!cleanSidePlan(data.side_plan) && out.side_plan === undefined &&
-      /\b(strokes?|hemipleg\w*|hemipares\w*|rehab\w*|physio\w*|(physical|occupational) therap\w*|\bpt\b)/i.test(words)) {
+      /\b(strokes?|hemipleg\w*|hemipares\w*|rehab\w*|physio\w*|(physical|occupational) therap\w*)/i.test(words) &&
+      !/\b(rest(ing)?|protect\w*|stay off|keep off|keep it still|immobili[sz]\w*|(not|n't|never) (to )?(use|exercise|work|move|lift|load|put weight)\w*)\b/i.test(words)) {
     out.side_plan = "work";
   }
   const canSkip = ["side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
