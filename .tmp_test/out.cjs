@@ -4,6 +4,9 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
 var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
 };
@@ -28,10 +31,19 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// <define:import.meta.env>
+var define_import_meta_env_default;
+var init_define_import_meta_env = __esm({
+  "<define:import.meta.env>"() {
+    define_import_meta_env_default = {};
+  }
+});
+
 // node_modules/react/cjs/react.production.min.js
 var require_react_production_min = __commonJS({
   "node_modules/react/cjs/react.production.min.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     var l = Symbol.for("react.element");
     var n = Symbol.for("react.portal");
     var p = Symbol.for("react.fragment");
@@ -305,6 +317,7 @@ var require_react_production_min = __commonJS({
 var require_react_development = __commonJS({
   "node_modules/react/cjs/react.development.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     if (process.env.NODE_ENV !== "production") {
       (function() {
         "use strict";
@@ -2179,6 +2192,7 @@ var require_react_development = __commonJS({
 var require_react = __commonJS({
   "node_modules/react/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
       module2.exports = require_react_production_min();
     } else {
@@ -2191,6 +2205,7 @@ var require_react = __commonJS({
 var require_react_jsx_runtime_production_min = __commonJS({
   "node_modules/react/cjs/react-jsx-runtime.production.min.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     var f = require_react();
     var k = Symbol.for("react.element");
     var l = Symbol.for("react.fragment");
@@ -2216,6 +2231,7 @@ var require_react_jsx_runtime_production_min = __commonJS({
 var require_react_jsx_runtime_development = __commonJS({
   "node_modules/react/cjs/react-jsx-runtime.development.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     if (process.env.NODE_ENV !== "production") {
       (function() {
         "use strict";
@@ -3109,6 +3125,7 @@ var require_react_jsx_runtime_development = __commonJS({
 var require_jsx_runtime = __commonJS({
   "node_modules/react/jsx-runtime.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     if (process.env.NODE_ENV === "production") {
       module2.exports = require_react_jsx_runtime_production_min();
     } else {
@@ -3120,6 +3137,7 @@ var require_jsx_runtime = __commonJS({
 // node_modules/delayed-stream/lib/delayed_stream.js
 var require_delayed_stream = __commonJS({
   "node_modules/delayed-stream/lib/delayed_stream.js"(exports2, module2) {
+    init_define_import_meta_env();
     var Stream = require("stream").Stream;
     var util4 = require("util");
     module2.exports = DelayedStream;
@@ -3211,6 +3229,7 @@ var require_delayed_stream = __commonJS({
 // node_modules/combined-stream/lib/combined_stream.js
 var require_combined_stream = __commonJS({
   "node_modules/combined-stream/lib/combined_stream.js"(exports2, module2) {
+    init_define_import_meta_env();
     var util4 = require("util");
     var Stream = require("stream").Stream;
     var DelayedStream = require_delayed_stream();
@@ -11905,6 +11924,7 @@ var require_db = __commonJS({
 // node_modules/mime-db/index.js
 var require_mime_db = __commonJS({
   "node_modules/mime-db/index.js"(exports2, module2) {
+    init_define_import_meta_env();
     module2.exports = require_db();
   }
 });
@@ -11913,6 +11933,7 @@ var require_mime_db = __commonJS({
 var require_mime_types = __commonJS({
   "node_modules/mime-types/index.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     var db = require_mime_db();
     var extname = require("path").extname;
     var EXTRACT_TYPE_REGEXP = /^\s*([^;\s]*)(?:;|\s|$)/;
@@ -12002,6 +12023,7 @@ var require_mime_types = __commonJS({
 // node_modules/asynckit/lib/defer.js
 var require_defer = __commonJS({
   "node_modules/asynckit/lib/defer.js"(exports2, module2) {
+    init_define_import_meta_env();
     module2.exports = defer;
     function defer(fn) {
       var nextTick2 = typeof setImmediate == "function" ? setImmediate : typeof process == "object" && typeof process.nextTick == "function" ? process.nextTick : null;
@@ -12017,6 +12039,7 @@ var require_defer = __commonJS({
 // node_modules/asynckit/lib/async.js
 var require_async = __commonJS({
   "node_modules/asynckit/lib/async.js"(exports2, module2) {
+    init_define_import_meta_env();
     var defer = require_defer();
     module2.exports = async;
     function async(callback) {
@@ -12040,6 +12063,7 @@ var require_async = __commonJS({
 // node_modules/asynckit/lib/abort.js
 var require_abort = __commonJS({
   "node_modules/asynckit/lib/abort.js"(exports2, module2) {
+    init_define_import_meta_env();
     module2.exports = abort;
     function abort(state) {
       Object.keys(state.jobs).forEach(clean.bind(state));
@@ -12056,6 +12080,7 @@ var require_abort = __commonJS({
 // node_modules/asynckit/lib/iterate.js
 var require_iterate = __commonJS({
   "node_modules/asynckit/lib/iterate.js"(exports2, module2) {
+    init_define_import_meta_env();
     var async = require_async();
     var abort = require_abort();
     module2.exports = iterate;
@@ -12089,6 +12114,7 @@ var require_iterate = __commonJS({
 // node_modules/asynckit/lib/state.js
 var require_state = __commonJS({
   "node_modules/asynckit/lib/state.js"(exports2, module2) {
+    init_define_import_meta_env();
     module2.exports = state;
     function state(list, sortMethod) {
       var isNamedList = !Array.isArray(list), initState = {
@@ -12111,6 +12137,7 @@ var require_state = __commonJS({
 // node_modules/asynckit/lib/terminator.js
 var require_terminator = __commonJS({
   "node_modules/asynckit/lib/terminator.js"(exports2, module2) {
+    init_define_import_meta_env();
     var abort = require_abort();
     var async = require_async();
     module2.exports = terminator;
@@ -12128,6 +12155,7 @@ var require_terminator = __commonJS({
 // node_modules/asynckit/parallel.js
 var require_parallel = __commonJS({
   "node_modules/asynckit/parallel.js"(exports2, module2) {
+    init_define_import_meta_env();
     var iterate = require_iterate();
     var initState = require_state();
     var terminator = require_terminator();
@@ -12155,6 +12183,7 @@ var require_parallel = __commonJS({
 // node_modules/asynckit/serialOrdered.js
 var require_serialOrdered = __commonJS({
   "node_modules/asynckit/serialOrdered.js"(exports2, module2) {
+    init_define_import_meta_env();
     var iterate = require_iterate();
     var initState = require_state();
     var terminator = require_terminator();
@@ -12189,6 +12218,7 @@ var require_serialOrdered = __commonJS({
 // node_modules/asynckit/serial.js
 var require_serial = __commonJS({
   "node_modules/asynckit/serial.js"(exports2, module2) {
+    init_define_import_meta_env();
     var serialOrdered = require_serialOrdered();
     module2.exports = serial;
     function serial(list, iterator2, callback) {
@@ -12200,6 +12230,7 @@ var require_serial = __commonJS({
 // node_modules/asynckit/index.js
 var require_asynckit = __commonJS({
   "node_modules/asynckit/index.js"(exports2, module2) {
+    init_define_import_meta_env();
     module2.exports = {
       parallel: require_parallel(),
       serial: require_serial(),
@@ -12212,6 +12243,7 @@ var require_asynckit = __commonJS({
 var require_es_object_atoms = __commonJS({
   "node_modules/es-object-atoms/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Object;
   }
 });
@@ -12220,6 +12252,7 @@ var require_es_object_atoms = __commonJS({
 var require_es_errors = __commonJS({
   "node_modules/es-errors/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Error;
   }
 });
@@ -12228,6 +12261,7 @@ var require_es_errors = __commonJS({
 var require_eval = __commonJS({
   "node_modules/es-errors/eval.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = EvalError;
   }
 });
@@ -12236,6 +12270,7 @@ var require_eval = __commonJS({
 var require_range = __commonJS({
   "node_modules/es-errors/range.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = RangeError;
   }
 });
@@ -12244,6 +12279,7 @@ var require_range = __commonJS({
 var require_ref = __commonJS({
   "node_modules/es-errors/ref.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = ReferenceError;
   }
 });
@@ -12252,6 +12288,7 @@ var require_ref = __commonJS({
 var require_syntax = __commonJS({
   "node_modules/es-errors/syntax.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = SyntaxError;
   }
 });
@@ -12260,6 +12297,7 @@ var require_syntax = __commonJS({
 var require_type = __commonJS({
   "node_modules/es-errors/type.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = TypeError;
   }
 });
@@ -12268,6 +12306,7 @@ var require_type = __commonJS({
 var require_uri = __commonJS({
   "node_modules/es-errors/uri.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = URIError;
   }
 });
@@ -12276,6 +12315,7 @@ var require_uri = __commonJS({
 var require_abs = __commonJS({
   "node_modules/math-intrinsics/abs.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.abs;
   }
 });
@@ -12284,6 +12324,7 @@ var require_abs = __commonJS({
 var require_floor = __commonJS({
   "node_modules/math-intrinsics/floor.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.floor;
   }
 });
@@ -12292,6 +12333,7 @@ var require_floor = __commonJS({
 var require_max = __commonJS({
   "node_modules/math-intrinsics/max.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.max;
   }
 });
@@ -12300,6 +12342,7 @@ var require_max = __commonJS({
 var require_min = __commonJS({
   "node_modules/math-intrinsics/min.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.min;
   }
 });
@@ -12308,6 +12351,7 @@ var require_min = __commonJS({
 var require_pow = __commonJS({
   "node_modules/math-intrinsics/pow.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.pow;
   }
 });
@@ -12316,6 +12360,7 @@ var require_pow = __commonJS({
 var require_round = __commonJS({
   "node_modules/math-intrinsics/round.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Math.round;
   }
 });
@@ -12324,6 +12369,7 @@ var require_round = __commonJS({
 var require_isNaN = __commonJS({
   "node_modules/math-intrinsics/isNaN.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Number.isNaN || function isNaN2(a) {
       return a !== a;
     };
@@ -12334,6 +12380,7 @@ var require_isNaN = __commonJS({
 var require_sign = __commonJS({
   "node_modules/math-intrinsics/sign.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var $isNaN = require_isNaN();
     module2.exports = function sign(number) {
       if ($isNaN(number) || number === 0) {
@@ -12348,6 +12395,7 @@ var require_sign = __commonJS({
 var require_gOPD = __commonJS({
   "node_modules/gopd/gOPD.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Object.getOwnPropertyDescriptor;
   }
 });
@@ -12356,6 +12404,7 @@ var require_gOPD = __commonJS({
 var require_gopd = __commonJS({
   "node_modules/gopd/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var $gOPD = require_gOPD();
     if ($gOPD) {
       try {
@@ -12372,6 +12421,7 @@ var require_gopd = __commonJS({
 var require_es_define_property = __commonJS({
   "node_modules/es-define-property/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var $defineProperty = Object.defineProperty || false;
     if ($defineProperty) {
       try {
@@ -12388,6 +12438,7 @@ var require_es_define_property = __commonJS({
 var require_shams = __commonJS({
   "node_modules/has-symbols/shams.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = function hasSymbols() {
       if (typeof Symbol !== "function" || typeof Object.getOwnPropertySymbols !== "function") {
         return false;
@@ -12443,6 +12494,7 @@ var require_shams = __commonJS({
 var require_has_symbols = __commonJS({
   "node_modules/has-symbols/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var origSymbol = typeof Symbol !== "undefined" && Symbol;
     var hasSymbolSham = require_shams();
     module2.exports = function hasNativeSymbols() {
@@ -12467,6 +12519,7 @@ var require_has_symbols = __commonJS({
 var require_Reflect_getPrototypeOf = __commonJS({
   "node_modules/get-proto/Reflect.getPrototypeOf.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = typeof Reflect !== "undefined" && Reflect.getPrototypeOf || null;
   }
 });
@@ -12475,6 +12528,7 @@ var require_Reflect_getPrototypeOf = __commonJS({
 var require_Object_getPrototypeOf = __commonJS({
   "node_modules/get-proto/Object.getPrototypeOf.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var $Object = require_es_object_atoms();
     module2.exports = $Object.getPrototypeOf || null;
   }
@@ -12484,6 +12538,7 @@ var require_Object_getPrototypeOf = __commonJS({
 var require_implementation = __commonJS({
   "node_modules/function-bind/implementation.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var ERROR_MESSAGE = "Function.prototype.bind called on incompatible ";
     var toStr = Object.prototype.toString;
     var max = Math.max;
@@ -12560,6 +12615,7 @@ var require_implementation = __commonJS({
 var require_function_bind = __commonJS({
   "node_modules/function-bind/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var implementation = require_implementation();
     module2.exports = Function.prototype.bind || implementation;
   }
@@ -12569,6 +12625,7 @@ var require_function_bind = __commonJS({
 var require_functionCall = __commonJS({
   "node_modules/call-bind-apply-helpers/functionCall.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Function.prototype.call;
   }
 });
@@ -12577,6 +12634,7 @@ var require_functionCall = __commonJS({
 var require_functionApply = __commonJS({
   "node_modules/call-bind-apply-helpers/functionApply.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = Function.prototype.apply;
   }
 });
@@ -12585,6 +12643,7 @@ var require_functionApply = __commonJS({
 var require_reflectApply = __commonJS({
   "node_modules/call-bind-apply-helpers/reflectApply.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = typeof Reflect !== "undefined" && Reflect && Reflect.apply;
   }
 });
@@ -12593,6 +12652,7 @@ var require_reflectApply = __commonJS({
 var require_actualApply = __commonJS({
   "node_modules/call-bind-apply-helpers/actualApply.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var bind2 = require_function_bind();
     var $apply = require_functionApply();
     var $call = require_functionCall();
@@ -12605,6 +12665,7 @@ var require_actualApply = __commonJS({
 var require_call_bind_apply_helpers = __commonJS({
   "node_modules/call-bind-apply-helpers/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var bind2 = require_function_bind();
     var $TypeError = require_type();
     var $call = require_functionCall();
@@ -12622,6 +12683,7 @@ var require_call_bind_apply_helpers = __commonJS({
 var require_get = __commonJS({
   "node_modules/dunder-proto/get.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var callBind = require_call_bind_apply_helpers();
     var gOPD = require_gopd();
     var hasProtoAccessor;
@@ -12653,6 +12715,7 @@ var require_get = __commonJS({
 var require_get_proto = __commonJS({
   "node_modules/get-proto/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var reflectGetProto = require_Reflect_getPrototypeOf();
     var originalGetProto = require_Object_getPrototypeOf();
     var getDunderProto = require_get();
@@ -12673,6 +12736,7 @@ var require_get_proto = __commonJS({
 var require_hasown = __commonJS({
   "node_modules/hasown/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var call = Function.prototype.call;
     var $hasOwn = Object.prototype.hasOwnProperty;
     var bind2 = require_function_bind();
@@ -12684,6 +12748,7 @@ var require_hasown = __commonJS({
 var require_get_intrinsic = __commonJS({
   "node_modules/get-intrinsic/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var undefined2;
     var $Object = require_es_object_atoms();
     var $Error = require_es_errors();
@@ -13015,6 +13080,7 @@ var require_get_intrinsic = __commonJS({
 var require_shams2 = __commonJS({
   "node_modules/has-tostringtag/shams.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var hasSymbols = require_shams();
     module2.exports = function hasToStringTagShams() {
       return hasSymbols() && !!Symbol.toStringTag;
@@ -13026,6 +13092,7 @@ var require_shams2 = __commonJS({
 var require_es_set_tostringtag = __commonJS({
   "node_modules/es-set-tostringtag/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var GetIntrinsic = require_get_intrinsic();
     var $defineProperty = GetIntrinsic("%Object.defineProperty%", true);
     var hasToStringTag = require_shams2()();
@@ -13058,6 +13125,7 @@ var require_es_set_tostringtag = __commonJS({
 var require_populate = __commonJS({
   "node_modules/form-data/lib/populate.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = function(dst, src) {
       Object.keys(src).forEach(function(prop) {
         dst[prop] = dst[prop] || src[prop];
@@ -13071,6 +13139,7 @@ var require_populate = __commonJS({
 var require_form_data = __commonJS({
   "node_modules/form-data/lib/form_data.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var CombinedStream = require_combined_stream();
     var util4 = require("util");
     var path = require("path");
@@ -13395,6 +13464,7 @@ var require_form_data = __commonJS({
 // node_modules/ms/index.js
 var require_ms = __commonJS({
   "node_modules/ms/index.js"(exports2, module2) {
+    init_define_import_meta_env();
     var s = 1e3;
     var m = s * 60;
     var h = m * 60;
@@ -13511,6 +13581,7 @@ var require_ms = __commonJS({
 // node_modules/debug/src/common.js
 var require_common = __commonJS({
   "node_modules/debug/src/common.js"(exports2, module2) {
+    init_define_import_meta_env();
     function setup(env) {
       createDebug.debug = createDebug;
       createDebug.default = createDebug;
@@ -13688,6 +13759,7 @@ var require_common = __commonJS({
 // node_modules/debug/src/browser.js
 var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports2, module2) {
+    init_define_import_meta_env();
     exports2.formatArgs = formatArgs;
     exports2.save = save;
     exports2.load = load;
@@ -13859,6 +13931,7 @@ var require_browser = __commonJS({
 var require_has_flag = __commonJS({
   "node_modules/has-flag/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     module2.exports = (flag, argv = process.argv) => {
       const prefix = flag.startsWith("-") ? "" : flag.length === 1 ? "-" : "--";
       const position = argv.indexOf(prefix + flag);
@@ -13872,6 +13945,7 @@ var require_has_flag = __commonJS({
 var require_supports_color = __commonJS({
   "node_modules/supports-color/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var os = require("os");
     var tty = require("tty");
     var hasFlag = require_has_flag();
@@ -13973,6 +14047,7 @@ var require_supports_color = __commonJS({
 // node_modules/debug/src/node.js
 var require_node = __commonJS({
   "node_modules/debug/src/node.js"(exports2, module2) {
+    init_define_import_meta_env();
     var tty = require("tty");
     var util4 = require("util");
     exports2.init = init;
@@ -14147,6 +14222,7 @@ var require_node = __commonJS({
 // node_modules/debug/src/index.js
 var require_src = __commonJS({
   "node_modules/debug/src/index.js"(exports2, module2) {
+    init_define_import_meta_env();
     if (typeof process === "undefined" || process.type === "renderer" || process.browser === true || process.__nwjs) {
       module2.exports = require_browser();
     } else {
@@ -14159,6 +14235,7 @@ var require_src = __commonJS({
 var require_promisify = __commonJS({
   "node_modules/agent-base/dist/src/promisify.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     Object.defineProperty(exports2, "__esModule", { value: true });
     function promisify(fn) {
       return function(req, opts) {
@@ -14181,6 +14258,7 @@ var require_promisify = __commonJS({
 var require_src2 = __commonJS({
   "node_modules/agent-base/dist/src/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var __importDefault = exports2 && exports2.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
     };
@@ -14364,6 +14442,7 @@ var require_src2 = __commonJS({
 var require_parse_proxy_response = __commonJS({
   "node_modules/https-proxy-agent/dist/parse-proxy-response.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     var __importDefault = exports2 && exports2.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
     };
@@ -14430,6 +14509,7 @@ var require_parse_proxy_response = __commonJS({
 var require_agent = __commonJS({
   "node_modules/https-proxy-agent/dist/agent.js"(exports2) {
     "use strict";
+    init_define_import_meta_env();
     var __awaiter = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value2) {
         return value2 instanceof P ? value2 : new P(function(resolve) {
@@ -14590,6 +14670,7 @@ var require_agent = __commonJS({
 var require_dist = __commonJS({
   "node_modules/https-proxy-agent/dist/index.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var __importDefault = exports2 && exports2.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
     };
@@ -14608,6 +14689,7 @@ var require_dist = __commonJS({
 // node_modules/follow-redirects/debug.js
 var require_debug = __commonJS({
   "node_modules/follow-redirects/debug.js"(exports2, module2) {
+    init_define_import_meta_env();
     var debug12;
     module2.exports = function() {
       if (!debug12) {
@@ -14628,6 +14710,7 @@ var require_debug = __commonJS({
 // node_modules/follow-redirects/index.js
 var require_follow_redirects = __commonJS({
   "node_modules/follow-redirects/index.js"(exports2, module2) {
+    init_define_import_meta_env();
     var url3 = require("url");
     var URL2 = url3.URL;
     var http3 = require("http");
@@ -15142,6 +15225,7 @@ var require_follow_redirects = __commonJS({
 // node_modules/xmlhttprequest-ssl/lib/XMLHttpRequest.js
 var require_XMLHttpRequest = __commonJS({
   "node_modules/xmlhttprequest-ssl/lib/XMLHttpRequest.js"(exports2, module2) {
+    init_define_import_meta_env();
     var fs = require("fs");
     var Url = require("url");
     var spawn = require("child_process").spawn;
@@ -15545,6 +15629,7 @@ var require_XMLHttpRequest = __commonJS({
 // node_modules/@socket.io/component-emitter/lib/cjs/index.js
 var require_cjs = __commonJS({
   "node_modules/@socket.io/component-emitter/lib/cjs/index.js"(exports2) {
+    init_define_import_meta_env();
     exports2.Emitter = Emitter7;
     function Emitter7(obj) {
       if (obj) return mixin(obj);
@@ -15623,6 +15708,7 @@ var require_cjs = __commonJS({
 var require_constants = __commonJS({
   "node_modules/ws/lib/constants.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
     if (hasBlob) BINARY_TYPES.push("blob");
@@ -15645,6 +15731,7 @@ var require_constants = __commonJS({
 var require_buffer_util = __commonJS({
   "node_modules/ws/lib/buffer-util.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
     function concat(list, totalLength2) {
@@ -15720,6 +15807,7 @@ var require_buffer_util = __commonJS({
 var require_limiter = __commonJS({
   "node_modules/ws/lib/limiter.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var kDone = Symbol("kDone");
     var kRun = Symbol("kRun");
     var Limiter = class {
@@ -15770,6 +15858,7 @@ var require_limiter = __commonJS({
 var require_permessage_deflate = __commonJS({
   "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var zlib2 = require("zlib");
     var bufferUtil = require_buffer_util();
     var Limiter = require_limiter();
@@ -16153,6 +16242,7 @@ var require_permessage_deflate = __commonJS({
 var require_validation = __commonJS({
   "node_modules/ws/lib/validation.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { isUtf8 } = require("buffer");
     var { hasBlob } = require_constants();
     var tokenChars = [
@@ -16354,6 +16444,7 @@ var require_validation = __commonJS({
 var require_receiver = __commonJS({
   "node_modules/ws/lib/receiver.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { Writable } = require("stream");
     var PerMessageDeflate = require_permessage_deflate();
     var {
@@ -16946,6 +17037,7 @@ var require_receiver = __commonJS({
 var require_sender = __commonJS({
   "node_modules/ws/lib/sender.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { Duplex } = require("stream");
     var { randomFillSync: randomFillSync2 } = require("crypto");
     var PerMessageDeflate = require_permessage_deflate();
@@ -17434,6 +17526,7 @@ var require_sender = __commonJS({
 var require_event_target = __commonJS({
   "node_modules/ws/lib/event-target.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = Symbol("kCode");
     var kData = Symbol("kData");
@@ -17663,6 +17756,7 @@ var require_event_target = __commonJS({
 var require_extension = __commonJS({
   "node_modules/ws/lib/extension.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { tokenChars } = require_validation();
     function push(dest, name, elem) {
       if (dest[name] === void 0) dest[name] = [elem];
@@ -17816,6 +17910,7 @@ var require_extension = __commonJS({
 var require_websocket = __commonJS({
   "node_modules/ws/lib/websocket.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var EventEmitter2 = require("events");
     var https2 = require("https");
     var http3 = require("http");
@@ -18699,6 +18794,7 @@ var require_websocket = __commonJS({
 var require_stream = __commonJS({
   "node_modules/ws/lib/stream.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var WebSocket3 = require_websocket();
     var { Duplex } = require("stream");
     function emitClose(stream4) {
@@ -18797,6 +18893,7 @@ var require_stream = __commonJS({
 var require_subprotocol = __commonJS({
   "node_modules/ws/lib/subprotocol.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var { tokenChars } = require_validation();
     function parse3(header) {
       const protocols = /* @__PURE__ */ new Set();
@@ -18842,6 +18939,7 @@ var require_subprotocol = __commonJS({
 var require_websocket_server = __commonJS({
   "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
     "use strict";
+    init_define_import_meta_env();
     var EventEmitter2 = require("events");
     var http3 = require("http");
     var { Duplex } = require("stream");
@@ -19227,7 +19325,14 @@ var require_websocket_server = __commonJS({
   }
 });
 
+// ../tmp/p/test.mjs
+init_define_import_meta_env();
+
+// src/lib/userTags.js
+init_define_import_meta_env();
+
 // src/lib/conditionList.js
+init_define_import_meta_env();
 var CONDITIONS = [
   // heart and lungs
   { key: "heart_condition", label: "Heart condition" },
@@ -19298,6 +19403,7 @@ function conditionKeyFromLabel(label) {
 }
 
 // src/lib/sidePlan.js
+init_define_import_meta_env();
 var SIDE_PLANS = ["work", "rest"];
 var LEVELS = ["none", "mild", "moderate", "severe"];
 function cleanSidePlan(value2) {
@@ -19846,7 +19952,11 @@ function userEquipment(profile, conditions) {
   return set;
 }
 
+// src/lib/workoutBuilder.js
+init_define_import_meta_env();
+
 // src/lib/exerciseTags.js
+init_define_import_meta_env();
 var RESTRICTION_LABELS = {
   cannot_stand: "cannot stand",
   holding_on: "can only stand while holding on to something",
@@ -19972,6 +20082,7 @@ function audienceKeysFor(conditions, restriction) {
 }
 
 // src/lib/recovery.js
+init_define_import_meta_env();
 var LEVELS2 = ["none", "mild", "moderate", "severe"];
 function oneSided(sideSeverity) {
   const s = sideSeverity && typeof sideSeverity === "object" ? sideSeverity : {};
@@ -20279,7 +20390,11 @@ function buildAiRequest(profile, pools, ctx, prefs, checkin) {
   return { prompt, response_json_schema, offered };
 }
 
+// src/components/onboarding/aboutYou.js
+init_define_import_meta_env();
+
 // src/lib/constants.js
+init_define_import_meta_env();
 var GOALS = [
   "Lose weight",
   "Improve mobility",
@@ -20499,6 +20614,7 @@ var RISK_FACTORS = [
 ];
 
 // src/components/onboarding/onboardingData.js
+init_define_import_meta_env();
 var isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var uniq = (list) => Array.from(new Set(list));
 var strings = (list) => Array.isArray(list) ? list.filter((v) => typeof v === "string" && v.trim()) : [];
@@ -20785,12 +20901,14 @@ function buildFinalProfile(data) {
 }
 
 // src/components/onboarding/StepAbilities.jsx
+init_define_import_meta_env();
 var import_react = __toESM(require_react(), 1);
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var FITNESS_OPTIONS = ["Just starting out", "Light", "Medium", "Strong", "Athletic"];
 var SEVERITY_OPTIONS = ["Not at all", "A little", "Moderately", "Severely"];
 
 // src/components/onboarding/ownWords.js
+init_define_import_meta_env();
 var clauses = (text2) => String(text2 || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").split(/[.!?;\n]+|,?\s+\b(?:but|and then|although|though)\b\s+/).map((s) => s.trim()).filter(Boolean);
 var OTHER_PERSON = /\b(my|his|her|their|our)\s+(husband|wife|partner|mom|mum|mother|dad|father|son|daughter|brother|sister|friend|grandma|grandmother|grandpa|grandfather|uncle|aunt|neighbou?r|dog|kid|child|patient|client)\b|\b(he|she|they)('s|'re)?\s+(is|are|was|were|uses?|needs?|in)\b/;
 var NOT = "(?:not|n't|never|no longer|don't|do not|doesn't|cannot|can not|can't|cant|couldn't|unable to|not able to|stopped)";
@@ -21402,13 +21520,22 @@ function chatSummaryLines(d, labelFor) {
   return lines2;
 }
 
+// src/components/onboarding/chatTurn.js
+init_define_import_meta_env();
+
 // src/components/onboarding/StepRiskFactors.jsx
+init_define_import_meta_env();
 var import_react3 = __toESM(require_react(), 1);
 
 // src/components/ui/textarea.jsx
+init_define_import_meta_env();
 var React2 = __toESM(require_react(), 1);
 
+// src/lib/utils.js
+init_define_import_meta_env();
+
 // node_modules/clsx/dist/clsx.mjs
+init_define_import_meta_env();
 function r(e) {
   var t, f, n = "";
   if ("string" == typeof e || "number" == typeof e) n += e;
@@ -21424,6 +21551,7 @@ function clsx() {
 }
 
 // node_modules/tailwind-merge/dist/bundle-mjs.mjs
+init_define_import_meta_env();
 var concatArrays = (array1, array2) => {
   const combinedArray = new Array(array1.length + array2.length);
   for (let i = 0; i < array1.length; i++) {
@@ -24621,9 +24749,35 @@ var Textarea = React2.forwardRef(({ className, ...props }, ref) => {
 Textarea.displayName = "Textarea";
 
 // src/components/onboarding/SpeakButton.jsx
+init_define_import_meta_env();
 var import_react2 = __toESM(require_react(), 1);
 
+// src/lib/speechEngine.js
+init_define_import_meta_env();
+
+// src/api/base44Client.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/index.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/client.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/utils/axios-client.js
+init_define_import_meta_env();
+
+// node_modules/axios/index.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/axios.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/utils.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/bind.js
+init_define_import_meta_env();
 function bind(fn, thisArg) {
   return function wrap() {
     return fn.apply(thisArg, arguments);
@@ -25211,7 +25365,26 @@ var utils_default = {
   isSafeIterable
 };
 
+// node_modules/axios/lib/core/Axios.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/helpers/buildURL.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/helpers/AxiosURLSearchParams.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/helpers/toFormData.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/core/AxiosError.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/core/AxiosHeaders.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/parseHeaders.js
+init_define_import_meta_env();
 var ignoreDuplicateOf = utils_default.toObjectSet([
   "age",
   "authorization",
@@ -25258,6 +25431,7 @@ var parseHeaders_default = (rawHeaders) => {
 };
 
 // node_modules/axios/lib/helpers/sanitizeHeaderValue.js
+init_define_import_meta_env();
 function trimSPorHTAB(str2) {
   let start = 0;
   let end = str2.length;
@@ -25817,10 +25991,12 @@ AxiosError.ERR_FORM_DATA_DEPTH_EXCEEDED = "ERR_FORM_DATA_DEPTH_EXCEEDED";
 var AxiosError_default = AxiosError;
 
 // node_modules/axios/lib/platform/node/classes/FormData.js
+init_define_import_meta_env();
 var import_form_data = __toESM(require_form_data(), 1);
 var FormData_default = import_form_data.default;
 
 // node_modules/axios/lib/platform/node/classes/Buffer.js
+init_define_import_meta_env();
 var Buffer_default = {
   isBufferAvailable() {
     return typeof Buffer !== "undefined";
@@ -26038,6 +26214,7 @@ function buildURL(url3, params, options) {
 }
 
 // node_modules/axios/lib/core/InterceptorManager.js
+init_define_import_meta_env();
 var $internals2 = Symbol("internals");
 function countHandlers(handlers) {
   return handlers ? handlers.length : 0;
@@ -26184,7 +26361,17 @@ var InterceptorManager = class {
 };
 var InterceptorManager_default = InterceptorManager;
 
+// node_modules/axios/lib/core/dispatchRequest.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/core/transformData.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/defaults/index.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/defaults/transitional.js
+init_define_import_meta_env();
 var transitional_default = {
   silentJSONParsing: true,
   forcedJSONParsing: true,
@@ -26195,10 +26382,18 @@ var transitional_default = {
   encodeBasicAuthUsername: false
 };
 
+// node_modules/axios/lib/helpers/toURLEncodedForm.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/platform/index.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/platform/node/index.js
+init_define_import_meta_env();
 var import_crypto = __toESM(require("crypto"), 1);
 
 // node_modules/axios/lib/platform/node/classes/URLSearchParams.js
+init_define_import_meta_env();
 var import_url = __toESM(require("url"), 1);
 var URLSearchParams_default = import_url.default.URLSearchParams;
 
@@ -26241,6 +26436,7 @@ __export(utils_exports, {
   navigator: () => _navigator,
   origin: () => origin
 });
+init_define_import_meta_env();
 var hasBrowserEnv = typeof window !== "undefined" && typeof document !== "undefined";
 var _navigator = typeof navigator === "object" && navigator || void 0;
 var hasStandardBrowserEnv = hasBrowserEnv && (!_navigator || ["ReactNative", "NativeScript", "NS"].indexOf(_navigator.product) < 0);
@@ -26271,6 +26467,7 @@ function toURLEncodedForm(data, options) {
 }
 
 // node_modules/axios/lib/helpers/formDataToJSON.js
+init_define_import_meta_env();
 var MAX_DEPTH = DEFAULT_FORM_DATA_MAX_DEPTH;
 function throwIfDepthExceeded(index) {
   if (index > MAX_DEPTH) {
@@ -26358,6 +26555,7 @@ function formDataToJSON(formData) {
 var formDataToJSON_default = formDataToJSON;
 
 // node_modules/axios/lib/core/methodList.js
+init_define_import_meta_env();
 var methodList = Object.freeze([
   "get",
   "delete",
@@ -26504,11 +26702,13 @@ function transformData(fns, response) {
 }
 
 // node_modules/axios/lib/cancel/isCancel.js
+init_define_import_meta_env();
 function isCancel(value2) {
   return !!(value2 && value2.__CANCEL__);
 }
 
 // node_modules/axios/lib/cancel/CanceledError.js
+init_define_import_meta_env();
 var CanceledError = class extends AxiosError_default {
   /**
    * A `CanceledError` is an object that is thrown when an operation is canceled.
@@ -26527,7 +26727,14 @@ var CanceledError = class extends AxiosError_default {
 };
 var CanceledError_default = CanceledError;
 
+// node_modules/axios/lib/adapters/adapters.js
+init_define_import_meta_env();
+
+// node_modules/axios/lib/adapters/http.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/core/settle.js
+init_define_import_meta_env();
 function settle(resolve, reject, response) {
   const validateStatus2 = response.config.validateStatus;
   if (!response.status || !validateStatus2 || validateStatus2(response.status)) {
@@ -26543,7 +26750,11 @@ function settle(resolve, reject, response) {
   }
 }
 
+// node_modules/axios/lib/core/buildFullPath.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/isAbsoluteURL.js
+init_define_import_meta_env();
 function isAbsoluteURL(url3) {
   if (typeof url3 !== "string") {
     return false;
@@ -26552,6 +26763,7 @@ function isAbsoluteURL(url3) {
 }
 
 // node_modules/axios/lib/helpers/combineURLs.js
+init_define_import_meta_env();
 function combineURLs(baseURL, relativeURL) {
   if (!relativeURL) {
     return baseURL;
@@ -26567,6 +26779,7 @@ function combineURLs(baseURL, relativeURL) {
 }
 
 // node_modules/axios/lib/helpers/normalizeURLForProtocolCheck.js
+init_define_import_meta_env();
 var urlParserControlCharacters = /[\t\n\r]/g;
 function normalizeURLForProtocolCheck(url3) {
   if (typeof url3 !== "string") {
@@ -26625,6 +26838,7 @@ function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls, config) {
 }
 
 // node_modules/axios/lib/helpers/proxyFromEnv.js
+init_define_import_meta_env();
 var hasOwnProperty2 = Object.prototype.hasOwnProperty;
 var DEFAULT_PORTS = {
   ftp: 21,
@@ -26710,9 +26924,14 @@ var import_follow_redirects = __toESM(require_follow_redirects(), 1);
 var import_zlib = __toESM(require("zlib"), 1);
 
 // node_modules/axios/lib/env/data.js
+init_define_import_meta_env();
 var VERSION = "1.22.0";
 
+// node_modules/axios/lib/helpers/fromDataURI.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/parseProtocol.js
+init_define_import_meta_env();
 function parseProtocol(url3) {
   const match = /^([-+\w]{1,25}):(?:\/\/)?/.exec(url3);
   return match && match[1].toLowerCase() || "";
@@ -26761,6 +26980,7 @@ function fromDataURI(uri, asBlob, options) {
 var import_stream4 = __toESM(require("stream"), 1);
 
 // node_modules/axios/lib/core/setFormDataHeaders.js
+init_define_import_meta_env();
 var FORM_DATA_CONTENT_HEADERS = ["content-type", "content-length"];
 function setFormDataHeaders(headers, formHeaders, policy) {
   if (policy !== "content-only") {
@@ -26775,6 +26995,7 @@ function setFormDataHeaders(headers, formHeaders, policy) {
 }
 
 // node_modules/axios/lib/helpers/AxiosTransformStream.js
+init_define_import_meta_env();
 var import_stream = __toESM(require("stream"), 1);
 var kInternals = Symbol("internals");
 var AxiosTransformStream = class extends import_stream.default.Transform {
@@ -26907,10 +27128,12 @@ var AxiosTransformStream_default = AxiosTransformStream;
 var import_events = require("events");
 
 // node_modules/axios/lib/helpers/formDataToStream.js
+init_define_import_meta_env();
 var import_util = __toESM(require("util"), 1);
 var import_stream2 = require("stream");
 
 // node_modules/axios/lib/helpers/readBlob.js
+init_define_import_meta_env();
 var { asyncIterator } = Symbol;
 var readBlob = async function* (blob) {
   if (blob.stream) {
@@ -27011,6 +27234,7 @@ var formDataToStream = (form, headersHandler, options) => {
 var formDataToStream_default = formDataToStream;
 
 // node_modules/axios/lib/helpers/ZlibHeaderTransformStream.js
+init_define_import_meta_env();
 var import_stream3 = __toESM(require("stream"), 1);
 var ZlibHeaderTransformStream = class extends import_stream3.default.Transform {
   __transform(chunk, encoding, callback) {
@@ -27033,6 +27257,7 @@ var ZlibHeaderTransformStream = class extends import_stream3.default.Transform {
 var ZlibHeaderTransformStream_default = ZlibHeaderTransformStream;
 
 // node_modules/axios/lib/helpers/Http2Sessions.js
+init_define_import_meta_env();
 var import_http2 = __toESM(require("http2"), 1);
 var import_util2 = __toESM(require("util"), 1);
 var Http2Sessions = class {
@@ -27117,6 +27342,7 @@ var Http2Sessions = class {
 var Http2Sessions_default = Http2Sessions;
 
 // node_modules/axios/lib/helpers/callbackify.js
+init_define_import_meta_env();
 var callbackify = (fn, reducer) => {
   return utils_default.isAsyncFn(fn) ? function(...args) {
     const cb = args.pop();
@@ -27132,6 +27358,7 @@ var callbackify = (fn, reducer) => {
 var callbackify_default = callbackify;
 
 // node_modules/axios/lib/helpers/shouldBypassProxy.js
+init_define_import_meta_env();
 var import_url2 = require("url");
 var LOOPBACK_HOSTNAMES = /* @__PURE__ */ new Set(["localhost", "0.0.0.0"]);
 var trimTrailingDots = (value2) => {
@@ -27469,7 +27696,11 @@ function shouldBypassProxy(location2) {
   });
 }
 
+// node_modules/axios/lib/helpers/progressEventReducer.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/speedometer.js
+init_define_import_meta_env();
 function speedometer(samplesCount, min) {
   samplesCount = samplesCount || 10;
   const bytes = new Array(samplesCount);
@@ -27506,6 +27737,7 @@ function speedometer(samplesCount, min) {
 var speedometer_default = speedometer;
 
 // node_modules/axios/lib/helpers/throttle.js
+init_define_import_meta_env();
 function throttle(fn, freq) {
   let timestamp = 0;
   let threshold = 1e3 / freq;
@@ -27583,6 +27815,7 @@ var progressEventDecorator = (total, throttled) => {
 var asyncDecorator = (fn, scheduler = utils_default.asap) => (...args) => scheduler(() => fn(...args));
 
 // node_modules/axios/lib/helpers/estimateDataURLDecodedBytes.js
+init_define_import_meta_env();
 var isHexDigit = (charCode) => charCode >= 48 && charCode <= 57 || charCode >= 65 && charCode <= 70 || charCode >= 97 && charCode <= 102;
 var isPercentEncodedByte = (str2, i, len) => i + 2 < len && isHexDigit(str2.charCodeAt(i + 1)) && isHexDigit(str2.charCodeAt(i + 2));
 var hexValue = (charCode) => charCode <= 57 ? charCode - 48 : (charCode & 223) - 55;
@@ -28867,7 +29100,11 @@ var http_default = isHttpAdapterSupported && function httpAdapter(config) {
   });
 };
 
+// node_modules/axios/lib/adapters/xhr.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/cookies.js
+init_define_import_meta_env();
 var decodeCookieValue = (value2) => {
   try {
     return decodeURIComponent(value2);
@@ -28943,13 +29180,21 @@ var cookies_default = platform_default.hasStandardBrowserEnv ? (
   }
 );
 
+// node_modules/axios/lib/helpers/resolveConfig.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/isURLSameOrigin.js
+init_define_import_meta_env();
 var isURLSameOrigin_default = platform_default.hasStandardBrowserEnv ? /* @__PURE__ */ ((origin2) => (url3) => {
   url3 = new URL(url3, document.baseURI || platform_default.origin);
   return origin2.protocol === url3.protocol && origin2.host === url3.host && origin2.port === url3.port;
 })(new URL(platform_default.origin)) : () => true;
 
+// node_modules/axios/lib/core/mergeConfig.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/core/assertParamsAcyclic.js
+init_define_import_meta_env();
 function assertParamsAcyclic(params) {
   const pending = [{ value: params }];
   const active = /* @__PURE__ */ new WeakSet();
@@ -29481,7 +29726,11 @@ var xhr_default = isXHRAdapterSupported && function(config) {
   });
 };
 
+// node_modules/axios/lib/adapters/fetch.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/composeSignals.js
+init_define_import_meta_env();
 var composeSignals = (signals, timeout) => {
   signals = signals ? signals.filter(Boolean) : [];
   if (!timeout && !signals.length) {
@@ -29532,6 +29781,7 @@ var composeSignals = (signals, timeout) => {
 var composeSignals_default = composeSignals;
 
 // node_modules/axios/lib/helpers/trackStream.js
+init_define_import_meta_env();
 var streamChunk = function* (chunk, chunkSize) {
   let len = chunk.byteLength;
   if (!chunkSize || len < chunkSize) {
@@ -29613,7 +29863,11 @@ var trackStream = (stream4, chunkSize, onProgress, onFinish) => {
   );
 };
 
+// node_modules/axios/lib/core/createMultipartBody.js
+init_define_import_meta_env();
+
 // node_modules/axios/lib/helpers/formDataToBlob.js
+init_define_import_meta_env();
 var CRLF2 = "\r\n";
 var normalizeLines = (value2) => String(value2).replace(/\r\n|\r|\n/g, CRLF2);
 var escapeName = (value2) => String(value2).replace(
@@ -30314,6 +30568,7 @@ var adapters_default = {
 };
 
 // node_modules/axios/lib/core/assertValidRequestUrl.js
+init_define_import_meta_env();
 function assertValidRequestUrl(config, resolveAdapter) {
   const url3 = utils_default.getSafeProp(config, "url");
   if (url3 !== null && url3 !== void 0) {
@@ -30401,6 +30656,7 @@ function dispatchRequest(_config) {
 }
 
 // node_modules/axios/lib/helpers/validator.js
+init_define_import_meta_env();
 var validators = {};
 ["object", "boolean", "number", "function", "string", "symbol"].forEach((type, i) => {
   validators[type] = function validator(thing) {
@@ -30723,6 +30979,7 @@ utils_default.forEach(["post", "put", "patch", "query"], function forEachMethodW
 var Axios_default = Axios;
 
 // node_modules/axios/lib/cancel/CancelToken.js
+init_define_import_meta_env();
 var CancelToken = class _CancelToken {
   constructor(executor) {
     if (typeof executor !== "function") {
@@ -30821,6 +31078,7 @@ var CancelToken = class _CancelToken {
 var CancelToken_default = CancelToken;
 
 // node_modules/axios/lib/helpers/spread.js
+init_define_import_meta_env();
 function spread(callback) {
   return function wrap(arr) {
     return callback.apply(null, arr);
@@ -30828,11 +31086,13 @@ function spread(callback) {
 }
 
 // node_modules/axios/lib/helpers/isAxiosError.js
+init_define_import_meta_env();
 function isAxiosError(payload) {
   return utils_default.isObject(payload) && payload.isAxiosError === true;
 }
 
 // node_modules/axios/lib/helpers/HttpStatusCode.js
+init_define_import_meta_env();
 var HttpStatusCode = {
   Continue: 100,
   SwitchingProtocols: 101,
@@ -30975,6 +31235,7 @@ var {
 } = axios_default;
 
 // node_modules/@base44/sdk/dist/utils/common.js
+init_define_import_meta_env();
 var isNode = typeof window === "undefined";
 var isInIFrame = !isNode && window.self !== window.top;
 var isReactNative2 = !isNode && typeof document === "undefined";
@@ -30982,7 +31243,11 @@ var generateUuid = () => {
   return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 };
 
+// node_modules/uuid/dist-node/index.js
+init_define_import_meta_env();
+
 // node_modules/uuid/dist-node/stringify.js
+init_define_import_meta_env();
 var byteToHex = [];
 for (let i = 0; i < 256; ++i) {
   byteToHex.push((i + 256).toString(16).slice(1));
@@ -30992,6 +31257,7 @@ function unsafeStringify(arr, offset = 0) {
 }
 
 // node_modules/uuid/dist-node/rng.js
+init_define_import_meta_env();
 var import_node_crypto = require("node:crypto");
 var rnds8Pool = new Uint8Array(256);
 var poolPtr = rnds8Pool.length;
@@ -31003,7 +31269,11 @@ function rng() {
   return rnds8Pool.slice(poolPtr, poolPtr += 16);
 }
 
+// node_modules/uuid/dist-node/v4.js
+init_define_import_meta_env();
+
 // node_modules/uuid/dist-node/native.js
+init_define_import_meta_env();
 var import_node_crypto2 = require("node:crypto");
 var native_default = { randomUUID: import_node_crypto2.randomUUID };
 
@@ -31036,7 +31306,11 @@ function v4(options, buf, offset) {
 }
 var v4_default = v4;
 
+// node_modules/@base44/sdk/dist/modules/analytics.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/utils/sharedInstance.js
+init_define_import_meta_env();
 var windowObj = typeof window !== "undefined" ? window : { base44SharedInstances: {} };
 function getSharedInstance(name, factory2) {
   if (!windowObj.base44SharedInstances) {
@@ -31643,6 +31917,7 @@ function createAxiosClient({ baseURL, headers = {}, token: token2, interceptResp
 }
 
 // node_modules/@base44/sdk/dist/modules/entities.js
+init_define_import_meta_env();
 function createEntitiesModule(config) {
   const { axios: axios2, appId: appId2, getSocket } = config;
   return new Proxy({}, {
@@ -31802,7 +32077,11 @@ function createEntityHandler(axios2, appId2, entityName, getSocket) {
   };
 }
 
+// node_modules/@base44/sdk/dist/modules/integrations.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/modules/custom-integrations.js
+init_define_import_meta_env();
 function createCustomIntegrationsModule(axios2, appId2) {
   return {
     async call(slug, operationId, params) {
@@ -31873,7 +32152,11 @@ function createIntegrationsModule(axios2, appId2) {
   });
 }
 
+// node_modules/@base44/sdk/dist/modules/auth.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/utils/auth-utils.js
+init_define_import_meta_env();
 function getAccessToken(options = {}) {
   const { storageKey = "base44_access_token", paramName = "access_token", saveToStorage = true, removeFromUrl = true } = options;
   let token2 = null;
@@ -32153,6 +32436,7 @@ function createAuthModule(axios2, functionsAxiosClient, appId2, options) {
 }
 
 // node_modules/@base44/sdk/dist/modules/sso.js
+init_define_import_meta_env();
 function createSsoModule(axios2, appId2) {
   return {
     // Get SSO access token for a specific user
@@ -32169,6 +32453,7 @@ function createSsoModule(axios2, appId2) {
 }
 
 // node_modules/@base44/sdk/dist/modules/browser.js
+init_define_import_meta_env();
 function createBrowserModule(axios2) {
   const endSession = async (sessionId) => {
     if (!sessionId || typeof sessionId !== "string") {
@@ -32204,7 +32489,11 @@ function createBrowserModule(axios2) {
   };
 }
 
+// node_modules/@base44/sdk/dist/modules/voice.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/modules/live-sessions.js
+init_define_import_meta_env();
 function createLiveSessionsModule(axios2, { functionsVersion: functionsVersion2 } = {}) {
   return {
     async create(options) {
@@ -32254,6 +32543,7 @@ function createVoiceModule(axios2, config = {}) {
 }
 
 // node_modules/@base44/sdk/dist/modules/connectors.js
+init_define_import_meta_env();
 var CONNECTOR_API_METHODS = /* @__PURE__ */ new Set([
   "GET",
   "POST",
@@ -32386,6 +32676,7 @@ function createUserConnectorsModule(axios2, appId2) {
 }
 
 // node_modules/@base44/sdk/dist/utils/fetch-with-auth.js
+init_define_import_meta_env();
 function createFetchWithAuth({ axios: axios2, serviceRoleAxios, appId: appId2, serverUrl: serverUrl2, functionsVersion: functionsVersion2, platformHeaders }) {
   const inherited = new Headers(platformHeaders);
   const bearer = (client) => {
@@ -32420,11 +32711,14 @@ function assertOwnOriginPath(path) {
   }
 }
 
+// node_modules/@base44/sdk/dist/utils/build-commit.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/utils/build-commit-source.js
-var import_meta = {};
+init_define_import_meta_env();
 function readBuildCommitSource() {
   try {
-    return import_meta.env.VITE_BASE44_BUILD_COMMIT;
+    return define_import_meta_env_default.VITE_BASE44_BUILD_COMMIT;
   } catch (_a) {
     return void 0;
   }
@@ -32441,6 +32735,7 @@ function getBuildCommitHeaders() {
 }
 
 // node_modules/@base44/sdk/dist/modules/functions.js
+init_define_import_meta_env();
 function createFunctionsModule(axios2, appId2, config) {
   const joinBaseUrl = (base2, path) => {
     if (!base2)
@@ -32506,6 +32801,7 @@ function createFunctionsModule(axios2, appId2, config) {
 }
 
 // node_modules/@base44/sdk/dist/modules/agents.js
+init_define_import_meta_env();
 function createAgentsModule({ axios: axios2, getSocket, appId: appId2, serverUrl: serverUrl2, token: token2 }) {
   const baseURL = `/apps/${appId2}/agents`;
   const currentConversations = {};
@@ -32587,6 +32883,7 @@ function createAgentsModule({ axios: axios2, getSocket, appId: appId2, serverUrl
 }
 
 // node_modules/@base44/sdk/dist/modules/ai-gateway.js
+init_define_import_meta_env();
 var PROVIDER_PATHS = {
   openai: "openai",
   typesafe: "typesafe"
@@ -32610,6 +32907,7 @@ function createAiGatewayModule({ serverUrl: serverUrl2, token: token2, appId: ap
 }
 
 // node_modules/@base44/sdk/dist/modules/app-logs.js
+init_define_import_meta_env();
 function createAppLogsModule(axios2, appId2) {
   const baseURL = `/app-logs/${appId2}`;
   return {
@@ -32633,6 +32931,7 @@ function createAppLogsModule(axios2, appId2) {
 }
 
 // node_modules/@base44/sdk/dist/modules/app.js
+init_define_import_meta_env();
 function createAppModule(axios2, appId2) {
   return {
     async getPublicSettings() {
@@ -32642,6 +32941,7 @@ function createAppModule(axios2, appId2) {
 }
 
 // node_modules/@base44/sdk/dist/modules/mcp.js
+init_define_import_meta_env();
 function createMcpModule(axios2, appId2) {
   const config = { withCredentials: true };
   return {
@@ -32658,6 +32958,7 @@ function createMcpModule(axios2, appId2) {
 }
 
 // node_modules/@base44/sdk/dist/modules/users.js
+init_define_import_meta_env();
 function createUsersModule(axios2, appId2) {
   return {
     /**
@@ -32676,10 +32977,45 @@ function createUsersModule(axios2, appId2) {
   };
 }
 
+// node_modules/@base44/sdk/dist/utils/socket-utils.js
+init_define_import_meta_env();
+
+// node_modules/socket.io-client/build/esm-debug/index.js
+init_define_import_meta_env();
+
+// node_modules/socket.io-client/build/esm-debug/url.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-client/build/esm-debug/index.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-client/build/esm-debug/socket.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-client/build/esm-debug/transports/index.js
+init_define_import_meta_env();
+
 // node_modules/engine.io-client/build/esm-debug/transports/polling-xhr.node.js
+init_define_import_meta_env();
 var XMLHttpRequestModule = __toESM(require_XMLHttpRequest(), 1);
 
+// node_modules/engine.io-client/build/esm-debug/transports/polling-xhr.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-client/build/esm-debug/transports/polling.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-client/build/esm-debug/transport.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-parser/build/esm/index.js
+init_define_import_meta_env();
+
+// node_modules/engine.io-parser/build/esm/encodePacket.js
+init_define_import_meta_env();
+
 // node_modules/engine.io-parser/build/esm/commons.js
+init_define_import_meta_env();
 var PACKET_TYPES = /* @__PURE__ */ Object.create(null);
 PACKET_TYPES["open"] = "0";
 PACKET_TYPES["close"] = "1";
@@ -32724,6 +33060,7 @@ function encodePacketToBinary(packet, callback) {
 }
 
 // node_modules/engine.io-parser/build/esm/decodePacket.js
+init_define_import_meta_env();
 var decodePacket = (encodedPacket, binaryType) => {
   if (typeof encodedPacket !== "string") {
     return {
@@ -32914,7 +33251,11 @@ var protocol = 4;
 // node_modules/engine.io-client/build/esm-debug/transport.js
 var import_component_emitter = __toESM(require_cjs(), 1);
 
+// node_modules/engine.io-client/build/esm-debug/util.js
+init_define_import_meta_env();
+
 // node_modules/engine.io-client/build/esm-debug/globals.node.js
+init_define_import_meta_env();
 var nextTick = process.nextTick;
 var globalThisShim = global;
 var defaultBinaryType = "nodebuffer";
@@ -33051,6 +33392,7 @@ function randomString() {
 }
 
 // node_modules/engine.io-client/build/esm-debug/contrib/parseqs.js
+init_define_import_meta_env();
 function encode3(obj) {
   let str2 = "";
   for (let i in obj) {
@@ -33355,6 +33697,7 @@ var Polling = class extends Transport {
 var import_component_emitter2 = __toESM(require_cjs(), 1);
 
 // node_modules/engine.io-client/build/esm-debug/contrib/has-cors.js
+init_define_import_meta_env();
 var value = false;
 try {
   value = typeof XMLHttpRequest !== "undefined" && "withCredentials" in new XMLHttpRequest();
@@ -33607,7 +33950,11 @@ var XHR = class extends BaseXHR {
   }
 };
 
+// node_modules/engine.io-client/build/esm-debug/transports/websocket.node.js
+init_define_import_meta_env();
+
 // node_modules/ws/wrapper.mjs
+init_define_import_meta_env();
 var import_stream5 = __toESM(require_stream(), 1);
 var import_receiver = __toESM(require_receiver(), 1);
 var import_sender = __toESM(require_sender(), 1);
@@ -33615,6 +33962,7 @@ var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
 
 // node_modules/engine.io-client/build/esm-debug/transports/websocket.js
+init_define_import_meta_env();
 var import_debug4 = __toESM(require_src(), 1);
 var debug4 = (0, import_debug4.default)("engine.io-client:websocket");
 var isReactNative3 = typeof navigator !== "undefined" && typeof navigator.product === "string" && navigator.product.toLowerCase() === "reactnative";
@@ -33735,6 +34083,7 @@ var WS = class extends BaseWS {
 };
 
 // node_modules/engine.io-client/build/esm-debug/transports/webtransport.js
+init_define_import_meta_env();
 var import_debug5 = __toESM(require_src(), 1);
 var debug5 = (0, import_debug5.default)("engine.io-client:webtransport");
 var WT = class extends Transport {
@@ -33812,6 +34161,7 @@ var transports = {
 };
 
 // node_modules/engine.io-client/build/esm-debug/contrib/parseuri.js
+init_define_import_meta_env();
 var re = /^(?:(?![^:@\/?#]+:[^:@\/]*@)(http|https|ws|wss):\/\/)?((?:(([^:@\/?#]*)(?::([^:@\/?#]*))?)?@)?((?:[a-f0-9]{0,4}:){2,7}[a-f0-9]{0,4}|[^:\/?#]*)(?::(\d*))?)(((\/(?:[^?#](?![^?#\/]*\.[^?#\/.]+(?:[?#]|$)))*\/?)?([^?#\/]*))(?:\?([^#]*))?(?:#(.*))?)/;
 var parts = [
   "source",
@@ -34468,6 +34818,9 @@ var Socket = class extends SocketWithUpgrade {
   }
 };
 
+// node_modules/engine.io-client/build/esm-debug/transports/polling-fetch.js
+init_define_import_meta_env();
+
 // node_modules/engine.io-client/build/esm-debug/index.js
 var protocol2 = Socket.protocol;
 
@@ -34513,6 +34866,12 @@ function url2(uri, path = "", loc) {
   return obj;
 }
 
+// node_modules/socket.io-client/build/esm-debug/manager.js
+init_define_import_meta_env();
+
+// node_modules/socket.io-client/build/esm-debug/socket.js
+init_define_import_meta_env();
+
 // node_modules/socket.io-parser/build/esm-debug/index.js
 var esm_debug_exports = {};
 __export(esm_debug_exports, {
@@ -34522,9 +34881,14 @@ __export(esm_debug_exports, {
   isPacketValid: () => isPacketValid,
   protocol: () => protocol3
 });
+init_define_import_meta_env();
 var import_component_emitter4 = __toESM(require_cjs(), 1);
 
+// node_modules/socket.io-parser/build/esm-debug/binary.js
+init_define_import_meta_env();
+
 // node_modules/socket.io-parser/build/esm-debug/is-binary.js
+init_define_import_meta_env();
 var withNativeArrayBuffer = typeof ArrayBuffer === "function";
 var isView = (obj) => {
   return typeof ArrayBuffer.isView === "function" ? ArrayBuffer.isView(obj) : obj.buffer instanceof ArrayBuffer;
@@ -34918,6 +35282,7 @@ function isPacketValid(packet) {
 }
 
 // node_modules/socket.io-client/build/esm-debug/on.js
+init_define_import_meta_env();
 function on(obj, ev, fn) {
   obj.on(ev, fn);
   return function subDestroy() {
@@ -35722,6 +36087,7 @@ var Socket2 = class extends import_component_emitter5.Emitter {
 };
 
 // node_modules/socket.io-client/build/esm-debug/contrib/backo2.js
+init_define_import_meta_env();
 function Backoff(opts) {
   opts = opts || {};
   this.ms = opts.min || 100;
@@ -36329,7 +36695,11 @@ function RoomsSocket({ config }) {
   };
 }
 
+// node_modules/@base44/sdk/dist/modules/payments.js
+init_define_import_meta_env();
+
 // node_modules/@base44/sdk/dist/modules/payments-checkout.js
+init_define_import_meta_env();
 var ALLOWED_SCRIPT_HOSTS = {
   paypal: ["www.paypal.com", "www.sandbox.paypal.com"],
   stripe: ["js.stripe.com"],
@@ -36828,7 +37198,17 @@ function createServiceRolePaymentsModule(axios2, appId2) {
   return createPaymentsRequests(axios2, appId2);
 }
 
+// node_modules/@base44/sdk/dist/modules/actors.js
+init_define_import_meta_env();
+
+// node_modules/partysocket/dist/index.mjs
+init_define_import_meta_env();
+
+// node_modules/partysocket/dist/chunk-SNLXKDCY.mjs
+init_define_import_meta_env();
+
 // node_modules/partysocket/dist/chunk-TPTC3KUF.mjs
+init_define_import_meta_env();
 if (!globalThis.EventTarget || !globalThis.Event) {
   console.error(`
   PartySocket requires a global 'EventTarget' class to be available!
@@ -37784,8 +38164,32 @@ function buildClient(config, { sendBuildCommit }) {
   return client;
 }
 
+// node_modules/@base44/sdk/dist/types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/app.types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/agents.types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/ai-gateway.types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/connectors.types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/modules/analytics.types.js
+init_define_import_meta_env();
+
+// node_modules/@base44/sdk/dist/actor.js
+init_define_import_meta_env();
+
 // src/lib/app-params.js
-var import_meta2 = {};
+init_define_import_meta_env();
 var isNode3 = typeof window === "undefined";
 var windowObj2 = isNode3 ? { localStorage: /* @__PURE__ */ new Map() } : window;
 var storage = windowObj2.localStorage;
@@ -37822,7 +38226,7 @@ var getAppParamValue = (paramName, { defaultValue = void 0, removeFromUrl = fals
 var buildServerUrl = () => {
   try {
     if (!isNode3) storage.removeItem("base44_server_url");
-    const raw = import_meta2.env.VITE_BASE44_BACKEND_URL;
+    const raw = define_import_meta_env_default.VITE_BASE44_BACKEND_URL;
     if (!raw) return null;
     const url3 = new URL(String(raw));
     const host = url3.hostname.toLowerCase();
@@ -37838,13 +38242,13 @@ var getAppParams = () => {
     storage.removeItem("token");
   }
   return {
-    appId: getAppParamValue("app_id", { defaultValue: import_meta2.env.VITE_BASE44_APP_ID || FITABILITY_APP_ID }),
+    appId: getAppParamValue("app_id", { defaultValue: define_import_meta_env_default.VITE_BASE44_APP_ID || FITABILITY_APP_ID }),
     // src/api/base44Client.js falls back to https://base44.app when the build set none.
     serverUrl: buildServerUrl(),
     token: getAppParamValue("access_token", { removeFromUrl: true }),
     fromUrl: getAppParamValue("from_url", { defaultValue: window.location.href }),
-    functionsVersion: getAppParamValue("functions_version", { defaultValue: import_meta2.env.VITE_BASE44_FUNCTIONS_VERSION }),
-    appBaseUrl: getAppParamValue("app_base_url", { defaultValue: import_meta2.env.VITE_BASE44_APP_BASE_URL })
+    functionsVersion: getAppParamValue("functions_version", { defaultValue: define_import_meta_env_default.VITE_BASE44_FUNCTIONS_VERSION }),
+    appBaseUrl: getAppParamValue("app_base_url", { defaultValue: define_import_meta_env_default.VITE_BASE44_APP_BASE_URL })
   };
 };
 var appParams = {
@@ -37852,6 +38256,7 @@ var appParams = {
 };
 
 // src/lib/phonePlatform.js
+init_define_import_meta_env();
 var BACKEND = "https://base44.app";
 
 // src/api/base44Client.js
@@ -37864,6 +38269,12 @@ var base44 = createClient({
   requiresAuth: false,
   appBaseUrl
 });
+
+// src/lib/mediaActivity.js
+init_define_import_meta_env();
+
+// src/lib/endOfTalking.js
+init_define_import_meta_env();
 
 // src/components/onboarding/SpeakButton.jsx
 var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
@@ -38025,6 +38436,7 @@ function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
 }
 
 // src/lib/workoutData.js
+init_define_import_meta_env();
 function text(value2) {
   if (typeof value2 === "string") return value2.trim();
   if (typeof value2 === "number" && Number.isFinite(value2)) return String(value2);
@@ -38133,6 +38545,7 @@ function parseWorkoutData(raw) {
 }
 
 // src/lib/workoutSpeech.js
+init_define_import_meta_env();
 var MAX_LINE = 170;
 function cleanForSpeech(value2) {
   return plainWords(String(value2 == null ? "" : value2)).replace(/[*#`>|~^]+/g, " ").replace(/\s+/g, " ").trim();
