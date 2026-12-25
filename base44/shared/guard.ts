@@ -15,6 +15,8 @@ export const DAILY_LIMITS = {
   transcribeAudio: 1500,
   openaiImage: 12,
   notifyDeveloper: 10,
+  // Reading a therapist's exercise sheet (text and up to 3 photos per call).
+  ptPlan: 10,
 };
 
 export function jsonAnswer(body, status = 200) {
