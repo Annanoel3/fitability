@@ -41,6 +41,7 @@ export default function ProfileSettings({ profile, onSave }) {
   const [aboutMe, setAboutMe] = useState(typeof profile.about_me === "string" ? profile.about_me : "");
   const [aboutNote, setAboutNote] = useState("");
   const [sides, setSides] = useState(profile.side_severity || {});
+  const [sidePlan, setSidePlan] = useState(profile.side_plan || "");
 
   // Their own description goes to the workout AI with every new workout.
   const saveAboutMe = async () => {
@@ -56,6 +57,13 @@ export default function ProfileSettings({ profile, onSave }) {
     setSides(next);
     const ok = await onSave({ side_severity: next });
     if (!ok) setSides(before);
+  };
+
+  const saveSidePlan = async (next) => {
+    const before = sidePlan;
+    setSidePlan(next);
+    const ok = await onSave({ side_plan: next });
+    if (!ok) setSidePlan(before);
   };
 
   const setError = (field, text) => setErrors(prev => ({ ...prev, [field]: text }));
@@ -329,7 +337,7 @@ export default function ProfileSettings({ profile, onSave }) {
         <p aria-live="polite" className="text-sm text-foreground mt-1 empty:hidden">{aboutNote}</p>
       </div>
 
-      <SideSeverityPicker value={sides} onChange={saveSides} idPrefix="settings-side" />
+      <SideSeverityPicker value={sides} onChange={saveSides} plan={sidePlan} onPlanChange={saveSidePlan} idPrefix="settings-side" />
 
       <DetectedConditions conditions={profile.disabilities} onSave={onSave} />
 

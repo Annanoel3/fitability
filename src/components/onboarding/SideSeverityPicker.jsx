@@ -1,9 +1,12 @@
 import React, { useState } from "react";
+import { cleanSidePlan, weakerInWords } from "@/lib/sidePlan";
 
 // "One side affected" (owner's request, Dec 20, 2026): how well each arm and leg moves, for
 // example after a stroke. Saved on the profile as side_severity { left: { arm, leg }, right: {...} }
 // with none | mild | moderate | severe. userTags.js turns it into safety tags (a limb that barely
 // moves means one-arm or one-leg exercises only), and the workout AI is told about it.
+// Once one side is weaker than the other it also asks what workouts should do with that side
+// (side_plan, see src/lib/sidePlan.js): work it at its own level, or go easy on it.
 // Used on the "Your Body" step and in Settings.
 
 export const SIDE_LEVEL_LABELS = {
@@ -29,7 +32,12 @@ export function hasSideSet(value) {
   return LIMBS.some(([side, limb]) => levelOf(value, side, limb) !== "none");
 }
 
-export default function SideSeverityPicker({ value, onChange, idPrefix = "side" }) {
+const PLAN_CHOICES = [
+  ["work", "Work it too, at its own level", "For building it back up, for example after a stroke or in rehab."],
+  ["rest", "Go easy on it", "A doctor or therapist told me to rest or protect it."],
+];
+
+export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, idPrefix = "side" }) {
   const [open, setOpen] = useState(() => hasSideSet(value));
 
   const setLevel = (side, limb, level) => {
@@ -41,7 +49,7 @@ export default function SideSeverityPicker({ value, onChange, idPrefix = "side" 
     <section className="rounded-xl border border-border bg-card p-4 space-y-3" aria-labelledby={`${idPrefix}-title`}>
       <h3 id={`${idPrefix}-title`} className="font-semibold text-foreground">Is one side of your body weaker?</h3>
       <p className="text-sm text-muted-foreground">
-        For example after a stroke. This keeps exercises that need both arms or both legs out of your plan when one cannot do it.
+        For example after a stroke. Tell us how well each arm and leg moves, so your workouts fit each side.
       </p>
       {!open ? (
         <button
@@ -71,6 +79,29 @@ export default function SideSeverityPicker({ value, onChange, idPrefix = "side" 
           })}
         </div>
       )}
+      {open && onPlanChange && weakerInWords(value) ? (
+        <fieldset className="space-y-2 pt-1">
+          <legend className="text-sm font-medium text-foreground">What should your workouts do with your {weakerInWords(value)}?</legend>
+          {PLAN_CHOICES.map(([key, label, hint]) => {
+            const picked = cleanSidePlan(plan) === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={picked}
+                onClick={() => onPlanChange(key)}
+                className={"block w-full min-h-11 rounded-xl border-2 px-3 py-2 text-left " + (picked ? "border-primary bg-primary/10" : "border-border bg-background")}
+              >
+                <span className="block text-sm font-semibold text-foreground">{label}</span>
+                <span className="block text-sm text-muted-foreground">{hint}</span>
+              </button>
+            );
+          })}
+          {!cleanSidePlan(plan) && (
+            <p className="text-sm text-muted-foreground">Until you choose, your workouts work it too, gently, at its own level.</p>
+          )}
+        </fieldset>
+      ) : null}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 // The tap flow, the voice flow, edit mode and the final save all use these
 // functions, so every path cleans and shapes the profile in the same way.
 import {
+import { cleanSidePlan } from "@/lib/sidePlan";
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
   ALL_ACTIVITY_VALUES,
@@ -456,6 +457,7 @@ export function profileToForm(profile) {
     condition_severity: p.condition_severity || undefined,
     about_me: typeof p.about_me === "string" ? p.about_me : "",
     side_severity: cleanSideSeverity(p.side_severity),
+    side_plan: cleanSidePlan(p.side_plan) || undefined,
   };
 }
 
@@ -502,6 +504,8 @@ function profileFields(data) {
   // showed it can never wipe it.
   if (typeof d.about_me === "string" && d.about_me.trim()) fields.about_me = d.about_me.trim().slice(0, 6000);
   if (typeof d.needs_clearance === "boolean") fields.needs_clearance = d.needs_clearance;
+  // Only written once chosen: with nothing chosen the weaker side is worked at its own level.
+  if (cleanSidePlan(d.side_plan)) fields.side_plan = cleanSidePlan(d.side_plan);
   return fields;
 }
 
@@ -523,7 +527,7 @@ export function buildFinalProfile(data) {
 const HEALTH_FIELDS = [
   "disabilities", "body_limitations", "marked_zones", "zone_descriptions", "pain_areas", "current_abilities",
   "risk_factors", "risk_factor_details", "risk_factor_other", "needs_clearance",
-  "self_reported_fitness", "condition_severity", "side_severity",
+  "self_reported_fitness", "condition_severity", "side_severity", "side_plan",
 ];
 
 // Saved from edit mode. Only the fields that edit link covers are written.

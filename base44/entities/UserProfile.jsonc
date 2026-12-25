@@ -205,6 +205,11 @@
       "description": "One side of the body affected (for example after a stroke): { left: { arm, leg }, right: { arm, leg } }, each none, mild, moderate or severe. severe means it barely moves or cannot move.",
       "type": "object"
     },
+    "side_plan": {
+      "description": "What workouts do with a weaker side: work = exercise it too, at its own level (rehab, for example after a stroke; also used when nothing is set); rest = the person was told to rest or protect it, so the stronger side does the work.",
+      "type": "string",
+      "enum": ["work", "rest"]
+    },
     "timezone": {
       "default": "America/Chicago",
       "description": "User's timezone (IANA timezone string)",
