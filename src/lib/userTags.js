@@ -13,7 +13,7 @@
 // condition rules are listed there too.
 
 import { conditionKeyFromLabel } from "./conditionList.js";
-import { sidePlanOf } from "./sidePlan.js";
+import { moveKeys, sidePlanOf } from "./sidePlan.js";
 
 export const DIFFICULTY_RANK = { Beginner: 1, Easy: 2, Moderate: 3, Advanced: 4 };
 
@@ -423,10 +423,12 @@ export function buildUserTags(profile) {
   // A weaker side is worked, at its own level, unless the person was told to rest it
   // (src/lib/sidePlan.js). Working it brings in the exercises written for one-side recovery,
   // and, for an arm or a leg that barely moves, the ones where the stronger hand helps it move.
-  if (anySide && !sameBothSides && sidePlanOf(p) === "work") {
-    conditions.add("one_side_rehab");
-    if (!bothArmsSevere && (levelOf("left", "arm") === "severe" || levelOf("right", "arm") === "severe")) conditions.add("weak_arm_help");
-    if (!bothLegsSevere && (levelOf("left", "leg") === "severe" || levelOf("right", "leg") === "severe")) conditions.add("weak_leg_help");
+  // Whether it is worked, kept moving gently or rested depends on why it is weak. Unless it is
+  // rested, the small-movement exercises that match what the weaker hand, arm, foot and leg can
+  // do right now are brought in ("hand_1", "leg_0"...), so a workout can start at a finger wiggle.
+  if (anySide && !sameBothSides) {
+    if (sidePlanOf(p) === "work") conditions.add("one_side_rehab");
+    moveKeys(p).forEach((key) => conditions.add(key));
   }
 
   // 5. Ability answers (exact option strings from the onboarding questions).

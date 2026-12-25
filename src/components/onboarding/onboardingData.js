@@ -1,4 +1,4 @@
-import { cleanSidePlan } from "@/lib/sidePlan";
+import { cleanSideMoves, cleanSidePlan } from "@/lib/sidePlan";
 // Shared rules for onboarding data. No React in this file.
 // The tap flow, the voice flow, edit mode and the final save all use these
 // functions, so every path cleans and shapes the profile in the same way.
@@ -458,6 +458,7 @@ export function profileToForm(profile) {
     about_me: typeof p.about_me === "string" ? p.about_me : "",
     side_severity: cleanSideSeverity(p.side_severity),
     side_plan: cleanSidePlan(p.side_plan) || undefined,
+    side_moves: cleanSideMoves(p.side_moves),
   };
 }
 
@@ -506,6 +507,7 @@ function profileFields(data) {
   if (typeof d.needs_clearance === "boolean") fields.needs_clearance = d.needs_clearance;
   // Only written once chosen: with nothing chosen the weaker side is worked at its own level.
   if (cleanSidePlan(d.side_plan)) fields.side_plan = cleanSidePlan(d.side_plan);
+  if (Object.keys(cleanSideMoves(d.side_moves)).length) fields.side_moves = cleanSideMoves(d.side_moves);
   return fields;
 }
 
@@ -527,7 +529,7 @@ export function buildFinalProfile(data) {
 const HEALTH_FIELDS = [
   "disabilities", "body_limitations", "marked_zones", "zone_descriptions", "pain_areas", "current_abilities",
   "risk_factors", "risk_factor_details", "risk_factor_other", "needs_clearance",
-  "self_reported_fitness", "condition_severity", "side_severity", "side_plan",
+  "self_reported_fitness", "condition_severity", "side_severity", "side_plan", "side_moves",
 ];
 
 // Saved from edit mode. Only the fields that edit link covers are written.

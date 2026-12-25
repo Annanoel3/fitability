@@ -8,7 +8,7 @@
 //    workout without it, so the person always gets one.
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
-import { sideNote, sidePlanOf } from "./sidePlan.js";
+import { movesInWords, sideNote, sidePlanOf } from "./sidePlan.js";
 import { exerciseAllowed, audienceKeysFor, audienceOf, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
 import { oneSided } from "./recovery.js";
 
@@ -452,9 +452,13 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
     "- Asked for: " + types + ", intensity " + pools.level.label + ".",
     sidesInWords(p)
       ? (oneSided(p.side_severity)
-        ? (sidePlanOf(p) === "rest"
-          ? "- One side of the body is weaker: " + sidesInWords(p) + ". They were told to rest or protect that side. Choose exercises the stronger side and the rest of the body can do, and none that load the weaker arm or leg."
-          : "- One side of the body is weaker: " + sidesInWords(p) + ". They are working on that side, so do NOT avoid it: weaker limbs are exercised at their own level. Include exercises that use the weaker arm or leg, and prefer ones where both sides work together or the stronger side can help the weaker one. For exercises that use a clearly weaker limb, give the usual amounts or fewer, never more. A limb that barely moves never bears weight and never lifts a load: it only gets movements that a hand helps with (their names say \"Helps\"); pick at least one of those when the list has one.")
+        ? ({
+          rest: "- One side of the body is weaker: " + sidesInWords(p) + ". They were told to rest or protect that side, or it is freshly injured. Choose exercises the stronger side and the rest of the body can do, and none that load the weaker arm or leg.",
+          gentle: "- One side of the body is weaker: " + sidesInWords(p) + ". The cause is a condition where weak muscles tire easily or must not be pushed. Do not avoid that side: keep it moving through a comfortable range. For exercises that use the weaker arm or leg give fewer reps than usual and never more than 2 sets, and prefer movements with no added weight. Nothing that tires it out.",
+          work: "- One side of the body is weaker: " + sidesInWords(p) + ". The cause does not get worse by itself (for example a stroke), so they are working on that side: do NOT avoid it. Weaker limbs are exercised at their own level. Include exercises that use the weaker arm or leg, and prefer ones where both sides work together or the stronger side can help the weaker one. For exercises that use a clearly weaker limb, give the usual amounts or fewer, never more. A limb that barely moves never bears weight and never lifts a load: it only gets small movements it can make itself or movements that a hand helps with (their names say \"Helps\").",
+        }[sidePlanOf(p)] + (movesInWords(p)
+          ? " What the weaker side can do right now: " + movesInWords(p) + ". Choose movements that match this. Small movements (a finger, the wrist, the toes, the ankle) are real exercise for this person: include at least two exercises for the weaker hand, arm, foot or leg when the list has them, and never one that needs more than that part can do unless a hand helps."
+          : ""))
         : "- Affected arms and legs: " + sidesInWords(p) + ". Never give a limb that barely moves weight to bear or a load to lift, and never an exercise that needs it to move; keep loads light and sets small for any affected limb.")
       : "",
     p.about_me
