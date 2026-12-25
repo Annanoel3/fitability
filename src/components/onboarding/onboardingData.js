@@ -459,6 +459,7 @@ export function profileToForm(profile) {
     side_severity: cleanSideSeverity(p.side_severity),
     side_plan: cleanSidePlan(p.side_plan) || undefined,
     side_moves: cleanSideMoves(p.side_moves),
+    in_pt: typeof p.in_pt === "boolean" ? p.in_pt : undefined,
   };
 }
 
@@ -505,6 +506,7 @@ function profileFields(data) {
   // showed it can never wipe it.
   if (typeof d.about_me === "string" && d.about_me.trim()) fields.about_me = d.about_me.trim().slice(0, 6000);
   if (typeof d.needs_clearance === "boolean") fields.needs_clearance = d.needs_clearance;
+  if (typeof d.in_pt === "boolean") fields.in_pt = d.in_pt;
   // Only written once chosen: with nothing chosen the weaker side is worked at its own level.
   if (cleanSidePlan(d.side_plan)) fields.side_plan = cleanSidePlan(d.side_plan);
   if (Object.keys(cleanSideMoves(d.side_moves)).length) fields.side_moves = cleanSideMoves(d.side_moves);

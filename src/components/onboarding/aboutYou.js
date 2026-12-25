@@ -401,6 +401,7 @@ export function readChatUpdates(u) {
     sides,
     sidePlan: cleanSidePlan(src.side_plan),
     sideMoves: cleanSideMoves(src.side_moves),
+    inPt: yesNo(src.in_pt),
     noRisks: src.no_risk_factors === true,
     clearance: yesNo(src.needs_clearance),
   };
@@ -447,6 +448,8 @@ export function applyChat(v, cur) {
   }
   // What to do with the weaker side: work it at its own level, or rest it (src/lib/sidePlan.js).
   if (v.sidePlan) updates.side_plan = v.sidePlan;
+  // In physical or occupational therapy: Home then offers "My PT plan" for the therapist's exercises.
+  if (typeof v.inPt === "boolean") updates.in_pt = v.inPt;
   // What the weaker hand, arm, foot and leg can do right now (added to what is there).
   if (Object.keys(v.sideMoves).length) updates.side_moves = { ...cleanSideMoves(c.side_moves), ...v.sideMoves };
   if (v.noRisks && !v.risks.length && !(c.risk_factors || []).length) {
@@ -593,8 +596,8 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   if (!cleanSidePlan(data.side_plan) && out.side_plan === undefined && planFromText(words, [])) {
     out.side_plan = planFromText(words, []);
   }
-  const canSkip = ["arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
-  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves"];
+  const canSkip = ["pt", "arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves", "pt"];
   const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
     if (canSkip.includes(k) && (counts[k] >= 2 || told || (!unclear && (once.includes(k) || DONT_KNOW.test(text) || asked.length === 1)))) skip.add(k);
@@ -661,6 +664,8 @@ export function chatMissing(d, checklist) {
   const equipment = data.equipment || [];
   const onlyAids = equipment.length > 0 && equipment.every((id) => id === "wheelchair" || id === "cane_walker");
   if (!equipment.length || (onlyAids && !about.equipAsked)) missing.push("equipment");
+  // Whether they have exercises from a therapist: those can be added and run as their own workout.
+  if (typeof data.in_pt !== "boolean") missing.push("pt");
   if (typeof data.is_veteran !== "boolean") missing.push("veteran");
   if (!about.statsDone && !data.sex && !data.height_ft && !data.weight_lbs) missing.push("stats");
   return { missing: missing.filter((k) => !skip.includes(k)), abilityIds };
@@ -710,6 +715,7 @@ export function chatSummaryLines(d, labelFor) {
   if ((data.risk_factors || []).length) lines.push(["Health risks", data.risk_factors.join(", ")]);
   if (data.needs_clearance === true) lines.push(["Doctor", "Check with your doctor before exercising"]);
   if (data.self_reported_fitness) lines.push(["Fitness", data.self_reported_fitness + (data.condition_severity ? ". Affects daily life: " + data.condition_severity.toLowerCase() : "")]);
+  if (data.in_pt === true) lines.push(["Physical therapy", "Yes. You can add your therapist's exercises on Home, under My PT plan"]);
   if ((data.equipment || []).length) {
     lines.push(["Equipment", data.equipment.includes("none") ? "No equipment" : data.equipment.map((id) => (EQUIPMENT_OPTIONS.find((e) => e.id === id) || {}).label || id).join(", ")]);
   }

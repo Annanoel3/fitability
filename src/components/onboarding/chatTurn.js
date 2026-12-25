@@ -17,6 +17,8 @@ export const CHAT_OPEN_QUESTION =
 // The one short safety question in the chat. It stands in for the long health-risk list.
 const CHAT_SAFETY_QUESTION =
   "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active? Tell me which, or just say none.";
+// Said once, the moment they say they are in therapy, so they know it can be done at any time.
+export const PT_NOTE = "Good to know. You can add your therapist's exercises at any time: on the Home screen, under My PT plan. You can type them, say them, or take a photo of the sheet, and they are kept exactly as your therapist gave them.";
 export const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 // Asked by the app itself when the AI asks nothing (for example it thought it was done).
 // Someone whose doctor said to wait is not exercising now, so "how active are you" makes no sense.
@@ -64,6 +66,7 @@ export function fixedQuestion(key, data) {
     case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
     case "severity": return "How much do your conditions or pain affect your daily activities: not at all, a little, moderately or severely?";
     case "equipment": return "What exercise equipment do you have, if any? For example resistance bands, dumbbells, a mat or an exercise bike.";
+    case "pt": return "Are you in physical therapy right now, or do you have exercises a therapist gave you?";
     case "veteran": return "Are you a military veteran?";
     case "stats": return "Last one, and it's optional: would you like to share your sex, height and weight? You can say no.";
     default: return "";
@@ -74,7 +77,7 @@ export function fixedQuestion(key, data) {
 export function knownFor(d) {
   const keys = [
     "display_name", "age", "sex", "height_ft", "height_in", "weight_lbs", "is_veteran", "goals", "activity_level",
-    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "risk_factors", "no_risk_factors",
+    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "in_pt", "risk_factors", "no_risk_factors",
     "needs_clearance", "self_reported_fitness", "condition_severity", "current_abilities", "equipment",
   ];
   const out = {};
@@ -101,6 +104,7 @@ function askedIn(text) {
   if (/equipment/i.test(t)) out.push("equipment");
   if (/0 to 10/i.test(t)) out.push("pain");
   if (/caused the weakness/i.test(t)) out.push("side_plan");
+  if (/exercises a therapist gave you/i.test(t)) out.push("pt");
   if (/hand and arm do right now/i.test(t)) out.push("arm_moves");
   if (/foot and leg do right now/i.test(t)) out.push("leg_moves");
   if (/height and weight/i.test(t)) out.push("stats");
@@ -173,6 +177,7 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
   // for the next open item goes instead: the person never sees a question they have answered.
   const asksAnswered = asks.some((k) => !stillOpen(k)) || /(?:( and |, )[^?]*){6}\?/.test(asks.includes("pain") ? answer.reply : "") || asksSettled(answer.reply, { missing: left, abilityIds: leftAbilities, words });
   if (after.needs_clearance === true && data.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
+  if (after.in_pt === true && data.in_pt !== true) replies.push(PT_NOTE);
   let nextAsks = [];
   const askSeat = left[0] === "activity" && !!(after._about && after._about.askSeat);
   const goalsAndBodyOpen = left.includes("goals") && left.includes("body");
@@ -195,7 +200,7 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
       nextAsks = asks.length ? asks : askedIn(reply);
     } else {
       // Two short questions go together, as the AI would ask them, so this never adds a turn.
-      const SHORT = ["fitness", "severity", "equipment", "veteran"];
+      const SHORT = ["fitness", "severity", "equipment", "pt", "veteran"];
       const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
       // Keep the AI's kind words about what they shared, without its question.
       const kind = (reply.match(/^[^.!?]{4,140}[.!](?=\s|$)/) || [""])[0];

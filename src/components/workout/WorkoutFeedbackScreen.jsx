@@ -31,7 +31,7 @@ const RATING_WORDS = ["", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"];
  * - Saving can fail (no internet): the rating stays, and a Try again button shows.
  * The page passes `actionsRef` so its voice-command handler can call save / skip / repeat.
  */
-export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, onDone }) {
+export default function WorkoutFeedbackScreen({ workoutId, fromTherapist, audio, actionsRef, onDone }) {
   const [rating, setRating] = useState(3);
   const [text, setText] = useState("");
   const [felt, setFelt] = useState(""); // too_easy | about_right | too_hard, or "" when not chosen

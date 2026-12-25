@@ -62,6 +62,7 @@ export default function Dashboard() {
   const [emergency, setEmergency] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");
+  const [startingPt, setStartingPt] = useState(""); // the id of the PT plan being opened
   const [lastRequest, setLastRequest] = useState(null);
   const [showWorkoutPicker, setShowWorkoutPicker] = useState(false);
   const [savingClearance, setSavingClearance] = useState(false);
