@@ -772,6 +772,7 @@ export default function WorkoutPage() {
       <>
         <WorkoutFeedbackScreen
           workoutId={workout?.id}
+          fromTherapist={workoutData?.from_therapist === true}
           audio={audio}
           actionsRef={feedbackActionsRef}
           onDone={finishFeedback}
@@ -818,6 +819,7 @@ export default function WorkoutPage() {
           warmup={workoutData?.warmup}
           cooldown={workoutData?.cooldown}
           sideNote={workoutData?.side_note}
+          fromTherapist={workoutData?.from_therapist === true}
           onStart={() => beginWorkout("fresh")}
           onContinue={() => beginWorkout("continue")}
           onStartOver={() => beginWorkout("fresh")}

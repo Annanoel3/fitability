@@ -35,6 +35,7 @@ export default function PtPlanModal({ plan, onClose, onSaved }) {
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
   const fileRef = useRef(null);
+  const cameraRef = useRef(null);
 
   const addPhotos = async (files) => {
     setProblem("");
@@ -46,6 +47,7 @@ export default function PtPlanModal({ plan, onClose, onSaved }) {
     }
     if (added.length) setPhotos((prev) => [...prev, ...added].slice(0, MAX_PT_PHOTOS));
     if (fileRef.current) fileRef.current.value = "";
+    if (cameraRef.current) cameraRef.current.value = "";
   };
 
   const read = async () => {
@@ -139,10 +141,27 @@ export default function PtPlanModal({ plan, onClose, onSaved }) {
               className="sr-only"
               onChange={(e) => addPhotos(e.target.files)}
             />
-            <Button type="button" variant="outline" className="w-full min-h-12 h-auto whitespace-normal py-2" disabled={photos.length >= MAX_PT_PHOTOS} onClick={() => fileRef.current && fileRef.current.click()}>
-              <Camera className="h-5 w-5 mr-2" aria-hidden="true" />
-              {photos.length >= MAX_PT_PHOTOS ? "3 photos added" : photos.length ? "Add another photo" : "Add a photo of the sheet"}
-            </Button>
+            <input
+              ref={cameraRef}
+              id="pt-camera"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => addPhotos(e.target.files)}
+            />
+            {photos.length >= MAX_PT_PHOTOS ? (
+              <p className="text-sm font-medium text-foreground">3 photos added.</p>
+            ) : (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" variant="outline" className="flex-1 min-h-12 h-auto whitespace-normal py-2" onClick={() => cameraRef.current && cameraRef.current.click()}>
+                  <Camera className="h-5 w-5 mr-2" aria-hidden="true" /> Take a photo of the sheet
+                </Button>
+                <Button type="button" variant="outline" className="flex-1 min-h-12 h-auto whitespace-normal py-2" onClick={() => fileRef.current && fileRef.current.click()}>
+                  Choose a photo
+                </Button>
+              </div>
+            )}
             {photos.length > 0 && (
               <ul className="mt-2 space-y-2">
                 {photos.map((src, i) => (

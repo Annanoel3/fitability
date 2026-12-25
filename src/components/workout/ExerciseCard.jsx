@@ -54,6 +54,7 @@ export default function ExerciseCard({
             <span className={`block text-lg font-semibold text-foreground ${skipped ? "line-through" : ""}`}>{shownName(exercise.name)}</span>
             {countText ? <span className="block text-base text-foreground">{countText}</span> : null}
             {exercise.added_by_you ? <span className="block text-sm font-medium text-foreground">Added by you</span> : null}
+            {exercise.from_therapist ? <span className="block text-sm font-medium text-foreground">From your therapist</span> : null}
             <span className="mt-1 inline-block rounded-full border border-border bg-background px-2 py-0.5 text-sm font-semibold text-foreground">{statusText}</span>
           </span>
           {expanded

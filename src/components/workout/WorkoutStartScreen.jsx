@@ -19,7 +19,7 @@ export default function WorkoutStartScreen({
   savedDoneCount, hasSavedProgress, isRestart,
   audioOn, voiceOn, preferAudio,
   onStart, onContinue, onStartOver, onAudioOn, onAudioOff, onBack,
-  exercises, warmup, cooldown, sideNote,
+  exercises, warmup, cooldown, sideNote, fromTherapist,
 }) {
   const audioFirst = !!preferAudio && !audioOn;
   // When audio coaching is offered first it is the filled button, and the start buttons are outlined.
@@ -58,6 +58,11 @@ export default function WorkoutStartScreen({
           {title || "Your workout"}
         </h1>
         {details ? <p className="mt-2 text-base text-muted-foreground">{details}</p> : null}
+        {fromTherapist ? (
+          <p className="mt-3 rounded-xl border-2 border-foreground/60 bg-background p-3 text-left text-base text-foreground">
+            These exercises are from your therapist. FitAbility has not checked or changed them. Do them the way your therapist showed you.
+          </p>
+        ) : null}
 
         {hasSavedProgress && !isRestart && (
           <div className="mt-4 rounded-xl border-2 border-primary/40 bg-primary/5 p-4 text-left">

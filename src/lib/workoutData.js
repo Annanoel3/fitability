@@ -92,6 +92,8 @@ function normalizeExercise(ex, index) {
     diagram_url: webAddress(ex.diagram_url),
     // True for an exercise the person made themselves. It was not checked against their profile.
     added_by_you: ex.added_by_you === true,
+    // True for an exercise copied from the person's therapist. The app did not check or change it.
+    from_therapist: ex.from_therapist === true,
   };
 }
 
@@ -110,6 +112,7 @@ export function parseWorkoutData(raw) {
     exercises: list.filter((e) => e && typeof e === "object" && !Array.isArray(e)).map(normalizeExercise),
     cooldown: normalizeSection(data.cooldown),
     side_note: text(data.side_note).replace(/\s+/g, " ").slice(0, 400),
+    from_therapist: data.from_therapist === true,
   };
 }
 

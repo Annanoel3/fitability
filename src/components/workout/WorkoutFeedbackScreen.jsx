@@ -91,7 +91,8 @@ export default function WorkoutFeedbackScreen({ workoutId, audio, actionsRef, on
     try {
       const profiles = await withTimeout(base44.entities.UserProfile.filter({}), 15000);
       const profile = profiles && profiles[0];
-      const change = profile ? nextDifficulty(profile, savedFelt, savedHurt) : {};
+      // A therapist's plan says nothing about the app's own workouts, so it does not move their level.
+      const change = profile && !fromTherapist ? nextDifficulty(profile, savedFelt, savedHurt) : {};
       if (profile && Object.keys(change).length) {
         await withTimeout(base44.entities.UserProfile.update(profile.id, change), 15000);
         const after = { ...profile, ...change };

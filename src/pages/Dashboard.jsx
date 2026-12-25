@@ -10,6 +10,8 @@ import WorkoutPickerModal from "@/components/dashboard/WorkoutPickerModal";
 import StaleWorkoutCard from "@/components/dashboard/StaleWorkoutCard.jsx";
 import TodayWorkoutCard from "@/components/dashboard/TodayWorkoutCard";
 import ArchivedWorkouts from "@/components/dashboard/ArchivedWorkouts";
+import PtPlansCard from "@/components/dashboard/PtPlansCard";
+import { ptTodayWorkout } from "@/lib/ptPlan";
 import { todayLocal } from "@/components/shared/dates";
 import { useAuth } from "@/lib/AuthContext";
 import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
@@ -260,6 +262,27 @@ export default function Dashboard() {
     }
   };
 
+  // "Start my PT plan": today's workout is made from the saved plan, exactly as the therapist
+  // gave it, and opened. One that was already made today and is not finished is opened again.
+  const startPtPlan = async (plan) => {
+    if (startingPt) return;
+    setStartingPt(plan.id);
+    setGenerateError("");
+    try {
+      const today = todayLocal();
+      let w = workouts.find((x) => x.saved_workout_id === plan.id && x.date === today && !x.completed && !x.archived);
+      if (!w) {
+        w = await base44.entities.WorkoutPlan.create(ptTodayWorkout(plan, today));
+        if (mountedRef.current) setWorkouts((prev) => [w, ...prev]);
+      }
+      if (mountedRef.current) navigate("/workout", { state: { workout: w } });
+    } catch {
+      if (mountedRef.current) setGenerateError("Your PT plan could not be opened. Check your internet connection and try again.");
+    } finally {
+      if (mountedRef.current) setStartingPt("");
+    }
+  };
+
   // The end of setup sent today's check-in: build the first workout from it, once.
   useEffect(() => {
     const req = firstWorkoutRef.current;
@@ -414,6 +437,10 @@ export default function Dashboard() {
             <p className="text-center text-sm text-muted-foreground">Finish the check-in above to choose today's workout.</p>
           )}
         </>
+      )}
+
+      {!generating && !emergency && (
+        <PtPlansCard inTherapy={profile?.in_pt === true} onStart={startPtPlan} starting={startingPt} />
       )}
 
       <ArchivedWorkouts />

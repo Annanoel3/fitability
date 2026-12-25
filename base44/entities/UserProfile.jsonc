@@ -210,6 +210,10 @@
       "type": "string",
       "enum": ["work", "gentle", "rest"]
     },
+    "in_pt": {
+      "type": "boolean",
+      "description": "True when the person said they are in physical or occupational therapy or have exercises from a therapist. Home then shows the full My PT plan card."
+    },
     "side_moves": {
       "description": "What the weaker hand, arm, foot and leg can do right now: { hand: none|flicker|fist|grasp, arm: none|little|part|shoulder, foot: none|toes|ankle, leg: none|slide|lift|stand }. Used to start workouts at that level (src/lib/sidePlan.js).",
       "type": "object"

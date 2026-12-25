@@ -87,6 +87,10 @@
       ],
       "type": "string"
     },
+    "saved_workout_id": {
+      "type": "string",
+      "description": "Set when this workout was started from a saved plan (a therapist's plan): the SavedWorkout id."
+    },
     "safety_notes": {
       "type": "string"
     },
