@@ -6,7 +6,7 @@ import { activeAbilityChecklist, zoneLabel } from "@/components/onboarding/onboa
 import {
   ASKS_ABILITY, addOwnWords, applyChat, chatMissing, checkOwnWords, readChatUpdates, zonesNeedingPain,
 } from "@/components/onboarding/aboutYou";
-import { weakerLimbs } from "@/lib/sidePlan";
+import { lostParts, weakerLimbs } from "@/lib/sidePlan";
 import { DONT_KNOW, SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply, straight } from "@/components/onboarding/ownWords";
 
 export const CHAT_GREETING = "Let's set up workouts that fit what you can do. FitAbility is for all abilities. First, what's your first name, and how old are you?";
@@ -21,6 +21,9 @@ const CHAT_SAFETY_QUESTION =
   "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active? Tell me which, or just say none.";
 // Said once, the moment they say they are in therapy, so they know it can be done at any time.
 export const PT_NOTE = "Good to know. You can add your therapist's exercises at any time: on the Home screen, under My PT plan. You can type them, say them, or take a photo of the sheet, and they are kept exactly as your therapist gave them.";
+// Said once, when someone describes a side that has lost its movement: a therapist's exercises fit
+// that far better than an app's, so they are pointed to My PT plan (owner, Dec 25, 2026).
+export const LOST_NOTE = "Thank you for telling me. I'll build your workouts from what you can move, with gentle things your stronger hand can do for that side. Exercises from a physical or occupational therapist will fit that side best: if you have some, add them under My PT plan on the Home screen and I'll run them as your workout. You can type them, say them, or take a photo of the sheet.";
 export const CHAT_DONE = "Thank you. Here is what I have. Check it, then save it, or tell me what to change.";
 // Asked by the app itself when the AI asks nothing (for example it thought it was done).
 // Someone whose doctor said to wait is not exercising now, so "how active are you" makes no sense.
@@ -194,7 +197,9 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
   // for the next open item goes instead: the person never sees a question they have answered.
   const asksAnswered = asks.some((k) => !stillOpen(k)) || /(?:( and |, )[^?]*){6}\?/.test(asks.includes("pain") ? answer.reply : "") || asksSettled(answer.reply, { missing: left, abilityIds: leftAbilities, words });
   if (after.needs_clearance === true && data.needs_clearance !== true) replies.push(CLEARANCE_MESSAGE);
-  if (after.in_pt === true && data.in_pt !== true) replies.push(PT_NOTE);
+  const lostNow = lostParts(after).length > 0 && lostParts(data).length === 0;
+  if (lostNow) replies.push(LOST_NOTE);
+  else if (after.in_pt === true && data.in_pt !== true) replies.push(PT_NOTE);
   let nextAsks = [];
   const askSeat = left[0] === "activity" && !!(after._about && after._about.askSeat);
   const goalsAndBodyOpen = left.includes("goals") && left.includes("body");

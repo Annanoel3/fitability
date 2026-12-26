@@ -93,12 +93,17 @@ function moveKey(name) {
   for (const [key, re] of FAMILIES) { if (re.test(n)) return key; }
   return n.replace(/\b(\w{3,})s\b/g, "$1");
 }
-// True for an exercise written for a part of the weaker side that has lost its movement.
+// For a part of the weaker side that has lost its movement, the right exercises are the ones the
+// stronger hand does FOR it (massage, a helped stretch, a helped bend: their names say "Helps" or
+// "Stronger Hand") and exactly what the person says still moves (owner, Dec 25, 2026). This is
+// true for an exercise that part would have to do by itself beyond that: a stretch it must make
+// alone. Those are left to the AI, which reads the person's own words; the app never picks them.
+const HELPED = /Helps\)|Stronger Hand\)/;
 function forLostPart(ex, ctx) {
-  if (!ctx || !ctx.lostParts || ctx.lostParts.size === 0) return false;
+  if (!ctx || !ctx.lostParts || ctx.lostParts.size === 0 || HELPED.test(ex.name || "")) return false;
   return audienceOf(ex).some((a) => {
-    const m = /^(hand|arm|foot|leg)_\d$/.exec(a) || /^tight_(hand|arm|foot|leg)$/.exec(a);
-    return !!m && ctx.lostParts.has(m[1]);
+    const m = /^tight_(hand|arm|foot|leg)$/.exec(a);
+    return !!m && (ctx.lostParts.has(m[1]) || (m[1] === "foot" && ctx.lostParts.has("leg")));
   });
 }
 const isLong = (ex) => Number(ex.default_duration_seconds) >= 300 && !Number(ex.default_reps);
@@ -474,9 +479,9 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
         }[sidePlanOf(p)] + (movesInWords(p)
           ? " What the weaker side can do right now: " + movesInWords(p) + ". Choose movements that match this. Small movements (a finger, the wrist, the toes, the ankle) are real exercise for this person. Never pick one that needs more than that part can do."
           : "") + (lostParts(p).length
-          ? " IMPORTANT: movement in the " + lostParts(p).join(", ") + " on that side is LOST or nearly lost, not just weak. Do not assume that part can stretch, bend, straighten, slide or be moved by the other hand. For it, pick at most two exercises, and only ones that their own words (below) show are possible; if their words say something is not possible or is hard (for example \"cannot stretch the hand\", \"the knee stays straight\"), never pick an exercise that needs it. Build the rest of the workout from the parts of the body that do move: the stronger side, the trunk, and anything else they can do."
+          ? " IMPORTANT: movement in the " + lostParts(p).join(", ") + " on that side is LOST or nearly lost, not just weak. That part cannot do exercises by itself beyond what their own words (below) say still moves. What is right for it: (1) exercises where the stronger hand does the work for it, such as massage, a helped stretch or a helped bend (their names say \"Helps\" or \"Stronger Hand\"): include two or three of these when the list has them, unless their words say that hurts or is not possible; (2) exactly the small movement they say it can still make. Never pick an exercise that part would have to do alone and that their words do not support (for example a stretch that needs the knee to bend when they say the knee stays straight). Build the rest of the workout from the parts of the body that do move."
           : "") + (tightInWords(p)
-          ? " Tight or stiff on that side: " + tightInWords(p) + ". For those parts choose slow, smooth movements, never fast or bouncing ones, and include the slow stretch for a tight part only when that part is not one that has lost its movement and their own words do not say it cannot be stretched (the stretches' names say \"Slow\"). No hard squeezing or gripping work for a tight hand."
+          ? " Tight or stiff on that side: " + tightInWords(p) + ". For those parts choose slow, smooth movements, never fast or bouncing ones, and include a slow stretch for a tight part when the list has one (their names say \"Slow\"); for a part that has lost its movement only the ones the stronger hand does (\"Helps\"). No hard squeezing or gripping work for a tight hand."
           : ""))
         : "- Affected arms and legs: " + sidesInWords(p) + ". Never give a limb that barely moves weight to bear or a load to lift, and never an exercise that needs it to move; keep loads light and sets small for any affected limb.")
       : "",

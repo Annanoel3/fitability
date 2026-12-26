@@ -13,7 +13,7 @@ import { PT_LABEL, ptExercisesOf } from "@/lib/ptPlan";
  * said they are in therapy see the full card, everyone else a small link.
  * onStart(plan) makes today's workout from the plan and opens it (Dashboard).
  */
-export default function PtPlansCard({ inTherapy, onStart, starting }) {
+export default function PtPlansCard({ inTherapy, lostMovement, onStart, starting }) {
   const [plans, setPlans] = useState(null); // null = still loading
   const [editing, setEditing] = useState(null); // null | "new" | a plan
   const [removing, setRemoving] = useState(null);
@@ -56,7 +56,7 @@ export default function PtPlansCard({ inTherapy, onStart, starting }) {
   if (plans === null) return null;
   const modal = editing ? <PtPlanModal plan={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={saved} /> : null;
 
-  if (plans.length === 0 && !inTherapy) {
+  if (plans.length === 0 && !inTherapy && !lostMovement) {
     return (
       <>
         {modal}
@@ -75,7 +75,11 @@ export default function PtPlansCard({ inTherapy, onStart, starting }) {
         <div>
           <h2 id="pt-plans-title" className="font-heading font-bold text-lg text-foreground">My PT plan</h2>
           <p className="text-sm text-muted-foreground">
-            {plans.length ? "Your therapist's exercises, exactly as given. Start them any day." : "Add the exercises your therapist gave you. Type them, say them, or take a photo of the sheet."}
+            {plans.length
+              ? "Your therapist's exercises, exactly as given. Start them any day."
+              : lostMovement
+                ? "For a side that has lost movement, your therapist's exercises fit best. Add them here and they become your workout. Type them, say them, or take a photo of the sheet."
+                : "Add the exercises your therapist gave you. Type them, say them, or take a photo of the sheet."}
           </p>
         </div>
       </div>

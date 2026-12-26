@@ -12,6 +12,7 @@ import TodayWorkoutCard from "@/components/dashboard/TodayWorkoutCard";
 import ArchivedWorkouts from "@/components/dashboard/ArchivedWorkouts";
 import PtPlansCard from "@/components/dashboard/PtPlansCard";
 import { ptTodayWorkout } from "@/lib/ptPlan";
+import { lostParts } from "@/lib/sidePlan";
 import { todayLocal } from "@/components/shared/dates";
 import { useAuth } from "@/lib/AuthContext";
 import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
@@ -441,7 +442,7 @@ export default function Dashboard() {
       )}
 
       {!generating && !emergency && (
-        <PtPlansCard inTherapy={profile?.in_pt === true} onStart={startPtPlan} starting={startingPt} />
+        <PtPlansCard inTherapy={profile?.in_pt === true} lostMovement={lostParts(profile).length > 0} onStart={startPtPlan} starting={startingPt} />
       )}
 
       <ArchivedWorkouts />

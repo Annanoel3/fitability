@@ -239,8 +239,9 @@ export function sideNote(profile) {
   // the function away completely). The workout is then built from what does move, and that side
   // only gets what the person said it can do. Nobody is told to work a limb that cannot move.
   if (lostParts(p).length) {
-    return "This workout is built from what you can move. For your " + words + ", do only what " + (many ? "they" : "it") +
-      " can do today, even if that is one finger. If an exercise is not possible for you, tap \"I can't do this one\" and it will not come back." + tight;
+    return "This workout is built from what you can move. For your " + words + ", it uses what your stronger hand can do for " + (many ? "them" : "it") +
+      " and what " + (many ? "they" : "it") + " can do today. Tap \"I can't do this one\" on anything that is not possible. " +
+      "Exercises from your therapist fit that side best: add them under My PT plan on Home." + tight;
   }
   return "Your " + words + " " + (many ? "are" : "is") + " weaker, so work " + (many ? "them" : "it") +
     " too, at " + (many ? "their" : "its") + " own level. Small movements count. Fewer reps or less weight on that side is fine, " +
