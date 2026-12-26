@@ -93,6 +93,14 @@ function moveKey(name) {
   for (const [key, re] of FAMILIES) { if (re.test(n)) return key; }
   return n.replace(/\b(\w{3,})s\b/g, "$1");
 }
+// True for an exercise written for a part of the weaker side that has lost its movement.
+function forLostPart(ex, ctx) {
+  if (!ctx || !ctx.lostParts || ctx.lostParts.size === 0) return false;
+  return audienceOf(ex).some((a) => {
+    const m = /^(hand|arm|foot|leg)_\d$/.exec(a) || /^tight_(hand|arm|foot|leg)$/.exec(a);
+    return !!m && ctx.lostParts.has(m[1]);
+  });
+}
 const isLong = (ex) => Number(ex.default_duration_seconds) >= 300 && !Number(ex.default_reps);
 
 export function buildContext(profile, extra = {}) {
@@ -104,6 +112,10 @@ export function buildContext(profile, extra = {}) {
     equipment: userEquipment(profile, tags.conditions),
     hiddenIds: extra.hiddenIds || new Set(),
     sideNote: sideNote(profile),
+    // Parts of a weaker side whose movement is lost ("hand", "leg"...). Exercises written for
+    // those parts are only ever chosen by the AI, which reads the person's own words about what
+    // is possible; the app itself never assumes such a part can be stretched or moved.
+    lostParts: new Set(lostParts(profile)),
     floor: getDifficultyFloor(profile, tags.restriction),
     // How the last workouts felt: -2 (too hard) to 2 (too easy). Moves the level by one step at most.
     shift: Math.max(-2, Math.min(2, Math.round(Number(profile && profile.difficulty_shift) || 0))),
@@ -210,7 +222,7 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   if (audienceOf(ex).length > 0) s += 1; // a version written for this person's group
   // Written for what this person's weaker hand, arm, foot or leg can do right now: these must
   // reach the list the AI chooses from, or a stroke survivor's workout misses the point.
-  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$|^tight_/.test(a))) s += 3;
+  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$|^tight_/.test(a)) && !forLostPart(ex, ctx)) s += 3;
   if (ex.is_custom) s += 1;
   return s;
 }
@@ -387,9 +399,9 @@ function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi
   const picks = groupFrame(chosen);
   const { level, warm, cool } = pools;
   const used = new Set(picks.map((p) => moveKey(p.ex.name)));
-  const warmEx = warm.find((e) => !used.has(moveKey(e.name)));
+  const warmEx = warm.find((e) => !used.has(moveKey(e.name)) && !forLostPart(e, ctx));
   if (warmEx) used.add(moveKey(warmEx.name));
-  const coolEx = cool.find((e) => !used.has(moveKey(e.name)));
+  const coolEx = cool.find((e) => !used.has(moveKey(e.name)) && !forLostPart(e, ctx));
   const items = picks.map((p) => toItem(p.ex, p.ask, ctx, level));
   const ownCount = items.filter((it) => it.added_by_you).length;
   const notes = [ownCount === 0
@@ -418,7 +430,7 @@ function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi
 
 // A workout built without the AI.
 export function buildWithoutAi(pools, ctx, prefs) {
-  const picks = orderForFlow(pickVaried(pools.main, pools.level.count, pools.categories)).map((ex) => ({ ex, ask: null }));
+  const picks = orderForFlow(pickVaried(pools.main.filter((ex) => !forLostPart(ex, ctx)), pools.level.count, pools.categories)).map((ex) => ({ ex, ask: null }));
   if (picks.length === 0) return null;
   return assemble({ picks, pools, ctx, prefs, usedAi: false });
 }
@@ -541,6 +553,7 @@ export function buildFromAiAnswer(answer, offered, pools, ctx, prefs) {
     if (picks.length >= want) break;
     const move = moveKey(ex.name);
     if (seen.has(ex.id) || seenMove.has(move)) continue;
+    if (forLostPart(ex, ctx)) continue; // only the AI, reading their own words, picks these
     if (isLong(ex) && picks.some((p) => isLong(p.ex))) continue;
     seen.add(ex.id); seenMove.add(move);
     picks.push({ ex, ask: null });

@@ -24,7 +24,7 @@ const pools = selectPools(library, ctx, prefs, checkin, [], profile.goals);
 const req = buildAiRequest(profile, pools, ctx, prefs, checkin);
 console.log("lost parts:", lostParts(profile).join(", "), "| fit:", pools.main.length, "| offered:", req.offered.length);
 console.log("offered:", req.offered.map((e) => shownName(e.name)).join("; "));
-for (let run = 1; run <= 2; run++) {
+for (let run = 1; run <= 1; run++) {
   const res = await fetch(`https://base44.app/api/apps/6a2e01da2bef77611a127149/functions/openaiChat`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ prompt: req.prompt, response_json_schema: req.response_json_schema }) });
   const data = await res.json();
   if (!res.ok || data.error) { console.log("AI failed", res.status, JSON.stringify(data).slice(0, 200)); continue; }

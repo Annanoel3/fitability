@@ -20275,6 +20275,13 @@ function moveKey(name) {
   }
   return n.replace(/\b(\w{3,})s\b/g, "$1");
 }
+function forLostPart(ex, ctx) {
+  if (!ctx || !ctx.lostParts || ctx.lostParts.size === 0) return false;
+  return audienceOf(ex).some((a) => {
+    const m = /^(hand|arm|foot|leg)_\d$/.exec(a) || /^tight_(hand|arm|foot|leg)$/.exec(a);
+    return !!m && ctx.lostParts.has(m[1]);
+  });
+}
 var isLong = (ex) => Number(ex.default_duration_seconds) >= 300 && !Number(ex.default_reps);
 function buildContext(profile, extra = {}) {
   const tags = buildUserTags(profile);
@@ -20285,6 +20292,10 @@ function buildContext(profile, extra = {}) {
     equipment: userEquipment(profile, tags.conditions),
     hiddenIds: extra.hiddenIds || /* @__PURE__ */ new Set(),
     sideNote: sideNote(profile),
+    // Parts of a weaker side whose movement is lost ("hand", "leg"...). Exercises written for
+    // those parts are only ever chosen by the AI, which reads the person's own words about what
+    // is possible; the app itself never assumes such a part can be stretched or moved.
+    lostParts: new Set(lostParts(profile)),
     floor: getDifficultyFloor(profile, tags.restriction),
     // How the last workouts felt: -2 (too hard) to 2 (too easy). Moves the level by one step at most.
     shift: Math.max(-2, Math.min(2, Math.round(Number(profile && profile.difficulty_shift) || 0)))
@@ -20374,7 +20385,7 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   const steady = !ctx.restriction.has("balance_issues") && !ctx.restriction.has("very_low_mobility") && !ctx.capability.has("low_mobility") && !ctx.capability.has("seated_only");
   if (canStand && steady && (ex.position === "Seated" || ex.position === "Wheelchair") && ["Strength", "Cardio", "Balance"].includes(ex.category)) s -= 3;
   if (audienceOf(ex).length > 0) s += 1;
-  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$|^tight_/.test(a))) s += 3;
+  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$|^tight_/.test(a)) && !forLostPart(ex, ctx)) s += 3;
   if (ex.is_custom) s += 1;
   return s;
 }
@@ -20527,9 +20538,9 @@ function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi
   const picks = groupFrame(chosen);
   const { level, warm, cool } = pools;
   const used = new Set(picks.map((p) => moveKey(p.ex.name)));
-  const warmEx = warm.find((e) => !used.has(moveKey(e.name)));
+  const warmEx = warm.find((e) => !used.has(moveKey(e.name)) && !forLostPart(e, ctx));
   if (warmEx) used.add(moveKey(warmEx.name));
-  const coolEx = cool.find((e) => !used.has(moveKey(e.name)));
+  const coolEx = cool.find((e) => !used.has(moveKey(e.name)) && !forLostPart(e, ctx));
   const items = picks.map((p) => toItem(p.ex, p.ask, ctx, level));
   const ownCount = items.filter((it) => it.added_by_you).length;
   const notes = [ownCount === 0 ? "Every exercise comes from the checked library and fits the limits in your profile." : "The exercises from the library fit the limits in your profile. " + (ownCount === 1 ? "One exercise is" : ownCount + " exercises are") + " your own. Exercises you added yourself were not checked against your profile."];
@@ -20649,6 +20660,7 @@ function buildFromAiAnswer(answer, offered, pools, ctx, prefs) {
     if (picks.length >= want) break;
     const move = moveKey(ex.name);
     if (seen.has(ex.id) || seenMove.has(move)) continue;
+    if (forLostPart(ex, ctx)) continue;
     if (isLong(ex) && picks.some((p) => isLong(p.ex))) continue;
     seen.add(ex.id);
     seenMove.add(move);
@@ -38594,7 +38606,7 @@ function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
   const req = buildAiRequest(profile, pools, ctx, prefs, checkin);
   console.log("lost parts:", lostParts(profile).join(", "), "| fit:", pools.main.length, "| offered:", req.offered.length);
   console.log("offered:", req.offered.map((e) => shownName(e.name)).join("; "));
-  for (let run = 1; run <= 2; run++) {
+  for (let run = 1; run <= 1; run++) {
     const res = await fetch(`https://base44.app/api/apps/6a2e01da2bef77611a127149/functions/openaiChat`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token2 }, body: JSON.stringify({ prompt: req.prompt, response_json_schema: req.response_json_schema }) });
     const data = await res.json();
     if (!res.ok || data.error) {
