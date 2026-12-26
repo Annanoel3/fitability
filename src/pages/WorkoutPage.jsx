@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Archive, BellRing, ChevronLeft, Flag, Loader2, Pause, Play, Sunrise, Timer, Trash2, Volume2, VolumeX } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { placeWords } from "@/lib/workoutPlace";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import {

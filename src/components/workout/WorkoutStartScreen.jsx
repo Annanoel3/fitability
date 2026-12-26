@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Headphones, Play, RotateCcw, Timer, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exerciseCountText, shownName } from "@/lib/workoutData";
+import { placeWords } from "@/lib/workoutPlace";
 
 /**
  * The screen before a workout starts. Large buttons only:

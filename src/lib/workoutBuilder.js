@@ -9,6 +9,7 @@
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
 import { lostParts, movesInWords, sideNote, sidePlanOf, tightInWords } from "./sidePlan.js";
+import { cleanPlace, placeWords } from "./workoutPlace.js";
 import { exerciseAllowed, audienceKeysFor, audienceOf, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
 import { oneSided } from "./recovery.js";
 
