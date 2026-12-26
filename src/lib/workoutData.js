@@ -113,6 +113,7 @@ export function parseWorkoutData(raw) {
     cooldown: normalizeSection(data.cooldown),
     side_note: text(data.side_note).replace(/\s+/g, " ").slice(0, 400),
     from_therapist: data.from_therapist === true,
+    place: ["chair", "bed", "standing", "floor"].includes(data.place) ? data.place : "",
   };
 }
 

@@ -27,6 +27,7 @@
 // Nothing in this app reads them any more; they are simply ignored.
 
 import { difficultyAllowed } from "./userTags.js";
+import { fitsPlace } from "./workoutPlace.js";
 
 // Shown as: "Not for people who ..."
 export const RESTRICTION_LABELS = {
@@ -144,6 +145,8 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
 
   const needs = Array.isArray(ex.equipment_tags) ? ex.equipment_tags : [];
   if (!needs.every((e) => ctx.equipment.has(e))) return false;
+  // One workout stays in one spot (options.place: chair, bed, standing or floor).
+  if (options.place && !fitsPlace(ex, options.place)) return false;
 
   // An exercise the person added themselves has no checked tags. It is theirs to choose,
   // so it is listed (clearly marked) but only the equipment rule applies.
@@ -163,11 +166,13 @@ export function exerciseAllowed(exercise, ctx, options = {}) {
     const inFrame = needs.includes("standing_frame");
     // Someone who exercises seated (in a chair or a wheelchair) gets seated workouts: nothing that
     // needs standing or a move onto a bed or a mat. People in bed are handled above.
+    // The exception is a workout they chose to do on a bed: then lying-down exercises are the point.
+    const onBed = options.place === "bed";
     if (!inFrame && ctx.restriction.has("cannot_stand") && !ctx.restriction.has("bedridden") &&
-        (ex.position === "Standing" || ex.position === "Lying down")) return false;
+        (ex.position === "Standing" || (ex.position === "Lying down" && !onBed))) return false;
     // Uses a wheelchair and chose some standing: seated, or standing with a firm hold, easy ones only.
     if (!inFrame && ctx.restriction.has("holding_on") && !ctx.restriction.has("cannot_stand") &&
-        (ex.position === "Lying down" || (ex.position === "Standing" && !isHeldStanding(ex)))) return false;
+        ((ex.position === "Lying down" && !onBed) || (ex.position === "Standing" && !isHeldStanding(ex)))) return false;
     const audience = audienceOf(ex);
     if (audience.length > 0 && !audience.some((a) => ctx.conditions.has(a))) return false;
   }

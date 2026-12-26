@@ -5,6 +5,7 @@ import TapIndicator from "@/components/onboarding/TapIndicator";
 import DemoNote from "@/components/onboarding/DemoNote";
 import { scrollIntoScrollableParent, slowScrollTo } from "@/lib/tourScroll";
 import { isOwnKey, trapTabKey } from "@/lib/dialogFocus";
+import { PLACES, rememberedPlace, rememberPlace } from "@/lib/workoutPlace";
 
 const WORKOUT_TYPES = [
   { id: "strength", label: "Strength", icon: Dumbbell, desc: "Build muscle & power" },
@@ -21,7 +22,9 @@ const INTENSITIES = [
   { id: "challenging", label: "Challenging", desc: "Push my limits safely" },
 ];
 
-export default function WorkoutPickerModal({ onConfirm, onClose }) {
+export default function WorkoutPickerModal({ onConfirm, onClose, places = [] }) {
+  // The spot the whole workout is done in. Starts on the one they used last time, or their usual one.
+  const [place, setPlace] = useState(() => (places.includes(rememberedPlace()) ? rememberedPlace() : places[0] || ""));
   const [types, setTypes] = useState([]);
   const [intensity, setIntensity] = useState(null);
   const [demoCaption, setDemoCaption] = useState("");
@@ -109,7 +112,8 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
   };
 
   const handleConfirm = () => {
-    onConfirm({ workoutTypes: types, intensity });
+    if (place) rememberPlace(place);
+    onConfirm({ workoutTypes: types, intensity, place });
     onClose();
   };
 
@@ -137,6 +141,35 @@ export default function WorkoutPickerModal({ onConfirm, onClose }) {
         </div>
 
         <div ref={listRef} className="overflow-y-auto flex-1 px-5 pt-1 space-y-5">
+          {/* Where: one workout stays in one spot */}
+          {places.length > 1 && !isTourPicking && (
+            <div>
+              <p className="text-sm font-semibold text-foreground mb-2">Where will you do it? The whole workout stays in one spot.</p>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
+                {places.map((id) => {
+                  const selected = place === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setPlace(id)}
+                      className={`min-h-[2.75rem] p-3 rounded-xl border-2 text-left transition-all ${
+                        selected ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/40"
+                      }`}
+                    >
+                      <div className={`flex items-center gap-1.5 text-sm font-semibold ${selected ? "text-foreground" : "text-muted-foreground"}`}>
+                        {selected && <Check className="w-4 h-4 flex-shrink-0 text-primary" aria-hidden="true" />}
+                        {PLACES[id].label}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{PLACES[id].desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Workout Type */}
           <div>
             <p className="text-sm font-semibold text-foreground mb-2">What type of workout? Choose one or more.</p>

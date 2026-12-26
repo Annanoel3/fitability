@@ -550,7 +550,7 @@ export default function WorkoutPage() {
     setStarted(true);
     if (audio.audioMode) {
       if (target !== null) audio.speak([["Welcome back."], positionLines(target, audio.voiceOn)]);
-      else audio.speak([welcomeLines(title, { voiceOn: audio.voiceOn, sideNote: workoutData?.side_note }), positionLines(null, audio.voiceOn)]);
+      else audio.speak([welcomeLines(title, { voiceOn: audio.voiceOn, sideNote: workoutData?.side_note, placeWords: placeWords(workoutData?.place) }), positionLines(null, audio.voiceOn)]);
     }
   };
 
@@ -565,7 +565,7 @@ export default function WorkoutPage() {
         voice ? "Tap Start workout, or say the word start." : "Tap Start workout when you are ready.",
       ]]);
     } else {
-      audio.speak([welcomeLines(title, { voiceOn: voice, sideNote: workoutData?.side_note }), positionLines(current, voice)]);
+      audio.speak([welcomeLines(title, { voiceOn: voice, sideNote: workoutData?.side_note, placeWords: placeWords(workoutData?.place) }), positionLines(current, voice)]);
     }
   };
 
@@ -833,6 +833,7 @@ export default function WorkoutPage() {
           warmup={workoutData?.warmup}
           cooldown={workoutData?.cooldown}
           sideNote={workoutData?.side_note}
+          place={workoutData?.place}
           fromTherapist={workoutData?.from_therapist === true}
           onStart={() => beginWorkout("fresh")}
           onContinue={() => beginWorkout("continue")}

@@ -19,7 +19,7 @@ export default function WorkoutStartScreen({
   savedDoneCount, hasSavedProgress, isRestart,
   audioOn, voiceOn, preferAudio,
   onStart, onContinue, onStartOver, onAudioOn, onAudioOff, onBack,
-  exercises, warmup, cooldown, sideNote, fromTherapist,
+  exercises, warmup, cooldown, sideNote, fromTherapist, place,
 }) {
   const audioFirst = !!preferAudio && !audioOn;
   // When audio coaching is offered first it is the filled button, and the start buttons are outlined.
@@ -141,7 +141,9 @@ export default function WorkoutStartScreen({
             <p className="mt-1 text-base text-foreground">
               {gear.length > 0 ? `Equipment: ${gear.join(", ")}.` : "No equipment is needed."}
             </p>
-            {positions.length > 0 && (
+            {placeWords(place) ? (
+              <p className="mt-1 text-base text-foreground">Where: the whole workout is done {placeWords(place)}. Get settled there before you start.</p>
+            ) : positions.length > 0 && (
               <p className="mt-1 text-base text-foreground">Positions: {positions.join(", ")}.</p>
             )}
           </section>

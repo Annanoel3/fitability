@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { SaveProgressNudge } from "@/components/account/SaveProgressPrompt";
 import { announce } from "@/components/shared/announce";
 import { buildContext, selectPools, buildWithoutAi, buildAiRequest, buildFromAiAnswer } from "@/lib/workoutBuilder";
+import { placesFor } from "@/lib/workoutPlace";
 import { firstWorkoutPrefs, clearTourSkipsWorkout } from "@/components/onboarding/firstWorkout";
 
 // Workouts are put together in src/lib/workoutBuilder.js. Only exercises from the checked
@@ -335,6 +336,7 @@ export default function Dashboard() {
     <div className="space-y-6">
       {showWorkoutPicker && (
         <WorkoutPickerModal
+          places={profile ? placesFor(buildContext(profile)) : []}
           onConfirm={handleWorkoutPickerConfirm}
           onClose={() => setShowWorkoutPicker(false)}
         />

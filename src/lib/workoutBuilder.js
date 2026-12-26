@@ -257,7 +257,9 @@ function pickVaried(sorted, count, categories) {
 export function selectPools(library, ctx, prefs, checkin, recentNames, goals) {
   const level = intensityFor(prefs, checkin, ctx);
   const recent = new Set((recentNames || []).map(norm));
-  const allowed = (library || []).filter((ex) => exerciseAllowed(ex, ctx, { forWorkout: true }));
+  // The whole workout is done in one spot: the one they picked, or their usual one.
+  const place = cleanPlace(prefs && prefs.place, ctx);
+  const allowed = (library || []).filter((ex) => exerciseAllowed(ex, ctx, { forWorkout: true, place }));
   const withinLevel = (ex) => (DIFFICULTY_RANK[ex.difficulty] || 1) <= level.maxRank;
   const cats = wantedCategories(prefs);
   const byScore = (list) => list
@@ -277,7 +279,7 @@ export function selectPools(library, ctx, prefs, checkin, recentNames, goals) {
   const warm = byScore(allowed.filter((ex) => WARMUP_CATEGORIES.includes(ex.category) && gentle(ex)
     && (ex.category !== "Flexibility" || (ex.suitable_for_tags || []).includes("joint_mobility"))));
   const cool = byScore(allowed.filter((ex) => COOLDOWN_CATEGORIES.includes(ex.category) && gentle(ex)));
-  return { level, main, warm, cool, widened, categories: cats, allowedCount: allowed.length };
+  return { level, main, warm, cool, widened, categories: cats, allowedCount: allowed.length, place };
 }
 
 // ───────── numbers: sets, reps, time ─────────
@@ -429,6 +431,8 @@ function assemble({ picks: chosen, pools, ctx, prefs, title, description, usedAi
     safety_review: notes.join(" "),
     // What to do with a weaker side in this workout (shown before it starts, and read out).
     side_note: ctx.sideNote || "",
+    // The one spot the whole workout is done in (chair, bed, standing or floor).
+    place: pools.place || "",
     built_with_ai: usedAi === true,
   };
 }
@@ -470,6 +474,7 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
     "- This person is someone who: " + limitsInWords(ctx) + ". (Already used to filter the list.)",
     "- Today: mood/pain \"" + (checkin?.mood || "not given") + "\", energy \"" + (checkin?.energy || "not given") + "\".",
     "- Asked for: " + types + ", intensity " + pools.level.label + ".",
+    placeWords(pools.place) ? "- Where: the whole workout is done " + placeWords(pools.place) + ", without moving anywhere else. Every exercise on the list fits that spot." : "",
     sidesInWords(p)
       ? (oneSided(p.side_severity)
         ? ({
@@ -550,7 +555,7 @@ export function buildFromAiAnswer(answer, offered, pools, ctx, prefs) {
     const move = moveKey(ex.name);
     if (seenMove.has(move)) return;
     if (isLong(ex) && picks.some((p) => isLong(p.ex))) return;
-    if (!exerciseAllowed(ex, ctx, { forWorkout: true })) return; // belt and braces
+    if (!exerciseAllowed(ex, ctx, { forWorkout: true, place: pools.place })) return; // belt and braces
     seen.add(ex.id); seenMove.add(move);
     picks.push({ ex, ask: pk });
   });
