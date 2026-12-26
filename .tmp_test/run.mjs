@@ -15,6 +15,7 @@ const personas = {
 };
 const prefs = { workoutTypes: ["strength", "flexibility"], intensity: "easy" };
 const checkin = { mood: "Good", energy: "Medium" };
+(async () => {
 for (const [name, profile] of Object.entries(personas)) {
   const ctx = buildContext(profile, {});
   const pools = selectPools(library, ctx, prefs, checkin, [], profile.goals || []);
@@ -36,3 +37,4 @@ for (const [name, profile] of Object.entries(personas)) {
   if (workout.side_note) console.log("note:", workout.side_note);
 }
 process.exit(0);
+})();
