@@ -22,6 +22,14 @@
 // (non-progressive conditions can work harder than progressive ones); Academy of Neurologic
 // Physical Therapy fact sheets on post-polio and ALS; University of Michigan ALS therapy
 // protocol; Muscular Dystrophy UK.
+// Stroke leaflets read Dec 25, 2026, for the exercises written for a side that has lost movement
+// (massage and firm pressure by the stronger hand, helped stretches and bends, leaning on the
+// elbow or on a table, bed exercises, picturing a movement): Stroke Foundation of New Zealand
+// "Your Guide to Exercise after a Stroke"; NHS Fife "How to look after your arm following a
+// stroke"; Sherwood Forest Hospitals "Assisting hand and arm recovery (after a stroke)";
+// University Hospitals Plymouth upper limb care leaflet; Royal Wolverhampton "Weight bearing on
+// arm"; National University Hospital Singapore stroke arm and leg exercise sheets; UW Medicine
+// "Range of Motion" self-exercise programme; GRASP (University of British Columbia).
 // No React here, so it can be tested on its own.
 import { conditionKeyFromLabel } from "./conditionList.js";
 
