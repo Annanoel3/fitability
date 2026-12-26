@@ -284,6 +284,20 @@ export default function WorkoutPage() {
     }
   };
 
+  // "I can't do this one": it is skipped now and left out of every later workout (the same list
+  // the Library's Hide uses). What someone cannot do can change, so Settings can put it back.
+  // Exercises from a therapist's plan have no library id and are never hidden this way.
+  const cannotDo = (idx) => {
+    const ex = exercises[idx];
+    if (!ex) return;
+    if (ex.exercise_id) {
+      base44.entities.DeletedExercise.create({ exercise_id: ex.exercise_id, exercise_name: ex.name })
+        .then(() => setInfoNotice(`${shownName(ex.name)} will not be in your workouts again. You can put it back in Settings.`))
+        .catch(() => setInfoNotice("That could not be saved, so this exercise may come up again. It is skipped for today."));
+    }
+    markAndAdvance(idx, "skipped", null);
+  };
+
   const markAndAdvance = (idx, status, heard) => {
     if (typeof idx !== "number" || !exercises[idx]) return;
     if (!heard && navTooSoon()) return;
@@ -1041,6 +1055,7 @@ export default function WorkoutPage() {
               onBack={() => goBack(null)}
               onSkip={() => markAndAdvance(idx, "skipped", null)}
               onDone={() => markAndAdvance(idx, "done", null)}
+              onCannot={ex.exercise_id && !ex.from_therapist ? () => cannotDo(idx) : undefined}
             />
           );
         })}

@@ -18,7 +18,7 @@ export default function ExerciseCard({
   onHeaderTap,
   picture, onShowPicture, onPictureBroken,
   timer, onTimerStart, onTimerPause, onTimerResume,
-  audioOn, onRepeat, onBack, onSkip, onDone,
+  audioOn, onRepeat, onBack, onSkip, onDone, onCannot,
 }) {
   const done = status === "done";
   const skipped = status === "skipped";
@@ -170,6 +170,16 @@ export default function ExerciseCard({
               Done
             </Button>
           </div>
+          {onCannot ? (
+            <button
+              type="button"
+              onClick={onCannot}
+              aria-label="I can't do this one. Skip it and leave it out of my future workouts."
+              className="w-full min-h-11 text-base font-medium text-foreground underline underline-offset-4"
+            >
+              I can't do this one. Don't give it to me again.
+            </button>
+          ) : null}
         </div>
       )}
     </div>

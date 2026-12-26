@@ -37,11 +37,11 @@ export function fixedQuestion(key, data) {
     case "side_plan": return "What caused the weakness on that side? For example a stroke, an injury or a condition. And has a doctor or therapist told you to rest it?";
     case "arm_moves": {
       const arm = weakerLimbs(data && data.side_severity).find((l) => l.limb === "arm");
-      return `What can your ${arm ? arm.side + " " : "weaker "}hand and arm do right now? For example wiggle the fingers, make a fist, pick things up, or lift the arm. Any small movement counts.`;
+      return `What can your ${arm ? arm.side + " " : "weaker "}hand and arm do right now, and what is not possible? Tell me in your own words, however small. For example: one finger wiggles, but the hand will not open.`;
     }
     case "leg_moves": {
       const leg = weakerLimbs(data && data.side_severity).find((l) => l.limb === "leg");
-      return `What can your ${leg ? leg.side + " " : "weaker "}foot and leg do right now? For example wiggle the toes, move the ankle, lift the knee, or stand on it.`;
+      return `What can your ${leg ? leg.side + " " : "weaker "}foot and leg do right now, and what is not possible? Tell me in your own words. For example: the toes wiggle, but the knee will not bend.`;
     }
     case "tight": {
       const limb = weakerLimbs(data && data.side_severity)[0];
@@ -165,6 +165,16 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
     ];
     const had = data.current_abilities || {};
     updates.current_abilities = Object.fromEntries(Object.entries(updates.current_abilities).filter(([id, v]) => had[id] === v || !drop.includes(id)));
+  }
+  // What they say about a side that has lost movement is kept word for word, with what it is
+  // about, however short ("only one finger"): the workout builder reads it, and every stroke is different.
+  const ABOUT_SIDE = { arm_moves: "My weaker hand and arm", leg_moves: "My weaker foot and leg", tight: "Tightness on my weaker side", side_plan: "Why that side is weaker" };
+  const sideKey = asked.find((k) => ABOUT_SIDE[k]);
+  if (sideKey && text.trim() && !DONT_KNOW.test(text)) {
+    const said = text.replace(/\s+/g, " ").trim();
+    const before = String(updates.about_me !== undefined ? updates.about_me : (current.about_me || ""));
+    const base = before.endsWith(said) ? before.slice(0, before.length - said.length).replace(/\n$/, "") : before;
+    updates.about_me = ((base ? base + "\n" : "") + ABOUT_SIDE[sideKey] + ": " + said).slice(-6000);
   }
   let after = merge(data, updates);
   // Their own words are checked against what the AI filled in, and the question they just

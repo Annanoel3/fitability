@@ -1,3 +1,4 @@
+import HiddenExercises from "@/components/settings/HiddenExercises";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { User } from "lucide-react";
@@ -354,6 +355,8 @@ export default function ProfileSettings({ profile, onSave }) {
       </div>
 
       <SideSeverityPicker value={sides} onChange={saveSides} plan={sidePlan} onPlanChange={saveSidePlan} moves={sideMoves} onMovesChange={saveSideMoves} tight={sideTight} onTightChange={saveSideTight} profile={profile} idPrefix="settings-side" />
+
+      <HiddenExercises />
 
       <DetectedConditions conditions={profile.disabilities} onSave={onSave} />
 

@@ -157,6 +157,12 @@ export function partLevels(profile) {
   return out;
 }
 
+/** The parts that cannot move or only flicker: movement there is lost, not just weak. */
+export function lostParts(profile) {
+  if (sidePlanOf(profile) === "rest") return [];
+  return Object.entries(partLevels(profile)).filter(([, level]) => level <= 1).map(([part]) => part);
+}
+
 /** Keys that bring in the exercises written for that level: ["hand_1", "arm_2", ...]. None when resting it. */
 export function moveKeys(profile) {
   if (sidePlanOf(profile) === "rest") return [];
@@ -228,6 +234,13 @@ export function sideNote(profile) {
   if (plan === "gentle") {
     return "Your " + words + " " + (many ? "are" : "is") + " weaker. Keep " + (many ? "them" : "it") +
       " moving gently: small, comfortable movements, no added weight on that side, and stop well before it feels tired." + tight;
+  }
+  // A side that has lost its movement is not "a bit weaker" (owner, Dec 25, 2026: a stroke can take
+  // the function away completely). The workout is then built from what does move, and that side
+  // only gets what the person said it can do. Nobody is told to work a limb that cannot move.
+  if (lostParts(p).length) {
+    return "This workout is built from what you can move. For your " + words + ", do only what " + (many ? "they" : "it") +
+      " can do today, even if that is one finger. If an exercise is not possible for you, tap \"I can't do this one\" and it will not come back." + tight;
   }
   return "Your " + words + " " + (many ? "are" : "is") + " weaker, so work " + (many ? "them" : "it") +
     " too, at " + (many ? "their" : "its") + " own level. Small movements count. Fewer reps or less weight on that side is fine, " +
