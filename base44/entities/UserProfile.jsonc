@@ -210,6 +210,11 @@
       "type": "string",
       "enum": ["work", "gentle", "rest"]
     },
+    "side_tight": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Parts of the weaker side that are tight or stiff (spasticity): hand, arm, foot, leg. [\"none\"] when the person said nothing is tight. Tight parts get slow stretches and slow movements (src/lib/sidePlan.js)."
+    },
     "in_pt": {
       "type": "boolean",
       "description": "True when the person said they are in physical or occupational therapy or have exercises from a therapist. Home then shows the full My PT plan card."

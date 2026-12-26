@@ -5,7 +5,7 @@
 //
 // No React in this file. Everything is turned into exactly the same values the tap
 // flow saves (zone ids, goal and option strings, equipment ids).
-import { SIDE_PLAN_LABELS, cleanSideMoves, cleanSidePlan, movePartsFor, movesInWords, planFromProfile, planFromText, sidePlanOf, weakerLimbs } from "@/lib/sidePlan";
+import { SIDE_PLAN_LABELS, cleanSideTight, tightInWords, cleanSideMoves, cleanSidePlan, movePartsFor, movesInWords, planFromProfile, planFromText, sidePlanOf, weakerLimbs } from "@/lib/sidePlan";
 import {
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
@@ -20,15 +20,14 @@ import { onePainNumber, pounds, DOCTOR_UNSURE, DONT_KNOW, LOWEST_STANDING, LOWES
 
 export const ABOUT_TITLE = "Tell us about you, in your own words";
 export const ABOUT_PROMPT =
-  "What do you want to get out of exercise, and what should we know about your body? " +
-  "For example: any conditions or injuries, which body parts are affected, where it hurts and how much, " +
-  "what you can and cannot do, how you get around, and any exercise equipment you have.";
+  "FitAbility is workouts for all abilities, so start with what you can do. What do you want to get out of exercise, and what can your body do right now? " +
+  "For example: how you get around, what you can do, any exercise equipment you have, and anything to work around, like pain, an injury or a condition.";
 export const ABOUT_PLACEHOLDER =
   "For example: I want to get stronger and have less back pain. My left knee aches on stairs, about a 5 out of 10. I use a cane outside, and I have light dumbbells.";
 export const ABOUT_VOICE_QUESTION =
-  "Now tell me about yourself in your own words. What do you want to get out of exercise, and what should I know about your body? " +
-  "For example: any conditions or injuries, which body parts are affected, where it hurts and how much, what you can and cannot do, " +
-  "how you get around, and any exercise equipment you have. Take your time. After this, I will only ask about what you leave out.";
+  "Now tell me about yourself in your own words. What do you want to get out of exercise, and what can your body do right now? " +
+  "For example: how you get around, what you can do, any exercise equipment you have, and anything to work around, like pain, an injury or a condition. " +
+  "Take your time. After this, I will only ask about what you leave out.";
 
 const ACTIVITY_VALUES = ACTIVITY_LEVELS.map((l) => l.value);
 const ALL_ABILITY_QUESTIONS = [...ABILITIES_CHECKLIST_GRADED, ...ABILITIES_CHECKLIST_GRADED_SEATED];
@@ -402,6 +401,7 @@ export function readChatUpdates(u) {
     sidePlan: cleanSidePlan(src.side_plan),
     sideMoves: cleanSideMoves(src.side_moves),
     inPt: yesNo(src.in_pt),
+    sideTight: cleanSideTight(src.side_tight),
     noRisks: src.no_risk_factors === true,
     clearance: yesNo(src.needs_clearance),
   };
@@ -450,6 +450,8 @@ export function applyChat(v, cur) {
   if (v.sidePlan) updates.side_plan = v.sidePlan;
   // In physical or occupational therapy: Home then offers "My PT plan" for the therapist's exercises.
   if (typeof v.inPt === "boolean") updates.in_pt = v.inPt;
+  // Tight or stiff parts on the weaker side (their newest answer replaces the old one).
+  if (v.sideTight.length) updates.side_tight = v.sideTight;
   // What the weaker hand, arm, foot and leg can do right now (added to what is there).
   if (Object.keys(v.sideMoves).length) updates.side_moves = { ...cleanSideMoves(c.side_moves), ...v.sideMoves };
   if (v.noRisks && !v.risks.length && !(c.risk_factors || []).length) {
@@ -596,8 +598,8 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   if (!cleanSidePlan(data.side_plan) && out.side_plan === undefined && planFromText(words, [])) {
     out.side_plan = planFromText(words, []);
   }
-  const canSkip = ["pt", "arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
-  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves", "pt"];
+  const canSkip = ["tight", "pt", "arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves", "pt", "tight"];
   const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
     if (canSkip.includes(k) && (counts[k] >= 2 || told || (!unclear && (once.includes(k) || DONT_KNOW.test(text) || asked.length === 1)))) skip.add(k);
@@ -631,6 +633,8 @@ export function chatMissing(d, checklist) {
   const moved = cleanSideMoves(data.side_moves);
   if ((moveParts.includes("hand") && !moved.hand) || (moveParts.includes("arm") && !moved.arm)) missing.push("arm_moves");
   if ((moveParts.includes("foot") && !moved.foot) || (moveParts.includes("leg") && !moved.leg)) missing.push("leg_moves");
+  // Tightness is common after a stroke and changes how a part should be moved (slowly).
+  if (weakerLimbs(data.side_severity).length && sidePlanOf(data) !== "rest" && !cleanSideTight(data.side_tight).length) missing.push("tight");
   if (zonesNeedingPain(data).length) missing.push("pain");
   if (!data.activity_level) missing.push("activity");
   if (typeof data.needs_clearance !== "boolean") missing.push("clearance");
@@ -707,7 +711,7 @@ export function chatSummaryLines(d, labelFor) {
   }));
   if (sides.length) lines.push(["Arms and legs", sides.join("; ")]);
   if (weakerLimbs(data.side_severity).length) {
-    lines.push(["Your weaker side", SIDE_PLAN_LABELS[sidePlanOf(data)] + (movesInWords(data) ? ". Right now: " + movesInWords(data) : "")]);
+    lines.push(["Your weaker side", SIDE_PLAN_LABELS[sidePlanOf(data)] + (movesInWords(data) ? ". Right now: " + movesInWords(data) : "") + (tightInWords(data) ? ". Tight: " + tightInWords(data) : "")]);
   }
   if ((data.disabilities || []).length) lines.push(["Conditions", data.disabilities.join(", ")]);
   const pain = Object.entries(data.pain_areas || {}).filter(([z]) => ZONE_IDS.includes(z)).map(([z, n]) => `${labelFor(z)} ${n}/10`);

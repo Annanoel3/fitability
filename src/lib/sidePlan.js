@@ -173,6 +173,42 @@ export function movesInWords(profile) {
   }).join("; ");
 }
 
+/* ───────── tight or stiff parts on the weaker side (spasticity) ───────── */
+
+// Slow stretching and slow, steady movement are the standard self-care for tightness (NHS Tayside
+// and Oxford Centre for Enablement patient leaflets, American Stroke Association; read Dec 25,
+// 2026). So tight parts get a slow stretch and slow movements, never fast or bouncing ones.
+export const TIGHT_PARTS = ["hand", "arm", "foot", "leg"];
+export const TIGHT_LABELS = { hand: "Hand or fingers", arm: "Elbow or shoulder", foot: "Ankle or foot", leg: "Knee or hip" };
+
+/** ["hand", "foot"], ["none"] when they said nothing is tight, or [] when it was never answered. */
+export function cleanSideTight(value) {
+  const list = Array.isArray(value) ? value : [];
+  const parts = TIGHT_PARTS.filter((part) => list.includes(part));
+  return parts.length ? parts : list.includes("none") ? ["none"] : [];
+}
+
+const tightParts = (profile) => {
+  const p = profile || {};
+  if (sidePlanOf(p) === "rest" || !weakerLimbs(p.side_severity).length) return [];
+  return cleanSideTight(p.side_tight).filter((part) => part !== "none");
+};
+
+/** Keys that bring in the slow stretch for each tight part: ["tight_hand", ...]. */
+export function tightKeys(profile) {
+  return tightParts(profile).map((part) => "tight_" + part);
+}
+
+/** "left hand and left foot", or "". */
+export function tightInWords(profile) {
+  const p = profile || {};
+  const limbs = weakerLimbs(p.side_severity);
+  return joined(tightParts(p).map((part) => {
+    const limb = limbs.find((l) => l.limb === LIMB_OF[part]) || limbs[0];
+    return limb.side + " " + part;
+  }));
+}
+
 /**
  * One or two plain sentences for the person, shown before a workout starts and read out with
  * audio coaching. "" when no side is weaker than the other.
@@ -188,11 +224,12 @@ export function sideNote(profile) {
     return "This workout goes easy on your " + words + ". Let your stronger side do the work, and leave " +
       (many ? "them" : "it") + " out of anything that loads " + (many ? "them" : "it") + ".";
   }
+  const tight = tightInWords(p) ? " Move your tight " + tightInWords(p) + " slowly and smoothly, and never force a stretch." : "";
   if (plan === "gentle") {
     return "Your " + words + " " + (many ? "are" : "is") + " weaker. Keep " + (many ? "them" : "it") +
-      " moving gently: small, comfortable movements, no added weight on that side, and stop well before it feels tired.";
+      " moving gently: small, comfortable movements, no added weight on that side, and stop well before it feels tired." + tight;
   }
   return "Your " + words + " " + (many ? "are" : "is") + " weaker, so work " + (many ? "them" : "it") +
     " too, at " + (many ? "their" : "its") + " own level. Small movements count. Fewer reps or less weight on that side is fine, " +
-    "and your stronger hand can help. Stop if it hurts.";
+    "and your stronger hand can help. Stop if it hurts." + tight;
 }

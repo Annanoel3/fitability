@@ -8,7 +8,7 @@
 //    workout without it, so the person always gets one.
 
 import { buildUserTags, difficultyAllowed, getDifficultyFloor, userEquipment, DIFFICULTY_RANK } from "./userTags.js";
-import { movesInWords, sideNote, sidePlanOf } from "./sidePlan.js";
+import { movesInWords, sideNote, sidePlanOf, tightInWords } from "./sidePlan.js";
 import { exerciseAllowed, audienceKeysFor, audienceOf, RESTRICTION_LABELS, EQUIPMENT_LABELS } from "./exerciseTags.js";
 import { oneSided } from "./recovery.js";
 
@@ -210,7 +210,7 @@ function scoreExercise(ex, ctx, goals, level, recent) {
   if (audienceOf(ex).length > 0) s += 1; // a version written for this person's group
   // Written for what this person's weaker hand, arm, foot or leg can do right now: these must
   // reach the list the AI chooses from, or a stroke survivor's workout misses the point.
-  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$/.test(a))) s += 3;
+  if (audienceOf(ex).some((a) => /^(hand|arm|foot|leg)_\d$|^tight_/.test(a))) s += 3;
   if (ex.is_custom) s += 1;
   return s;
 }
@@ -461,6 +461,8 @@ export function buildAiRequest(profile, pools, ctx, prefs, checkin) {
           work: "- One side of the body is weaker: " + sidesInWords(p) + ". The cause does not get worse by itself (for example a stroke), so they are working on that side: do NOT avoid it. Weaker limbs are exercised at their own level. Include exercises that use the weaker arm or leg, and prefer ones where both sides work together or the stronger side can help the weaker one. For exercises that use a clearly weaker limb, give the usual amounts or fewer, never more. A limb that barely moves never bears weight and never lifts a load: it only gets small movements it can make itself or movements that a hand helps with (their names say \"Helps\").",
         }[sidePlanOf(p)] + (movesInWords(p)
           ? " What the weaker side can do right now: " + movesInWords(p) + ". Choose movements that match this. Small movements (a finger, the wrist, the toes, the ankle) are real exercise for this person: include at least two exercises for the weaker hand, arm, foot or leg when the list has them, and never one that needs more than that part can do unless a hand helps."
+          : "") + (tightInWords(p)
+          ? " Tight or stiff on that side: " + tightInWords(p) + ". For those parts choose slow, smooth movements, never fast or bouncing ones, and include the slow stretch for each when the list has one (their names say \"Slow\"). No hard squeezing or gripping work for a tight hand."
           : ""))
         : "- Affected arms and legs: " + sidesInWords(p) + ". Never give a limb that barely moves weight to bear or a load to lift, and never an exercise that needs it to move; keep loads light and sets small for any affected limb.")
       : "",

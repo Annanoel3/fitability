@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MOVE_OPTIONS, SIDE_PLAN_LABELS, cleanSideMoves, cleanSidePlan, movePartsFor, planFromProfile, weakerInWords } from "@/lib/sidePlan";
+import { MOVE_OPTIONS, SIDE_PLAN_LABELS, TIGHT_LABELS, TIGHT_PARTS, cleanSideTight, cleanSideMoves, cleanSidePlan, movePartsFor, planFromProfile, weakerInWords } from "@/lib/sidePlan";
 
 // "One side affected" (owner's request, Dec 20, 2026): how well each arm and leg moves, for
 // example after a stroke. Saved on the profile as side_severity { left: { arm, leg }, right: {...} }
@@ -40,7 +40,8 @@ const PLAN_CHOICES = [
 
 // `profile` is the rest of what is known about the person (their conditions and own words). With
 // no choice made, the app reads the plan from it, and this shows which one that is.
-export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, moves, onMovesChange, profile, idPrefix = "side" }) {
+export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, moves, onMovesChange, tight, onTightChange, profile, idPrefix = "side" }) {
+  const tightNow = cleanSideTight(tight).filter((part) => part !== "none");
   const known = { ...(profile || {}), side_severity: value, side_plan: cleanSidePlan(plan) || undefined };
   const fromConditions = planFromProfile(known) || "work";
   const partsToAsk = onMovesChange ? movePartsFor(known) : [];
@@ -140,6 +141,31 @@ export default function SideSeverityPicker({ value, onChange, plan, onPlanChange
             })}
           </div>
         </div>
+      ) : null}
+      {open && onTightChange && weakerInWords(value) && cleanSidePlan(plan) !== "rest" ? (
+        <fieldset className="space-y-2 pt-1">
+          <legend className="text-sm font-medium text-foreground">Is anything on that side tight or stiff? Tap all that are.</legend>
+          <p className="text-sm text-muted-foreground">For example a hand that stays closed or a foot that points down. Tight parts get slow stretches and slow movements.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {TIGHT_PARTS.map((part) => {
+              const on = tightNow.includes(part);
+              return (
+                <button
+                  key={part}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    const next = on ? tightNow.filter((x) => x !== part) : [...tightNow, part];
+                    onTightChange(next.length ? next : ["none"]);
+                  }}
+                  className={"min-h-11 rounded-xl border-2 px-3 py-2 text-sm font-semibold text-foreground " + (on ? "border-primary bg-primary/10" : "border-border bg-background")}
+                >
+                  {TIGHT_LABELS[part]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
       ) : null}
     </section>
   );

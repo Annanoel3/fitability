@@ -205,6 +205,8 @@ export const AUDIENCE_LABELS = {
   foot_0: "people working on a weaker foot", foot_1: "people working on a weaker foot", foot_2: "people working on a weaker foot",
   leg_0: "people working on a weaker leg", leg_1: "people working on a weaker leg",
   leg_2: "people working on a weaker leg", leg_3: "people working on a weaker leg",
+  tight_hand: "people with a tight or stiff hand", tight_arm: "people with a tight or stiff arm",
+  tight_foot: "people with a tight or stiff ankle or foot", tight_leg: "people with a tight or stiff leg",
   copd: "people with a lung condition",
   heart_condition: "people with a heart condition",
   low_vision: "people who are blind or have low vision",

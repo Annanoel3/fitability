@@ -9,11 +9,13 @@ import {
 import { weakerLimbs } from "@/lib/sidePlan";
 import { DONT_KNOW, SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply, straight } from "@/components/onboarding/ownWords";
 
-export const CHAT_GREETING = "Hi, I'm here to set up your workouts. First, what's your first name, and how old are you?";
+export const CHAT_GREETING = "Hi, welcome to FitAbility: workouts for all abilities. I'll set yours up around what you can do. First, what's your first name, and how old are you?";
+// Asked the "glass half full" way (owner's request, Dec 25, 2026): what they can do comes first, and
+// pain, injuries and conditions are things to work around, not what is wrong with them.
 export const CHAT_OPEN_QUESTION =
-  "Now, in your own words, what do you want to get out of exercise, and what should I know about your body? " +
-  "Tell me about any conditions or injuries, which parts of your body are affected or hurt, what you can and can't do, " +
-  "and how you get around. I'll only ask about what you leave out.";
+  "Now, in your own words, what do you want to get out of exercise, and what can your body do right now? " +
+  "Tell me what you can do and how you get around, and then anything I should work around, like pain, an injury or a condition. " +
+  "I'll only ask about what you leave out.";
 // The one short safety question in the chat. It stands in for the long health-risk list.
 const CHAT_SAFETY_QUESTION =
   "One quick safety check: has a doctor told you to avoid exercise, or do you have a heart condition, a pacemaker, surgery in the last six months, or chest pain or fainting when you're active? Tell me which, or just say none.";
@@ -30,8 +32,8 @@ export function fixedQuestion(key, data) {
     case "name": return "What's your first name?";
     case "age": return "How old are you?";
     case "goals": return "What do you want to get out of exercise?";
-    case "body": return "Do you have any pain, injuries or health conditions, or parts of your body that are affected? If not, just say none.";
-    case "sides": return "How well do the arm and the leg on the affected side move: a little weaker, clearly weaker, or barely at all?";
+    case "body": return "Is there anything I should work around, like pain, an injury or a health condition? If not, just say none.";
+    case "sides": return "How well do the arm and the leg on that side move: a little weaker, clearly weaker, or barely at all?";
     case "side_plan": return "What caused the weakness on that side? For example a stroke, an injury or a condition. And has a doctor or therapist told you to rest it?";
     case "arm_moves": {
       const arm = weakerLimbs(data && data.side_severity).find((l) => l.limb === "arm");
@@ -40,6 +42,10 @@ export function fixedQuestion(key, data) {
     case "leg_moves": {
       const leg = weakerLimbs(data && data.side_severity).find((l) => l.limb === "leg");
       return `What can your ${leg ? leg.side + " " : "weaker "}foot and leg do right now? For example wiggle the toes, move the ankle, lift the knee, or stand on it.`;
+    }
+    case "tight": {
+      const limb = weakerLimbs(data && data.side_severity)[0];
+      return `Is anything on your ${limb ? limb.side : "weaker"} side tight or stiff, like a hand that stays closed, an elbow that stays bent, or a foot that points down? If not, just say no.`;
     }
     case "pain": {
       // Name the areas, so they know which pain is meant.
@@ -77,7 +83,7 @@ export function fixedQuestion(key, data) {
 export function knownFor(d) {
   const keys = [
     "display_name", "age", "sex", "height_ft", "height_in", "weight_lbs", "is_veteran", "goals", "activity_level",
-    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "in_pt", "risk_factors", "no_risk_factors",
+    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "side_tight", "in_pt", "risk_factors", "no_risk_factors",
     "needs_clearance", "self_reported_fitness", "condition_severity", "current_abilities", "equipment",
   ];
   const out = {};
@@ -105,6 +111,7 @@ function askedIn(text) {
   if (/0 to 10/i.test(t)) out.push("pain");
   if (/caused the weakness/i.test(t)) out.push("side_plan");
   if (/exercises a therapist gave you/i.test(t)) out.push("pt");
+  if (/tight or stiff/i.test(t)) out.push("tight");
   if (/hand and arm do right now/i.test(t)) out.push("arm_moves");
   if (/foot and leg do right now/i.test(t)) out.push("leg_moves");
   if (/height and weight/i.test(t)) out.push("stats");

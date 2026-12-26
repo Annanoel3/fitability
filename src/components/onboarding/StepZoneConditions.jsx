@@ -99,7 +99,7 @@ export default function StepZoneConditions({ data, onChange }) {
     : null;
 
   const sidePicker = (
-    <SideSeverityPicker value={data.side_severity} onChange={(next) => onChange({ side_severity: next })} plan={data.side_plan} onPlanChange={(next) => onChange({ side_plan: next })} moves={data.side_moves} onMovesChange={(next) => onChange({ side_moves: next })} profile={data} idPrefix="onb-side" />
+    <SideSeverityPicker value={data.side_severity} onChange={(next) => onChange({ side_severity: next })} plan={data.side_plan} onPlanChange={(next) => onChange({ side_plan: next })} moves={data.side_moves} onMovesChange={(next) => onChange({ side_moves: next })} tight={data.side_tight} onTightChange={(next) => onChange({ side_tight: next })} profile={data} idPrefix="onb-side" />
   );
 
   if (markedZones.length === 0) {
@@ -123,7 +123,7 @@ export default function StepZoneConditions({ data, onChange }) {
       <div className="text-center">
         <h2 className="text-2xl font-heading font-bold text-foreground">Tell us about each area</h2>
         <p className="text-primary font-medium mt-3 text-base">
-          Write everything here: your conditions, injuries and limits. This is used to keep unsafe exercises out of your plan.
+          Write what each area can do, and anything to work around, like a condition, an injury or pain. This is how your workouts are fitted to you.
         </p>
       </div>
 

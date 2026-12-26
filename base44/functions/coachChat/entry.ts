@@ -214,6 +214,7 @@ function buildContext(profile, workoutPlan) {
 - One side affected: ${sides || 'None given'}
 - Plan for the weaker side: ${!sides ? 'Does not apply' : p.side_plan === 'rest' ? 'Rest it (they were told to protect it); the stronger side does the work' : p.side_plan === 'gentle' ? 'Keep it moving gently, never push it' : p.side_plan === 'work' ? 'Work it too, at its own level' : 'Not chosen: the app works it at its own level, or keeps it moving gently when their conditions call for that'}
 - What the weaker side can do right now: ${movesText(p.side_moves) || 'Not given'}
+- Tight or stiff parts on that side: ${Array.isArray(p.side_tight) && p.side_tight.filter((x) => ['hand', 'arm', 'foot', 'leg'].includes(x)).length ? p.side_tight.filter((x) => ['hand', 'arm', 'foot', 'leg'].includes(x)).join(', ') + ' (their workouts move these slowly and include slow stretches; for tightness that hurts or keeps getting worse, their doctor or therapist has treatments)' : 'None given'}
 - How much their conditions affect daily life: ${cleanLine(p.condition_severity, 40) || 'Not given'}; says their fitness is: ${cleanLine(p.self_reported_fitness, 40) || 'Not given'}
 - Goals: ${listText(p.goals, 'Not set')}
 - Equipment they have: ${listText(p.equipment, 'A chair and a wall only')}

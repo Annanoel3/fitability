@@ -13,7 +13,7 @@
 // condition rules are listed there too.
 
 import { conditionKeyFromLabel } from "./conditionList.js";
-import { moveKeys, sidePlanOf } from "./sidePlan.js";
+import { moveKeys, sidePlanOf, tightKeys } from "./sidePlan.js";
 
 export const DIFFICULTY_RANK = { Beginner: 1, Easy: 2, Moderate: 3, Advanced: 4 };
 
@@ -429,6 +429,8 @@ export function buildUserTags(profile) {
   if (anySide && !sameBothSides) {
     if (sidePlanOf(p) === "work") conditions.add("one_side_rehab");
     moveKeys(p).forEach((key) => conditions.add(key));
+    // A tight or stiff part on that side gets its slow stretch ("tight_hand"...).
+    tightKeys(p).forEach((key) => conditions.add(key));
   }
 
   // 5. Ability answers (exact option strings from the onboarding questions).
