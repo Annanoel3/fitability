@@ -14,7 +14,7 @@ const personas = {
   "E. Knee replacement 3 months ago, limited walking": { ...base, age: 70, activity_level: "Limited walking", about_me: "I had my left knee replaced three months ago. I walk slowly with a cane.", marked_zones: ["left_knee"], zone_descriptions: { left_knee: "knee replacement three months ago" }, pain_areas: { left_knee: 3 }, risk_factors: ["Recent surgery (last 6 months)"], disabilities: ["Knee replacement"], equipment: ["chair", "cane_walker"] },
 };
 const prefs = { workoutTypes: ["strength", "flexibility"], intensity: "easy" };
-const checkin = { mood: "Okay", energy: "Medium" };
+const checkin = { mood: "Good", energy: "Medium" };
 for (const [name, profile] of Object.entries(personas)) {
   const ctx = buildContext(profile, {});
   const pools = selectPools(library, ctx, prefs, checkin, [], profile.goals || []);
