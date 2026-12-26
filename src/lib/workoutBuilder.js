@@ -272,6 +272,10 @@ export function selectPools(library, ctx, prefs, checkin, recentNames, goals) {
   let widened = false;
   if (main.length < 3) { main = allowed.filter((ex) => MAIN_CATEGORIES.includes(ex.category) && withinLevel(ex)); widened = true; }
   if (main.length < 3) main = allowed.filter((ex) => MAIN_CATEGORIES.includes(ex.category));
+  // A workout in the standing frame always has the frame exercises to choose from, whatever type was asked for.
+  if (place === "frame") {
+    allowed.filter((ex) => (ex.equipment_tags || []).includes("standing_frame") && !main.includes(ex)).forEach((ex) => main.push(ex));
+  }
   main = byScore(main);
 
   // The warm-up and cool-down are shown without the "Added by you" mark, so they only use
