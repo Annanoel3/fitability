@@ -9,7 +9,7 @@ import {
 import { weakerLimbs } from "@/lib/sidePlan";
 import { DONT_KNOW, SAYS_ALREADY_TOLD, SEAT_QUESTION, asksSettled, plainReply, straight } from "@/components/onboarding/ownWords";
 
-export const CHAT_GREETING = "Hi, welcome to FitAbility: workouts for all abilities. I'll set yours up around what you can do. First, what's your first name, and how old are you?";
+export const CHAT_GREETING = "Let's set up workouts that fit what you can do. FitAbility is for all abilities. First, what's your first name, and how old are you?";
 // Asked the "glass half full" way (owner's request, Dec 25, 2026): what they can do comes first, and
 // pain, injuries and conditions are things to work around, not what is wrong with them.
 export const CHAT_OPEN_QUESTION =

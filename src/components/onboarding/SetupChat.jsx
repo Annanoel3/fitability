@@ -38,7 +38,7 @@ const ASK_STOPPED = "I'll stop asking for now. Open the app again when you're re
 const LIMIT_PROBLEM = "The setup chat has reached its limit for today. You can answer the rest step by step.";
 const MANY_TURNS = 16; // after this many messages from the person, offer the step-by-step screens
 export const ASK_TALK_OR_TYPE =
-  "Hi, welcome to FitAbility. I can set up your workouts by talking with you, or you can type your answers. Would you like to talk or type? Say talk or type.";
+  "Hi, welcome to FitAbility, workouts for all abilities. I can set up your workouts by talking with you, or you can type your answers. Would you like to talk or type? Say talk or type.";
 const HOW_TO_TALK = "After each question you'll hear a beep. Just talk, and stop when you're done. You'll hear a soft sound while I work on your answer.";
 const NOT_HEARD = "I still can't hear you, so I'll stop listening for now. Your answers are saved. Check that the app is allowed to use the microphone, then open it again and we'll carry on from here.";
 const ASK_AGAIN = "Sorry, I didn't catch that. Say talk to answer by voice, or type to use the keyboard.";
