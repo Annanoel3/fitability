@@ -134,8 +134,11 @@ const FEET_MOVE = /\b(walk\w*|march\w*|step\w*|lung\w*|squat\w*|push-?ups?|leg (
 export function isHeldStanding(exercise) {
   const ex = exercise || {};
   const steps = String(ex.instructions || "");
-  return (ex.difficulty === "Beginner" || ex.difficulty === "Easy") && HOLDS_ON.test(steps) && !LETS_GO.test(steps) &&
-    !FEET_MOVE.test(`${ex.name || ""}. ${steps}`);
+  // Standing up from a chair by pushing on its armrests counts too: the hands stay on the chair,
+  // and it is the standing move this group already does to get from a chair to a bed.
+  const pushesUp = /\bsit to stand\b/i.test(ex.name || "") && /\barmrests?\b/i.test(steps);
+  return (ex.difficulty === "Beginner" || ex.difficulty === "Easy") && !LETS_GO.test(steps) &&
+    (pushesUp || (HOLDS_ON.test(steps) && !FEET_MOVE.test(`${ex.name || ""}. ${steps}`)));
 }
 
 export function exerciseAllowed(exercise, ctx, options = {}) {
