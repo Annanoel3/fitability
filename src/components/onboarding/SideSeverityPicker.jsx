@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MOVE_OPTIONS, SIDE_PLAN_LABELS, TIGHT_LABELS, TIGHT_PARTS, cleanSideTight, cleanSideMoves, cleanSidePlan, movePartsFor, planFromProfile, weakerInWords } from "@/lib/sidePlan";
+import { MOVE_OPTIONS, SIDE_PLAN_LABELS, TIGHT_LABELS, TIGHT_PARTS, cleanSideTight, cleanSideMoves, cleanSidePlan, mayRegainStanding, movePartsFor, planFromProfile, weakerInWords } from "@/lib/sidePlan";
 
 // "One side affected" (owner's request, Dec 20, 2026): how well each arm and leg moves, for
 // example after a stroke. Saved on the profile as side_severity { left: { arm, leg }, right: {...} }
@@ -40,7 +40,11 @@ const PLAN_CHOICES = [
 
 // `profile` is the rest of what is known about the person (their conditions and own words). With
 // no choice made, the app reads the plan from it, and this shows which one that is.
-export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, moves, onMovesChange, tight, onTightChange, profile, idPrefix = "side" }) {
+export default function SideSeverityPicker({ value, onChange, plan, onPlanChange, moves, onMovesChange, tight, onTightChange, stand, onStandChange, profile, idPrefix = "side" }) {
+  // Shown only to someone who exercises seated after a stroke or brain injury (never for a spinal
+  // cord injury or leg loss): the same question the setup chat asks, so it can be answered or changed here.
+  const seated = !!profile && (profile.activity_level === "Mostly seated" || profile.activity_level === "Wheelchair user");
+  const askStand = !!onStandChange && seated && mayRegainStanding(profile);
   const tightNow = cleanSideTight(tight).filter((part) => part !== "none");
   const known = { ...(profile || {}), side_severity: value, side_plan: cleanSidePlan(plan) || undefined };
   const fromConditions = planFromProfile(known) || "work";
@@ -164,6 +168,25 @@ export default function SideSeverityPicker({ value, onChange, plan, onPlanChange
                 </button>
               );
             })}
+          </div>
+        </fieldset>
+      ) : null}
+      {askStand ? (
+        <fieldset className="space-y-2 pt-1">
+          <legend className="text-sm font-medium text-foreground">Can you stand up to move from your chair to a bed or another seat?</legend>
+          <p className="text-sm text-muted-foreground">Holding on to something counts. If yes, you can also choose a standing workout with standing-up practice. You can change this at any time.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {[[true, "Yes, I can"], [false, "Not right now"]].map(([answer, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={stand === answer}
+                onClick={() => onStandChange(answer)}
+                className={"min-h-11 rounded-xl border-2 px-3 py-2 text-sm font-semibold text-foreground " + (stand === answer ? "border-primary bg-primary/10" : "border-border bg-background")}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </fieldset>
       ) : null}

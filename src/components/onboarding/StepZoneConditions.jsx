@@ -99,7 +99,7 @@ export default function StepZoneConditions({ data, onChange }) {
     : null;
 
   const sidePicker = (
-    <SideSeverityPicker value={data.side_severity} onChange={(next) => onChange({ side_severity: next })} plan={data.side_plan} onPlanChange={(next) => onChange({ side_plan: next })} moves={data.side_moves} onMovesChange={(next) => onChange({ side_moves: next })} tight={data.side_tight} onTightChange={(next) => onChange({ side_tight: next })} profile={data} idPrefix="onb-side" />
+    <SideSeverityPicker value={data.side_severity} onChange={(next) => onChange({ side_severity: next })} plan={data.side_plan} onPlanChange={(next) => onChange({ side_plan: next })} moves={data.side_moves} onMovesChange={(next) => onChange({ side_moves: next })} tight={data.side_tight} onTightChange={(next) => onChange({ side_tight: next })} stand={data.stand_to_transfer} onStandChange={(next) => onChange({ stand_to_transfer: next })} profile={data} idPrefix="onb-side" />
   );
 
   if (markedZones.length === 0) {

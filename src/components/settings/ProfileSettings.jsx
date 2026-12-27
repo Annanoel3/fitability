@@ -45,6 +45,7 @@ export default function ProfileSettings({ profile, onSave }) {
   const [sidePlan, setSidePlan] = useState(profile.side_plan || "");
   const [sideMoves, setSideMoves] = useState(profile.side_moves || {});
   const [sideTight, setSideTight] = useState(profile.side_tight || []);
+  const [stand, setStand] = useState(typeof profile.stand_to_transfer === "boolean" ? profile.stand_to_transfer : undefined);
 
   // Their own description goes to the workout AI with every new workout.
   const saveAboutMe = async () => {
@@ -81,6 +82,13 @@ export default function ProfileSettings({ profile, onSave }) {
     setSideTight(next);
     const ok = await onSave({ side_tight: next });
     if (!ok) setSideTight(before);
+  };
+
+  const saveStand = async (next) => {
+    const before = stand;
+    setStand(next);
+    const ok = await onSave({ stand_to_transfer: next });
+    if (!ok) setStand(before);
   };
 
   const setError = (field, text) => setErrors(prev => ({ ...prev, [field]: text }));
@@ -354,7 +362,7 @@ export default function ProfileSettings({ profile, onSave }) {
         <p aria-live="polite" className="text-sm text-foreground mt-1 empty:hidden">{aboutNote}</p>
       </div>
 
-      <SideSeverityPicker value={sides} onChange={saveSides} plan={sidePlan} onPlanChange={saveSidePlan} moves={sideMoves} onMovesChange={saveSideMoves} tight={sideTight} onTightChange={saveSideTight} profile={profile} idPrefix="settings-side" />
+      <SideSeverityPicker value={sides} onChange={saveSides} plan={sidePlan} onPlanChange={saveSidePlan} moves={sideMoves} onMovesChange={saveSideMoves} tight={sideTight} onTightChange={saveSideTight} stand={stand} onStandChange={saveStand} profile={profile} idPrefix="settings-side" />
 
       <HiddenExercises />
 
