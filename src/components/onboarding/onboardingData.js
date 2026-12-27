@@ -460,6 +460,7 @@ export function profileToForm(profile) {
     side_plan: cleanSidePlan(p.side_plan) || undefined,
     side_moves: cleanSideMoves(p.side_moves),
     in_pt: typeof p.in_pt === "boolean" ? p.in_pt : undefined,
+    stand_to_transfer: typeof p.stand_to_transfer === "boolean" ? p.stand_to_transfer : undefined,
     side_tight: cleanSideTight(p.side_tight),
   };
 }
@@ -508,6 +509,7 @@ function profileFields(data) {
   if (typeof d.about_me === "string" && d.about_me.trim()) fields.about_me = d.about_me.trim().slice(0, 6000);
   if (typeof d.needs_clearance === "boolean") fields.needs_clearance = d.needs_clearance;
   if (typeof d.in_pt === "boolean") fields.in_pt = d.in_pt;
+  if (typeof d.stand_to_transfer === "boolean") fields.stand_to_transfer = d.stand_to_transfer;
   if (cleanSideTight(d.side_tight).length) fields.side_tight = cleanSideTight(d.side_tight);
   // Only written once chosen: with nothing chosen the weaker side is worked at its own level.
   if (cleanSidePlan(d.side_plan)) fields.side_plan = cleanSidePlan(d.side_plan);

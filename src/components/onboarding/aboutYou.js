@@ -5,7 +5,7 @@
 //
 // No React in this file. Everything is turned into exactly the same values the tap
 // flow saves (zone ids, goal and option strings, equipment ids).
-import { SIDE_PLAN_LABELS, cleanSideTight, tightInWords, cleanSideMoves, cleanSidePlan, movePartsFor, movesInWords, planFromProfile, planFromText, sidePlanOf, weakerLimbs } from "@/lib/sidePlan";
+import { SIDE_PLAN_LABELS, cleanSideTight, tightInWords, cleanSideMoves, cleanSidePlan, movePartsFor, movesInWords, mayRegainStanding, planFromProfile, planFromText, sidePlanOf, weakerLimbs } from "@/lib/sidePlan";
 import {
   ABILITIES_CHECKLIST_GRADED,
   ABILITIES_CHECKLIST_GRADED_SEATED,
@@ -401,6 +401,7 @@ export function readChatUpdates(u) {
     sidePlan: cleanSidePlan(src.side_plan),
     sideMoves: cleanSideMoves(src.side_moves),
     inPt: yesNo(src.in_pt),
+    standTransfer: yesNo(src.stand_to_transfer),
     sideTight: cleanSideTight(src.side_tight),
     noRisks: src.no_risk_factors === true,
     clearance: yesNo(src.needs_clearance),
@@ -450,6 +451,8 @@ export function applyChat(v, cur) {
   if (v.sidePlan) updates.side_plan = v.sidePlan;
   // In physical or occupational therapy: Home then offers "My PT plan" for the therapist's exercises.
   if (typeof v.inPt === "boolean") updates.in_pt = v.inPt;
+  // Can stand up to move from the chair to a bed (only ever asked after a stroke or brain injury).
+  if (typeof v.standTransfer === "boolean") updates.stand_to_transfer = v.standTransfer;
   // Tight or stiff parts on the weaker side (their newest answer replaces the old one).
   if (v.sideTight.length) updates.side_tight = v.sideTight;
   // What the weaker hand, arm, foot and leg can do right now (added to what is there).
@@ -598,8 +601,8 @@ export function checkOwnWords(d, { words, text, asked = [], told = false }) {
   if (!cleanSidePlan(data.side_plan) && out.side_plan === undefined && planFromText(words, [])) {
     out.side_plan = planFromText(words, []);
   }
-  const canSkip = ["tight", "pt", "arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
-  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves", "pt", "tight"];
+  const canSkip = ["transfer", "tight", "pt", "arm_moves", "leg_moves", "side_plan", "name", "age", "goals", "body", "sides", "pain", "fitness", "severity", "equipment", "stats", "clearance", "veteran"];
+  const once = ["severity", "stats", "clearance", "side_plan", "arm_moves", "leg_moves", "pt", "tight", "transfer"];
   const unclear = notAnAnswer(text) && !DONT_KNOW.test(text);
   asked.forEach((k) => {
     if (canSkip.includes(k) && (counts[k] >= 2 || told || (!unclear && (once.includes(k) || DONT_KNOW.test(text) || asked.length === 1)))) skip.add(k);
@@ -668,6 +671,10 @@ export function chatMissing(d, checklist) {
   const equipment = data.equipment || [];
   const onlyAids = equipment.length > 0 && equipment.every((id) => id === "wheelchair" || id === "cane_walker");
   if (!equipment.length || (onlyAids && !about.equipAsked)) missing.push("equipment");
+  // Seated after a stroke or brain injury: can they stand up to move to a bed? Asked only where
+  // standing is known to come back with practice, never for a spinal cord injury or leg loss.
+  if (typeof data.stand_to_transfer !== "boolean" && data.needs_clearance !== true &&
+      (data.activity_level === "Mostly seated" || data.activity_level === "Wheelchair user") && mayRegainStanding(data)) missing.push("transfer");
   // Whether they have exercises from a therapist: those can be added and run as their own workout.
   if (typeof data.in_pt !== "boolean") missing.push("pt");
   if (typeof data.is_veteran !== "boolean") missing.push("veteran");
@@ -719,6 +726,7 @@ export function chatSummaryLines(d, labelFor) {
   if ((data.risk_factors || []).length) lines.push(["Health risks", data.risk_factors.join(", ")]);
   if (data.needs_clearance === true) lines.push(["Doctor", "Check with your doctor before exercising"]);
   if (data.self_reported_fitness) lines.push(["Fitness", data.self_reported_fitness + (data.condition_severity ? ". Affects daily life: " + data.condition_severity.toLowerCase() : "")]);
+  if (data.stand_to_transfer === true && mayRegainStanding(data)) lines.push(["Standing", "You can stand up to move between seats, so you can also choose a standing workout with standing-up practice"]);
   if (data.in_pt === true) lines.push(["Physical therapy", "Yes. You can add your therapist's exercises on Home, under My PT plan"]);
   if ((data.equipment || []).length) {
     lines.push(["Equipment", data.equipment.includes("none") ? "No equipment" : data.equipment.map((id) => (EQUIPMENT_OPTIONS.find((e) => e.id === id) || {}).label || id).join(", ")]);

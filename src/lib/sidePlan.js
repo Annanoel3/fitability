@@ -84,6 +84,21 @@ export function planFromProfile(profile) {
   return planFromText(profileText(p), keys);
 }
 
+// Causes where standing is known to come back with practice. Only these people are asked whether
+// they can stand up to move from their chair to a bed (Anna, Dec 26 2026): the question fits
+// someone working on it after a stroke, and would be insulting to someone with a spinal cord injury.
+const IMPROVE_KEYS = ["stroke", "brain_injury"];
+const IMPROVE_WORDS = /\b(strokes?|hemipleg\w*|hemipares\w*|brain injur\w*|tbi|guillain\w*)\b/i;
+const LASTING_KEYS = ["spinal_cord_injury", "paraplegia", "quadriplegia", "bilateral_leg_amputee", "leg_amputee", "muscular_dystrophy", "spina_bifida"];
+const LASTING_WORDS = /\b(spinal cord|parapleg\w*|quadripleg\w*|tetrapleg\w*|amput\w*|spina bifida|muscular dystrophy|als|motor neuron\w*|paraly[sz]ed from the)\b/i;
+export function mayRegainStanding(profile) {
+  const p = profile || {};
+  const keys = (Array.isArray(p.disabilities) ? p.disabilities : []).map((l) => conditionKeyFromLabel(l)).filter(Boolean);
+  const t = profileText(p);
+  if (keys.some((k) => LASTING_KEYS.includes(k)) || LASTING_WORDS.test(t)) return false;
+  return keys.some((k) => IMPROVE_KEYS.includes(k)) || IMPROVE_WORDS.test(t);
+}
+
 /** The plan in use: their choice, else what their conditions say, else work it at its own level. */
 export function sidePlanOf(profile) {
   return cleanSidePlan(profile && profile.side_plan) || planFromProfile(profile) || "work";

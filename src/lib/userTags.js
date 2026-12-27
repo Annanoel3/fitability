@@ -13,7 +13,7 @@
 // condition rules are listed there too.
 
 import { conditionKeyFromLabel } from "./conditionList.js";
-import { moveKeys, sidePlanOf, tightKeys } from "./sidePlan.js";
+import { mayRegainStanding, moveKeys, sidePlanOf, tightKeys } from "./sidePlan.js";
 
 export const DIFFICULTY_RANK = { Beginner: 1, Easy: 2, Moderate: 3, Advanced: 4 };
 
@@ -378,6 +378,10 @@ export function buildUserTags(profile) {
 
   // 4. Activity level.
   const activity = p.activity_level;
+  // Seated after a stroke or brain injury, and said they can stand up to move from the chair to a
+  // bed. Standing workouts (their choice each time) then hold sit-to-stand practice and standing
+  // with a firm hold. Never set for a spinal cord injury or leg loss (mayRegainStanding).
+  const transfers = p.stand_to_transfer === true && (activity === "Mostly seated" || activity === "Wheelchair user") && mayRegainStanding(p);
   if (activity === "Bedridden") {
     addR("bedridden", "very_low_mobility", "cannot_stand", "no_floor", "no_high_impact");
     addC("bed_friendly", "low_mobility");
@@ -386,6 +390,9 @@ export function buildUserTags(profile) {
   } else if (activity === "Mostly seated" && Array.isArray(p.equipment) && p.equipment.includes("wheelchair")) {
     // The merged "Seated or wheelchair" choice, by someone who uses a wheelchair.
     conditions.add("wheelchair_user");
+  } else if (activity === "Mostly seated" && transfers) {
+    // Exercises seated, and said they can stand up to move to a bed: handled with "some standing" below.
+    addC("low_mobility");
   } else if (activity === "Mostly seated") {
     addR("cannot_stand", "no_floor", "no_high_impact");
     addC("seated_only", "low_mobility");
@@ -456,10 +463,11 @@ export function buildUserTags(profile) {
   // chose some standing (saved as "Limited walking"), the word "wheelchair" does not make every workout
   // seated. They only get standing exercises done holding on to something, and nothing on the floor.
   // Words such as "can't stand" or "can't walk", and paralysis or leg loss, still keep it all seated.
-  const someStanding = activity === "Limited walking" && conditions.has("wheelchair_user") && !restriction.has("cannot_stand");
+  const someStanding = ((activity === "Limited walking" && conditions.has("wheelchair_user")) || transfers) && !restriction.has("cannot_stand");
   if (someStanding) {
     addR("holding_on", "no_floor", "no_high_impact", "balance_issues");
-    addC("wheelchair_user", "low_mobility");
+    addC("low_mobility");
+    if (conditions.has("wheelchair_user")) addC("wheelchair_user");
   }
   conditions.forEach((key) => {
     const rule = CONDITION_TAGS[key];

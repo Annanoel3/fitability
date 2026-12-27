@@ -215,6 +215,10 @@
       "items": { "type": "string" },
       "description": "Parts of the weaker side that are tight or stiff (spasticity): hand, arm, foot, leg. [\"none\"] when the person said nothing is tight. Tight parts get slow stretches and slow movements (src/lib/sidePlan.js)."
     },
+    "stand_to_transfer": {
+      "type": "boolean",
+      "description": "True when someone who exercises seated said they can stand up to move from their chair to a bed. Only asked after a stroke or brain injury. Standing workouts with sit-to-stand practice can then be chosen."
+    },
     "in_pt": {
       "type": "boolean",
       "description": "True when the person said they are in physical or occupational therapy or have exercises from a therapist. Home then shows the full My PT plan card."

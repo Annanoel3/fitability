@@ -75,6 +75,7 @@ export function fixedQuestion(key, data) {
     case "fitness": return "How would you describe your fitness: just starting out, light, medium, strong or athletic?";
     case "severity": return "How much do your conditions or pain affect your daily activities: not at all, a little, moderately or severely?";
     case "equipment": return "What exercise equipment do you have, if any? For example resistance bands, dumbbells, a mat or an exercise bike.";
+    case "transfer": return "Can you stand up to move from your chair to a bed or another seat, even if you hold on to something?";
     case "pt": return "Are you in physical therapy right now, or do you have exercises a therapist gave you?";
     case "veteran": return "Are you a military veteran?";
     case "stats": return "Last one, and it's optional: would you like to share your sex, height and weight? You can say no.";
@@ -86,7 +87,7 @@ export function fixedQuestion(key, data) {
 export function knownFor(d) {
   const keys = [
     "display_name", "age", "sex", "height_ft", "height_in", "weight_lbs", "is_veteran", "goals", "activity_level",
-    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "side_tight", "in_pt", "risk_factors", "no_risk_factors",
+    "marked_zones", "zone_descriptions", "pain_areas", "no_body_areas", "side_severity", "side_plan", "side_moves", "side_tight", "in_pt", "stand_to_transfer", "risk_factors", "no_risk_factors",
     "needs_clearance", "self_reported_fitness", "condition_severity", "current_abilities", "equipment",
   ];
   const out = {};
@@ -114,6 +115,7 @@ function askedIn(text) {
   if (/0 to 10/i.test(t)) out.push("pain");
   if (/caused the weakness/i.test(t)) out.push("side_plan");
   if (/exercises a therapist gave you/i.test(t)) out.push("pt");
+  if (/stand up to move from/i.test(t)) out.push("transfer");
   if (/tight or stiff/i.test(t)) out.push("tight");
   if (/hand and arm do right now/i.test(t)) out.push("arm_moves");
   if (/foot and leg do right now/i.test(t)) out.push("leg_moves");
@@ -222,7 +224,7 @@ export function nextTurn({ data, messages, text: raw, answer, firstAnswer }) {
       nextAsks = asks.length ? asks : askedIn(reply);
     } else {
       // Two short questions go together, as the AI would ask them, so this never adds a turn.
-      const SHORT = ["fitness", "severity", "equipment", "pt", "veteran"];
+      const SHORT = ["fitness", "severity", "equipment", "transfer", "pt", "veteran"];
       const pair = SHORT.includes(left[0]) && SHORT.includes(left[1]) ? " " + fixedQuestion(left[1], after) : "";
       // Keep the AI's kind words about what they shared, without its question.
       const kind = (reply.match(/^[^.!?]{4,140}[.!](?=\s|$)/) || [""])[0];
