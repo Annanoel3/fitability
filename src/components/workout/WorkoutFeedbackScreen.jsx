@@ -8,6 +8,7 @@ import CoachCaption from "@/components/workout/CoachCaption";
 import { withTimeout } from "@/lib/workoutData";
 import { matchVoiceCommand } from "@/lib/voiceCommands";
 import { FELT, nextDifficulty, shouldAskStronger, affectedInWords, oneStepStronger } from "@/lib/recovery";
+import { maybeAskForReview } from "@/lib/shareAndRate";
 
 const FELT_CHOICES = [
   { value: "too_easy", label: "Too easy" },
@@ -112,6 +113,8 @@ export default function WorkoutFeedbackScreen({ workoutId, fromTherapist, audio,
       if (a.audioMode) a.speak([[`Your last few workouts felt too easy. Has ${askAbout.words} got stronger? Tap Yes, No or Not sure.`]]);
       return;
     }
+    // Google's rating card, only after a good workout (4 or 5 stars, nothing hurt, not too hard).
+    maybeAskForReview({ rating: savedRating, felt: savedFelt, hurt: savedHurt });
     onDone(savedRating);
   };
 
