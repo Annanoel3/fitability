@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut, Loader2, ChevronRight, MessageSquare } from "lucide-react";
+import { FileText, LogOut, Loader2, ChevronRight, MessageSquare, Share2, Star } from "lucide-react";
 import { useTheme } from "@/lib/ThemeContext";
 import { useAccessibility } from "@/lib/AccessibilityContext";
 import { useAuth } from "@/lib/AuthContext";
@@ -11,6 +11,7 @@ import ProfileSettings from "@/components/settings/ProfileSettings";
 import SightSettings from "@/components/settings/SightSettings";
 import { SaveProgressCard } from "@/components/account/SaveProgressPrompt";
 import { isPhoneAccount } from "@/lib/phoneAccount";
+import { shareApp, openPlayListing } from "@/lib/shareAndRate";
 
 const LEGAL_LINKS = [
   { path: "/privacy", label: "Privacy Policy" },
@@ -42,6 +43,7 @@ export default function SettingsPage() {
   const [saveStatus, setSaveStatus] = useState({ kind: "idle", text: "" });
   const [tourStarting, setTourStarting] = useState(false);
   const [tourError, setTourError] = useState("");
+  const [shareNote, setShareNote] = useState("");
   const savedRef = useRef(null);   // the profile values we know are saved
   const pendingRef = useRef(0);    // how many saves are still running
 
@@ -291,6 +293,51 @@ export default function SettingsPage() {
         </span>
         <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
       </Link>
+
+      {/* Share and rate (Anna, Dec 31, 2026, from the Testers Community report) */}
+      <section aria-labelledby="share-heading" className="bg-card rounded-2xl border border-border overflow-hidden">
+        <h2 id="share-heading" className="sr-only">Share and rate FitAbility</h2>
+        <ul>
+          <li className="border-b border-border">
+            <button
+              type="button"
+              onClick={async () => {
+                setShareNote("");
+                const result = await shareApp();
+                if (result === "copied") setShareNote("Link copied. Paste it in a message to share FitAbility.");
+                else if (result === "failed") setShareNote("Sharing didn't work on this phone. FitAbility is on Google Play under the name FitAbility.");
+              }}
+              className="w-full flex items-center justify-between gap-3 px-5 py-4 min-h-[2.75rem] hover:bg-muted transition-colors text-left"
+            >
+              <span className="flex items-center gap-3">
+                <Share2 className="w-5 h-5 text-primary flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-medium text-sm text-foreground">Share FitAbility</span>
+                  <span className="block text-xs text-muted-foreground">Send it to someone who might like it.</span>
+                </span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => { setShareNote(""); openPlayListing(); }}
+              className="w-full flex items-center justify-between gap-3 px-5 py-4 min-h-[2.75rem] hover:bg-muted transition-colors text-left"
+            >
+              <span className="flex items-center gap-3">
+                <Star className="w-5 h-5 text-primary flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-medium text-sm text-foreground">Rate FitAbility</span>
+                  <span className="block text-xs text-muted-foreground">Leave a rating on Google Play.</span>
+                </span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+        <p role="status" aria-live="polite" className="text-sm text-foreground px-5 empty:hidden pb-4">{shareNote}</p>
+      </section>
 
       {/* Log out */}
       <Button
