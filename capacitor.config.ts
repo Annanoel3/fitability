@@ -73,8 +73,10 @@ const config: CapacitorConfig = {
     // later goes on this list.
     includePlugins: [
       '@capacitor-community/admob',
+      '@capacitor-community/in-app-review',
       '@capacitor-community/text-to-speech',
       '@capacitor/app',
+      '@capacitor/share',
       '@capacitor/splash-screen',
       '@capacitor/status-bar',
       'capacitor-voice-recorder',
