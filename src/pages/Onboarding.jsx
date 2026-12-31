@@ -763,6 +763,7 @@ export default function Onboarding() {
             <StepComponent
               ref={stepKey === "disabilities" ? bodyMapRef : null}
               onAdvance={stepKey === "disabilities" ? goNext : undefined}
+              oneAtATime={stepKey === "abilities" && !editMode ? true : undefined}
               data={data}
               onChange={handleChange}
             />

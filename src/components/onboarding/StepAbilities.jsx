@@ -220,7 +220,7 @@ export default function StepAbilities({ data, onChange, oneAtATime = false }) {
       <div className="space-y-6">
         {header}
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground text-center" aria-live="polite">
+          <p className="text-sm text-muted-foreground text-center">
             Question {current + 1} of {questions.length}
           </p>
           <div className="h-1.5 rounded-full bg-muted overflow-hidden" aria-hidden="true">
