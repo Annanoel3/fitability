@@ -14,7 +14,7 @@
     "build:android": "vite build && node -e \"require('fs').rmSync('dist/updates',{recursive:true,force:true})\""
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.77",
+    "@base44/sdk": "^0.8.78",
     "@base44/vite-plugin": "^1.0.57",
     "@capacitor-community/admob": "^8.0.0",
     "@capacitor-community/in-app-review": "^8.0.0",
